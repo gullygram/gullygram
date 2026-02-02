@@ -114,6 +114,17 @@ else
   echo "Response: $NEARBY_SEARCH"
 fi
 
+
+# 7. Test Seed API (Custom Location)
+echo -e "\n7️⃣  Testing Seed API (Custom Location)..."
+SEED_RESPONSE=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$BASE_URL/admin/seed/custom?lat=12.9716&lon=77.5946")
+
+if [[ "$SEED_RESPONSE" -eq 200 ]]; then
+   echo "✅ Seed API (Custom) Triggered Successfully (Code: 200)."
+else
+   echo "❌ Seed API Failed! (Code: $SEED_RESPONSE)."
+fi
+
 echo "--------------------------------------------------"
 echo "🎉 Verification Complete"
 echo "--------------------------------------------------"
