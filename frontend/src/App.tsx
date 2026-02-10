@@ -23,6 +23,11 @@ const Chat = React.lazy(() => import('@/pages/Chat').then(module => ({ default: 
 const NewChat = React.lazy(() => import('@/pages/NewChat').then(module => ({ default: module.NewChat })));
 const Notifications = React.lazy(() => import('@/pages/Notifications')); // Default export
 const LaunchDashboard = React.lazy(() => import('@/pages/LaunchDashboard').then(module => ({ default: module.LaunchDashboard })));
+const DashboardHub = React.lazy(() => import('@/pages/DashboardHub').then(module => ({ default: module.DashboardHub })));
+const CircleDetails = React.lazy(() => import('@/pages/CircleDetails').then(module => ({ default: module.CircleDetails })));
+const CreateCircle = React.lazy(() => import('@/pages/CreateCircle').then(module => ({ default: module.CreateCircle })));
+const ReputationProfile = React.lazy(() => import('@/pages/ReputationProfile').then(module => ({ default: module.ReputationProfile })));
+const DiscoverCircles = React.lazy(() => import('@/pages/DiscoverCircles').then(module => ({ default: module.DiscoverCircles })));
 
 import { MainLayout } from '@/components/MainLayout';
 
@@ -57,7 +62,7 @@ const AppRoutes: React.FC = () => {
                 {/* Public Routes */}
                 <Route
                     path="/"
-                    element={isAuthenticated ? <Navigate to="/feed" replace /> : <Landing />}
+                    element={isAuthenticated ? <Navigate to="/dashboard" replace /> : <Landing />}
                 />
                 <Route
                     path="/signup"
@@ -151,6 +156,46 @@ const AppRoutes: React.FC = () => {
                         element={
                             <ProtectedRoute>
                                 <LaunchDashboard />
+                            </ProtectedRoute>
+                        }
+                    />
+                    <Route
+                        path="/dashboard"
+                        element={
+                            <ProtectedRoute>
+                                <DashboardHub />
+                            </ProtectedRoute>
+                        }
+                    />
+                    <Route
+                        path="/circles/create"
+                        element={
+                            <ProtectedRoute>
+                                <CreateCircle />
+                            </ProtectedRoute>
+                        }
+                    />
+                    <Route
+                        path="/circles/:id"
+                        element={
+                            <ProtectedRoute>
+                                <CircleDetails />
+                            </ProtectedRoute>
+                        }
+                    />
+                    <Route
+                        path="/profile/reputation"
+                        element={
+                            <ProtectedRoute>
+                                <ReputationProfile />
+                            </ProtectedRoute>
+                        }
+                    />
+                    <Route
+                        path="/circles/discover"
+                        element={
+                            <ProtectedRoute>
+                                <DiscoverCircles />
                             </ProtectedRoute>
                         }
                     />

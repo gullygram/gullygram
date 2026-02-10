@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, LogOut, User, Bell, Shield, HelpCircle, ChevronRight } from 'lucide-react';
+import { ArrowLeft, LogOut, User, Bell, Shield, HelpCircle, ChevronRight, LayoutDashboard } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { Button } from '@/components/ui/Button';
 
@@ -15,6 +15,7 @@ export const Settings: React.FC = () => {
     };
 
     const settingsOptions = [
+        { icon: LayoutDashboard, label: 'Dashboard', description: 'View your circles and huddles', onClick: () => navigate('/dashboard') },
         { icon: User, label: 'Account', description: 'Manage your account settings', onClick: () => { } },
         { icon: Bell, label: 'Notifications', description: 'Configure notifications', onClick: () => { } },
         { icon: Shield, label: 'Privacy', description: 'Privacy and security settings', onClick: () => { } },

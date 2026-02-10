@@ -1,0 +1,52 @@
+package com.gullygram.backend.controller;
+
+import com.gullygram.backend.dto.request.CreateCircleRequest;
+import com.gullygram.backend.dto.response.CircleResponse;
+import com.gullygram.backend.entity.Circle;
+import com.gullygram.backend.security.CurrentUser;
+import com.gullygram.backend.service.CircleService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api/circles")
+@RequiredArgsConstructor
+public class CircleController {
+
+    private final CircleService circleService;
+    private final CurrentUser currentUser;
+
+    @PostMapping
+    public ResponseEntity<CircleResponse> createCircle(@Valid @RequestBody CreateCircleRequest request) {
+        return ResponseEntity.ok(circleService.createCircle(currentUser.getCurrentUserEntity(), request));
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<CircleResponse> getCircleById(@PathVariable UUID id) {
+        return ResponseEntity.ok(circleService.getCircleById(id));
+    }
+
+    @PostMapping("/{id}/join")
+    public ResponseEntity<Void> joinCircle(@PathVariable UUID id) {
+        circleService.joinCircle(currentUser.getCurrentUserEntity(), id);
+        return ResponseEntity.ok().build();
+    }
+
+    @GetMapping("/my")
+    public ResponseEntity<List<CircleResponse>> getMyCircles() {
+        return ResponseEntity.ok(circleService.getMyCircles(currentUser.getCurrentUserEntity()));
+    }
+
+    @GetMapping("/nearby")
+    public ResponseEntity<List<CircleResponse>> getCirclesNearMe(
+            @RequestParam Double lat,
+            @RequestParam Double lon,
+            @RequestParam(defaultValue = "10") Double radiusKm) {
+        return ResponseEntity.ok(circleService.getCirclesNearMe(lat, lon, radiusKm));
+    }
+}

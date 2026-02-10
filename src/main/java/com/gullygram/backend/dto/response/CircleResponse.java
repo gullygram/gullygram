@@ -1,0 +1,25 @@
+package com.gullygram.backend.dto.response;
+
+import lombok.Builder;
+import lombok.Data;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.UUID;
+
+@Data
+@Builder
+public class CircleResponse {
+    private UUID id;
+    private String name;
+    private String description;
+    private boolean isPublic;
+    private String bannerUrl;
+    private BigDecimal pricePerMonth;
+    private UUID createdBy;
+    private Double lat;
+    private Double lon;
+    private String geohash;
+    private LocalDateTime createdAt;
+    private LocalDateTime updatedAt;
+}

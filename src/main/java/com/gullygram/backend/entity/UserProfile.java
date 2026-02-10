@@ -99,4 +99,13 @@ public class UserProfile {
     @Column(name = "trust_level")
     @Builder.Default
     private Integer trustLevel = 1;
+
+    // Reputation System (Pivot)
+    @Column(name = "reputation_score")
+    @Builder.Default
+    private Integer reputationScore = 100;
+
+    @Column(name = "attendance_rate")
+    @Builder.Default
+    private Double attendanceRate = 0.0;
 }
