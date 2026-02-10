@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useInfiniteQuery, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, RefreshCw, Loader, Sliders } from 'lucide-react';
+import { Plus, RefreshCw, Loader, Sliders, Search as SearchIcon } from 'lucide-react';
 import { feedService, FeedResponse } from '@/services/feedService';
 import { huddleService } from '@/services/huddleService';
+import { circleService } from '@/services/circleService';
 import { PostCard } from '@/components/PostCard';
 import { Button } from '@/components/ui/Button';
 import { HuddleMap } from '@/components/huddles/HuddleMap';
@@ -36,7 +37,7 @@ export const Feed: React.FC = () => {
 
     // Determine tab from URL
     const isHuddleRoute = location.pathname === '/huddles';
-    const [feedTab, setFeedTab] = useState<'feed' | 'huddle' | 'marketplace'>(isHuddleRoute ? 'huddle' : 'feed');
+    const [feedTab, setFeedTab] = useState<'feed' | 'huddle' | 'circles'>(isHuddleRoute ? 'huddle' : 'feed');
 
     useEffect(() => {
         if (location.pathname === '/huddles') setFeedTab('huddle');
@@ -113,6 +114,13 @@ export const Feed: React.FC = () => {
         enabled: !!coords && feedTab === 'huddle',
     });
 
+    // --- Circles Query ---
+    const { data: myCircles, isLoading: isLoadingCircles } = useQuery({
+        queryKey: ['myCircles'],
+        queryFn: circleService.getMyCircles,
+        enabled: feedTab === 'circles',
+    });
+
     // Join Huddle Mutation
     const joinHuddleMutation = useMutation({
         mutationFn: (huddleId: string) => huddleService.joinHuddle(huddleId),
@@ -179,7 +187,7 @@ export const Feed: React.FC = () => {
                     <div className="flex items-center justify-between mb-4">
                         <div className="flex flex-col">
                             <h1 className="text-2xl font-bold text-gray-900">
-                                {feedTab === 'feed' ? 'Feed' : feedTab === 'huddle' ? 'Huddles' : 'Bazaar'}
+                                {feedTab === 'feed' ? 'Feed' : feedTab === 'huddle' ? 'Huddles' : 'My Circles'}
                             </h1>
                             <button
                                 onClick={() => setShowSettings(true)}
@@ -253,13 +261,13 @@ export const Feed: React.FC = () => {
                             Huddles 🤝
                         </button>
                         <button
-                            onClick={() => setFeedTab('marketplace')}
-                            className={`flex-1 py-2 text-sm font-bold transition-all border-b-2 ${feedTab === 'marketplace'
+                            onClick={() => setFeedTab('circles')}
+                            className={`flex-1 py-2 text-sm font-bold transition-all border-b-2 ${feedTab === 'circles'
                                 ? 'border-primary-purple text-primary-purple'
                                 : 'border-transparent text-gray-500 hover:text-gray-700'
                                 }`}
                         >
-                            Bazaar 🏷️
+                            Circles ⭕
                         </button>
                     </div>
                 </div>
@@ -349,15 +357,70 @@ export const Feed: React.FC = () => {
                         </div>
                     </div>
                 ) : (
-                    <div className="bg-white rounded-xl shadow-md p-8 text-center animate-in fade-in">
-                        <div className="text-6xl mb-4">🏷️</div>
-                        <h3 className="text-2xl font-bold text-gray-900 mb-2">Gully Bazaar</h3>
-                        <p className="text-gray-600 mb-6">
-                            Buy, sell, and trade with neighbors in {addressLabel}.
-                        </p>
-                        <span className="inline-block bg-primary-purple/10 text-primary-purple px-4 py-2 rounded-full text-sm font-semibold">
-                            Coming Soon
-                        </span>
+                    <div className="space-y-4 animate-in fade-in">
+                        {/* Create Circle CTA */}
+                        <button
+                            onClick={() => navigate('/circles/create')}
+                            className="w-full bg-gradient-to-br from-purple-600 to-blue-500 text-white rounded-xl p-6 shadow-lg hover:shadow-xl transition-all transform hover:scale-[1.02]"
+                        >
+                            <div className="flex items-center justify-center gap-3">
+                                <Plus size={24} />
+                                <span className="text-lg font-bold">Create New Circle</span>
+                            </div>
+                        </button>
+
+                        {/* Discover Circles */}
+                        <button
+                            onClick={() => navigate('/circles/discover')}
+                            className="w-full bg-white border-2 border-primary-purple text-primary-purple rounded-xl p-4 shadow-sm hover:shadow-md transition-all flex items-center justify-center gap-2"
+                        >
+                            <SearchIcon size={20} />
+                            <span className="font-semibold">Discover Circles Nearby</span>
+                        </button>
+
+                        {/* My Circles List */}
+                        {isLoadingCircles ? (
+                            <div className="space-y-3">
+                                {[1, 2, 3].map((i) => (
+                                    <div key={i} className="bg-white rounded-xl p-4 animate-pulse">
+                                        <div className="h-4 bg-gray-200 rounded w-3/4 mb-2"></div>
+                                        <div className="h-3 bg-gray-200 rounded w-1/2"></div>
+                                    </div>
+                                ))}
+                            </div>
+                        ) : myCircles && myCircles.length > 0 ? (
+                            <div className="space-y-3">
+                                <h3 className="text-sm font-bold text-gray-700 px-2">Your Circles</h3>
+                                {myCircles.map((circle: any) => (
+                                    <div
+                                        key={circle.id}
+                                        onClick={() => navigate(`/circles/${circle.id}`)}
+                                        className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 hover:shadow-md transition-shadow cursor-pointer"
+                                    >
+                                        <h4 className="font-bold text-gray-900 mb-1">{circle.name}</h4>
+                                        <p className="text-sm text-gray-600 line-clamp-2 mb-2">{circle.description}</p>
+                                        <div className="flex items-center justify-between text-xs">
+                                            <span className="text-gray-500">
+                                                {circle.isPublic ? '🌍 Public' : '🔒 Private'}
+                                            </span>
+                                            {circle.pricePerMonth > 0 && (
+                                                <span className="text-primary-600 font-semibold">
+                                                    ₹{circle.pricePerMonth}/mo
+                                                </span>
+                                            )}
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        ) : (
+                            <div className="bg-white rounded-xl shadow-md p-12 text-center">
+                                <div className="text-6xl mb-4">⭕</div>
+                                <h3 className="text-xl font-bold text-gray-900 mb-2">No circles yet</h3>
+                                <p className="text-gray-600 text-sm">
+                                    Create or join a circle to get started with coordinated meetups
+                                </p>
+                            </div>
+                        )}
                     </div>
                 )}
             </div>

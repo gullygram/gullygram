@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Settings, Lock, Edit2, Camera, Bookmark, ArrowLeft, X, Save } from 'lucide-react';
+import { Settings, Lock, Edit2, Camera, Bookmark, ArrowLeft, X, Save, LayoutDashboard } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { InterestPill } from '@/components/ui/InterestPill';
@@ -174,10 +174,18 @@ export const Profile: React.FC = () => {
                     <ArrowLeft size={24} />
                 </button>
             </div>
-            <div className="absolute top-4 right-4 z-10">
+            <div className="absolute top-4 right-4 z-10 flex gap-2">
+                <button
+                    onClick={() => navigate('/dashboard')}
+                    className="p-2 text-white hover:bg-white/20 rounded-full transition-colors"
+                    title="Dashboard"
+                >
+                    <LayoutDashboard size={24} />
+                </button>
                 <button
                     onClick={() => navigate('/settings')}
                     className="p-2 text-white hover:bg-white/20 rounded-full transition-colors"
+                    title="Settings"
                 >
                     <Settings size={24} />
                 </button>

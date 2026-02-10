@@ -10,5 +10,7 @@ import java.util.UUID;
 public interface VibeCheckRepository extends JpaRepository<VibeCheck, UUID> {
     boolean existsByReviewerIdAndRevieweeIdAndHuddleId(UUID reviewerId, UUID revieweeId, UUID huddleId);
 
+    boolean existsByHuddleIdAndRevieweeId(UUID huddleId, UUID revieweeId);
+
     java.util.List<VibeCheck> findAllByHuddleId(UUID huddleId);
 }
