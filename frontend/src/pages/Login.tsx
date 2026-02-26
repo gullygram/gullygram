@@ -22,8 +22,6 @@ export const Login: React.FC = () => {
         mutationFn: authService.login,
         onSuccess: (data) => {
             login(data);
-            // Check if user has completed onboarding (has interests)
-            // For now, navigate to profile
             navigate('/profile');
         },
         onError: (error: any) => {
@@ -51,22 +49,37 @@ export const Login: React.FC = () => {
     };
 
     return (
-        <div className="min-h-screen bg-gray-50 flex items-center justify-center p-6">
-            <div className="max-w-md w-full bg-white rounded-xl shadow-lg p-8 animate-slide-up">
+        <div className="min-h-screen theme-bg flex items-center justify-center p-6">
+            <div
+                className="max-w-md w-full rounded-2xl p-8 animate-slide-up theme-surface theme-shadow"
+                style={{ border: '1px solid var(--border-subtle)' }}
+            >
                 {/* Back Button */}
                 <button
                     onClick={() => navigate('/')}
-                    className="flex items-center text-gray-600 hover:text-gray-900 mb-6"
+                    className="flex items-center mb-6 transition-colors theme-text-sec hover:opacity-70"
                 >
                     <ArrowLeft className="w-5 h-5" />
                 </button>
 
+                {/* Logo accent */}
+                <div className="flex items-center gap-2 mb-2">
+                    <div
+                        className="w-8 h-8 rounded-lg flex items-center justify-center"
+                        style={{ background: 'linear-gradient(135deg, var(--accent), #60A5FA)' }}
+                    >
+                        <span className="text-white font-bold text-sm">G</span>
+                    </div>
+                    <span className="text-xs font-semibold theme-text-mut uppercase tracking-widest">GullyGram</span>
+                </div>
+
                 {/* Header */}
-                <h1 className="text-2xl font-bold text-gray-900 mb-8">Login</h1>
+                <h1 className="text-2xl font-bold theme-text mb-1">Welcome back</h1>
+                <p className="theme-text-sec text-sm mb-8">Login to your operator account</p>
 
                 {/* Error Message */}
                 {error && (
-                    <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-md text-red-600 text-sm">
+                    <div className="mb-4 p-3 bg-red-500/10 border border-red-500/30 rounded-lg text-red-400 text-sm">
                         {error}
                     </div>
                 )}
@@ -108,9 +121,9 @@ export const Login: React.FC = () => {
                 </form>
 
                 {/* Signup Link */}
-                <p className="mt-6 text-center text-sm text-gray-600">
+                <p className="mt-6 text-center text-sm theme-text-sec">
                     Don't have an account?{' '}
-                    <Link to="/signup" className="text-primary-purple font-semibold hover:underline">
+                    <Link to="/signup" className="font-semibold hover:underline" style={{ color: 'var(--accent)' }}>
                         Sign Up
                     </Link>
                 </p>

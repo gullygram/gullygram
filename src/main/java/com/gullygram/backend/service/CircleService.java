@@ -67,6 +67,10 @@ public class CircleService {
         Circle circle = circleRepository.findById(circleId)
                 .orElseThrow(() -> new IllegalArgumentException("Circle not found"));
 
+        if (!circle.isPublic()) {
+            throw new IllegalArgumentException("Cannot join a private circle directly");
+        }
+
         if (circleMemberRepository.findByCircleIdAndUserId(circleId, user.getId()).isPresent()) {
             throw new IllegalArgumentException("User is already a member of this circle");
         }
@@ -116,5 +120,18 @@ public class CircleService {
                 .createdAt(circle.getCreatedAt())
                 .updatedAt(circle.getUpdatedAt())
                 .build();
+    }
+
+    @Transactional(readOnly = true)
+    public List<CircleResponse> findRecurringNearby(Double lat, Double lon, Double radiusKm) {
+        // In real LCOS, we filter by 'Recurring' schedules as well. 
+        // For MVP, we assume all circles are recurring if they exist.
+        List<Circle> allCircles = circleRepository.findAll();
+        
+        return allCircles.stream()
+                .filter(circle -> GeoUtil.calculateDistance(lat, lon, circle.getLat(), circle.getLon()) <= radiusKm)
+                // TODO: Add logic to check if they have upcoming events or "Active" status
+                .map(this::mapToResponse)
+                .collect(Collectors.toList());
     }
 }

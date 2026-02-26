@@ -7,8 +7,10 @@ import com.gullygram.backend.entity.Huddle;
 import com.gullygram.backend.entity.User;
 import com.gullygram.backend.repository.HuddleRepository;
 import com.gullygram.backend.repository.KarmaTransactionRepository;
+import com.gullygram.backend.repository.PostRepository;
 import com.gullygram.backend.repository.UserRepository;
 import com.gullygram.backend.repository.VibeCheckRepository;
+import com.gullygram.backend.service.KarmaService;
 import com.gullygram.backend.security.JwtUtil;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -39,9 +41,13 @@ public class KarmaSystemIntegrationTest {
     @Autowired
     private HuddleRepository huddleRepository;
     @Autowired
+    private PostRepository postRepository;
+    @Autowired
     private VibeCheckRepository vibeCheckRepository;
     @Autowired
     private KarmaTransactionRepository karmaTransactionRepository;
+    @Autowired
+    private KarmaService karmaService;
     @Autowired
     private JwtUtil jwtUtil;
     @Autowired
@@ -59,6 +65,7 @@ public class KarmaSystemIntegrationTest {
         vibeCheckRepository.deleteAll();
         karmaTransactionRepository.deleteAll();
         huddleRepository.deleteAll();
+        postRepository.deleteAll();
         userRepository.deleteAll();
 
         // 1. Create Users
@@ -126,6 +133,9 @@ public class KarmaSystemIntegrationTest {
         // VERIFICATION 1: Check Vibe Check saved
         assertTrue(vibeCheckRepository.existsByReviewerIdAndRevieweeIdAndHuddleId(
                 userA.getId(), userB.getId(), huddle.getId()));
+
+        // ACTION: Trigger Huddle Completion (Karma is awarded at completion, not instantly)
+        karmaService.processHuddleCompletion(huddle.getId());
 
         // VERIFICATION 2: Check User B Karma Increased (+5)
         User updatedUserB = userRepository.findById(userB.getId()).get();

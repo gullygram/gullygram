@@ -2,7 +2,8 @@ import React, { useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { MessageCircle, Loader } from 'lucide-react';
-import { messageService, ConversationResponse } from '@/services/messageService';
+import { messageService } from '@/services/messageService';
+import { ConversationResponse } from '@/types/Message';
 import { formatDistanceToNow } from 'date-fns';
 
 export const Messages: React.FC = () => {
@@ -36,41 +37,42 @@ export const Messages: React.FC = () => {
 
     if (isLoading) {
         return (
-            <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-                <Loader className="w-8 h-8 animate-spin text-primary-purple" />
+            <div className="min-h-screen theme-bg flex items-center justify-center">
+                <Loader className="w-8 h-8 animate-spin" style={{ color: 'var(--accent)' }} />
             </div>
         );
     }
 
     return (
-        <div className="min-h-screen bg-gray-50">
-            {/* Header */}
-            <div className="bg-white border-b border-gray-200 sticky top-0 z-10">
-                <div className="max-w-2xl mx-auto px-4 py-4">
-                    <h1 className="text-2xl font-bold text-gray-900">Messages</h1>
+        <div className="min-h-screen theme-bg theme-text pb-20">
+            {/* Main Content Area */}
+            <main className="pt-6 max-w-2xl mx-auto px-4 pb-10">
+                {/* Header */}
+                <div className="mb-6">
+                    <h1 className="text-2xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-500 tracking-tight">Messages</h1>
                 </div>
-            </div>
 
-            {/* Conversation List */}
-            <div className="max-w-2xl mx-auto px-4 py-6 space-y-3">
-                {conversations && conversations.length > 0 ? (
-                    conversations.map((conv) => (
-                        <ConversationCard
-                            key={conv.id}
-                            conversation={conv}
-                            onClick={() => navigate(`/messages/${conv.id}`)}
-                        />
-                    ))
-                ) : (
-                    <div className="text-center py-12">
-                        <MessageCircle className="w-16 h-16 text-gray-300 mx-auto mb-4" />
-                        <p className="text-gray-600">No messages yet</p>
-                        <p className="text-sm text-gray-500 mt-2">
-                            Send a message to a friend to start chatting!
-                        </p>
-                    </div>
-                )}
-            </div>
+                {/* Conversation List */}
+                <div className="space-y-3">
+                    {conversations && conversations.length > 0 ? (
+                        conversations.map((conv) => (
+                            <ConversationCard
+                                key={conv.id}
+                                conversation={conv}
+                                onClick={() => navigate(`/messages/${conv.id}`)}
+                            />
+                        ))
+                    ) : (
+                        <div className="text-center py-12 border border-dashed rounded-xl mt-4 theme-border" style={{ borderColor: 'var(--border-subtle)' }}>
+                            <MessageCircle className="w-16 h-16 mx-auto mb-4 theme-text-mut" />
+                            <p className="theme-text font-semibold mb-2">No Comm Channels Open</p>
+                            <p className="text-sm theme-text-sec max-w-xs mx-auto">
+                                Send a secure transmission to another operator to coordinate.
+                            </p>
+                        </div>
+                    )}
+                </div>
+            </main>
         </div>
     );
 };
@@ -88,18 +90,22 @@ const ConversationCard: React.FC<ConversationCardProps> = ({ conversation, onCli
     return (
         <div
             onClick={onClick}
-            className="bg-white rounded-xl shadow-sm hover:shadow-md transition-shadow cursor-pointer p-4"
+            className="rounded-xl theme-card theme-hover transition-all cursor-pointer p-4 group"
+            style={{ border: '1px solid var(--border-subtle)' }}
         >
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-4">
                 {/* Avatar */}
                 {conversation.otherUser.avatarUrl ? (
                     <img
                         src={conversation.otherUser.avatarUrl}
                         alt={conversation.otherUser.alias}
-                        className="w-12 h-12 rounded-full object-cover"
+                        className="w-12 h-12 rounded-full object-cover transition-all"
                     />
                 ) : (
-                    <div className="w-12 h-12 rounded-full bg-gradient-to-br from-purple-400 to-blue-400 flex items-center justify-center text-white font-bold text-lg">
+                    <div
+                        className="w-12 h-12 rounded-full flex items-center justify-center font-bold text-lg"
+                        style={{ background: 'var(--badge-bg)', color: 'var(--text-primary)' }}
+                    >
                         {conversation.otherUser.alias[0]?.toUpperCase()}
                     </div>
                 )}
@@ -107,22 +113,25 @@ const ConversationCard: React.FC<ConversationCardProps> = ({ conversation, onCli
                 {/* Content */}
                 <div className="flex-1 min-w-0">
                     <div className="flex items-baseline justify-between mb-1">
-                        <h3 className="font-semibold text-gray-900">
+                        <h3 className="font-bold theme-text group-hover:opacity-70 transition-colors">
                             {conversation.otherUser.alias}
                         </h3>
                         {conversation.unreadCount > 0 && (
-                            <span className="ml-2 bg-primary-purple text-white text-xs font-bold rounded-full w-5 h-5 flex items-center justify-center">
-                                {conversation.unreadCount}
+                            <span
+                                className="ml-2 text-white text-[10px] font-extrabold rounded-md px-1.5 py-0.5"
+                                style={{ backgroundColor: 'var(--accent)' }}
+                            >
+                                {conversation.unreadCount} NEW
                             </span>
                         )}
                     </div>
 
-                    <p className="text-sm text-gray-600 truncate">
-                        {conversation.lastMessagePreview || 'No messages yet'}
+                    <p className={`text-sm truncate ${conversation.unreadCount > 0 ? 'theme-text font-medium' : 'theme-text-mut'}`}>
+                        {conversation.lastMessagePreview || 'New Transmission Line Opened'}
                     </p>
 
                     {timeAgo && (
-                        <p className="text-xs text-gray-400 mt-1">{timeAgo}</p>
+                        <p className="text-xs theme-text-mut mt-1 font-mono uppercase tracking-wider">{timeAgo}</p>
                     )}
                 </div>
             </div>

@@ -32,6 +32,12 @@ api.interceptors.request.use(
 api.interceptors.response.use(
     (response) => response,
     (error: AxiosError<ApiError>) => {
+        if (error.response?.status === 401 || error.response?.status === 403) {
+            // Token expired or invalid
+            localStorage.removeItem('gullygram-auth');
+            window.location.href = '/login';
+        }
+
         const apiError: ApiError = {
             message: error.response?.data?.message || error.message || 'An error occurred',
             status: error.response?.status || 500,

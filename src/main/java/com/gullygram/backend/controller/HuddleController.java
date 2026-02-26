@@ -12,6 +12,7 @@ import com.gullygram.backend.dto.response.HuddleParticipantResponse;
 
 import java.util.List;
 import java.util.UUID;
+import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/api/huddles")
@@ -25,10 +26,17 @@ public class HuddleController {
         return ResponseEntity.ok(huddleService.getParticipants(id));
     }
 
+    @GetMapping("/{id}")
+    public ResponseEntity<HuddleResponse> getHuddleById(
+            @AuthenticationPrincipal UUID userId,
+            @PathVariable UUID id) {
+        return ResponseEntity.ok(huddleService.getHuddleById(id, userId));
+    }
+
     @PostMapping
     public ResponseEntity<HuddleResponse> createHuddle(
             @AuthenticationPrincipal UUID userId,
-            @RequestBody CreateHuddleRequest request) {
+            @Valid @RequestBody CreateHuddleRequest request) {
         return ResponseEntity.ok(huddleService.createHuddle(userId, request));
     }
 

@@ -8,6 +8,9 @@ import com.gullygram.backend.entity.User;
 import com.gullygram.backend.repository.HuddleRepository;
 import com.gullygram.backend.repository.KarmaTransactionRepository;
 import com.gullygram.backend.repository.UserRepository;
+import com.gullygram.backend.repository.PostRepository;
+import com.gullygram.backend.repository.CircleRepository;
+import com.gullygram.backend.repository.CircleMemberRepository;
 import com.gullygram.backend.repository.VibeCheckRepository;
 import com.gullygram.backend.security.JwtUtil;
 import org.junit.jupiter.api.BeforeEach;
@@ -43,6 +46,12 @@ public class KarmaIntegrationTest {
     @Autowired
     private KarmaTransactionRepository karmaTransactionRepository;
     @Autowired
+    private PostRepository postRepository;
+    @Autowired
+    private CircleRepository circleRepository;
+    @Autowired
+    private CircleMemberRepository circleMemberRepository;
+    @Autowired
     private JwtUtil jwtUtil;
     @Autowired
     private ObjectMapper objectMapper;
@@ -59,6 +68,9 @@ public class KarmaIntegrationTest {
         vibeCheckRepository.deleteAll();
         karmaTransactionRepository.deleteAll();
         huddleRepository.deleteAll();
+        circleMemberRepository.deleteAll();
+        circleRepository.deleteAll();
+        postRepository.deleteAll();
         userRepository.deleteAll();
 
         // 1. Create Users

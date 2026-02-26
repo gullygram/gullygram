@@ -59,16 +59,40 @@ public class InterestService {
             .collect(Collectors.toList());
     }
 
+    @Transactional(readOnly = true)
     public List<InterestResponse> getUserInterests(UUID userId) {
         UserProfile profile = userProfileRepository.findById(userId)
             .orElseThrow(() -> new ResourceNotFoundException("Profile not found"));
 
         return profile.getInterests().stream()
-            .map(interest -> InterestResponse.builder()
-                .id(interest.getId())
-                .name(interest.getName())
-                .description(interest.getDescription())
-                .build())
+            .map(this::mapToResponse)
             .collect(Collectors.toList());
+    }
+
+    @Transactional
+    public void assignInterestsByName(UUID userId, List<String> interestNames) {
+        UserProfile profile = userProfileRepository.findById(userId)
+            .orElseThrow(() -> new ResourceNotFoundException("Profile not found"));
+
+        List<Interest> interests = interestRepository.findByNameInIgnoreCase(interestNames);
+        
+        // Setup initial default interests if they don't exist in DB (for seeding resilience)
+        if (interests.isEmpty() && !interestNames.isEmpty()) {
+            // Seed them on the fly
+            interests = interestNames.stream()
+                .map(name -> interestRepository.save(Interest.builder().name(name).description("Seeded interest").build()))
+                .collect(Collectors.toList());
+        }
+
+        profile.setInterests(new HashSet<>(interests));
+        userProfileRepository.save(profile);
+    }
+
+    private InterestResponse mapToResponse(Interest interest) {
+        return InterestResponse.builder()
+            .id(interest.getId())
+            .name(interest.getName())
+            .description(interest.getDescription())
+            .build();
     }
 }

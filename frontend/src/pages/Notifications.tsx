@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import notificationService, { NotificationResponse } from '../services/notificationService';
-import '../styles/Notifications.css';
+import { Bell, Clock, UserPlus, Heart, MessageCircle } from 'lucide-react';
 
 const Notifications: React.FC = () => {
     const [notifications, setNotifications] = useState<NotificationResponse[]>([]);
@@ -78,15 +78,15 @@ const Notifications: React.FC = () => {
         switch (type) {
             case 'FRIEND_REQUEST':
             case 'FRIEND_ACCEPT':
-                return '👤';
+                return <UserPlus className="w-6 h-6 text-blue-500" />;
             case 'POST_LIKE':
-                return '❤️';
+                return <Heart className="w-6 h-6 text-red-500 fill-red-500" />;
             case 'POST_COMMENT':
-                return '💬';
+                return <MessageCircle className="w-6 h-6 text-green-500" />;
             case 'NEW_MESSAGE':
-                return '📨';
+                return <Bell className="w-6 h-6 text-purple-500" />;
             default:
-                return '🔔';
+                return <Bell className="w-6 h-6 text-gray-500" />;
         }
     };
 
@@ -106,64 +106,82 @@ const Notifications: React.FC = () => {
         return `${weeks}w ago`;
     };
 
-    if (loading && page === 0) {
-        return (
-            <div className="notifications-page">
-                <div className="notifications-header">
-                    <h2>Notifications</h2>
-                </div>
-                <div className="loading">Loading...</div>
-            </div>
-        );
-    }
-
     return (
-        <div className="notifications-page">
-            <div className="notifications-header">
-                <h2>Notifications</h2>
-                {notifications.some(n => !n.isRead) && (
-                    <button className="mark-all-read" onClick={handleMarkAllAsRead}>
-                        Mark all as read
-                    </button>
-                )}
-            </div>
-
-            {notifications.length === 0 ? (
-                <div className="empty-state">
-                    <span className="empty-icon">🔔</span>
-                    <p>No notifications yet</p>
-                    <small>You'll be notified when someone likes your posts, sends a friend request, or messages you</small>
-                </div>
-            ) : (
-                <div className="notifications-list">
-                    {notifications.map(notification => (
-                        <div
-                            key={notification.id}
-                            className={`notification-item ${!notification.isRead ? 'unread' : ''}`}
-                            onClick={() => handleNotificationClick(notification)}
-                        >
-                            <div className="notification-icon">
-                                {getNotificationIcon(notification.type)}
-                            </div>
-                            <div className="notification-content">
-                                <p className="notification-message">{notification.message}</p>
-                                <span className="notification-time">{getTimeAgo(notification.createdAt)}</span>
-                            </div>
-                            {!notification.isRead && <div className="unread-dot"></div>}
-                        </div>
-                    ))}
-
-                    {hasMore && (
+        <div className="min-h-screen theme-bg pb-24 relative overflow-x-hidden selection:bg-purple-500/30">
+            {/* Main Content Area */}
+            <main className="pt-6 px-4 max-w-xl mx-auto pb-10">
+                {/* Header */}
+                <div className="flex items-center justify-between mb-8">
+                    <h1 className="text-2xl font-black tracking-tight theme-text">🔔 Notifications</h1>
+                    {notifications.some(n => !n.isRead) && (
                         <button
-                            className="load-more"
-                            onClick={() => setPage(prev => prev + 1)}
-                            disabled={loading}
+                            className="text-sm font-bold text-accent px-3 py-1.5 rounded-lg theme-bg-hover transition-colors"
+                            onClick={handleMarkAllAsRead}
                         >
-                            {loading ? 'Loading...' : 'Load More'}
+                            Mark all read
                         </button>
                     )}
                 </div>
-            )}
+                {loading && page === 0 ? (
+                    <div className="py-20 flex flex-col items-center justify-center opacity-70">
+                        <div className="w-8 h-8 rounded-full border-2 border-accent border-t-transparent animate-spin mb-4" />
+                        <p className="text-sm font-medium theme-text-secondary">Loading notifications...</p>
+                    </div>
+                ) : notifications.length === 0 ? (
+                    <div className="py-24 flex flex-col items-center justify-center text-center px-4">
+                        <div className="w-20 h-20 rounded-full theme-surface shadow-[0_4px_20px_rgba(0,0,0,0.1)] flex items-center justify-center mb-6">
+                            <Bell className="w-10 h-10 text-gray-400 opacity-60 flex-shrink-0" fill="currentColor" />
+                        </div>
+                        <h2 className="text-2xl font-bold theme-text mb-2 tracking-tight">No notifications yet</h2>
+                        <p className="theme-text-secondary max-w-xs text-sm leading-relaxed">
+                            You'll be notified when someone likes your posts, sends a friend request, or messages you.
+                        </p>
+                    </div>
+                ) : (
+                    <div className="space-y-3">
+                        {notifications.map(notification => (
+                            <div
+                                key={notification.id}
+                                className={`theme-surface rounded-2xl p-4 flex gap-4 cursor-pointer transition-all border ${!notification.isRead ? 'border-accent shadow-[0_0_10px_rgba(168,85,247,0.15)] bg-purple-500/5' : 'border-subtle hover:border-accent hover:border-opacity-50'}`}
+                                onClick={() => handleNotificationClick(notification)}
+                            >
+                                <div className="shrink-0 mt-1">
+                                    {getNotificationIcon(notification.type)}
+                                </div>
+                                <div className="flex-1 min-w-0">
+                                    <p className={`text-[15px] ${!notification.isRead ? 'font-bold theme-text' : 'font-medium theme-text-secondary'} leading-snug mb-2`}>
+                                        {notification.message}
+                                    </p>
+                                    <div className="flex items-center gap-1.5 text-xs text-gray-500 font-medium tracking-wide">
+                                        <Clock size={12} />
+                                        {getTimeAgo(notification.createdAt)}
+                                    </div>
+                                </div>
+                                {!notification.isRead && (
+                                    <div className="shrink-0 flex items-center justify-center pl-2">
+                                        <div className="w-2.5 h-2.5 bg-accent rounded-full shadow-[0_0_6px_var(--accent)]" />
+                                    </div>
+                                )}
+                            </div>
+                        ))}
+
+                        {hasMore && (
+                            <button
+                                className="w-full mt-6 py-4 rounded-xl font-bold text-sm tracking-wide theme-surface theme-text border border-subtle transition-all active:scale-[0.98] hover:border-accent flex items-center justify-center gap-3 shadow-sm"
+                                onClick={() => setPage(prev => prev + 1)}
+                                disabled={loading}
+                            >
+                                {loading ? (
+                                    <>
+                                        <div className="w-4 h-4 rounded-full border-2 border-inherit border-t-transparent animate-spin" />
+                                        Loading...
+                                    </>
+                                ) : 'Load Older'}
+                            </button>
+                        )}
+                    </div>
+                )}
+            </main>
         </div>
     );
 };

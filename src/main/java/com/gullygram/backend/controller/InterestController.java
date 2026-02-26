@@ -40,4 +40,10 @@ public class InterestController {
         );
         return ResponseEntity.ok(ApiResponse.success("Interests updated successfully", interests));
     }
+
+    @PostMapping("/me/interests/batch")
+    public ResponseEntity<ApiResponse<Void>> batchAssignInterests(@RequestBody List<String> interestNames) {
+        interestService.assignInterestsByName(currentUser.getUserId(), interestNames);
+        return ResponseEntity.ok(ApiResponse.success("Interests batch assigned", null));
+    }
 }

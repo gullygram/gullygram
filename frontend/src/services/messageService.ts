@@ -1,66 +1,22 @@
 import { api } from './api';
-import { ApiResponse } from '@/types';
-
-export interface ConversationResponse {
-    id: string;
-    otherUser: {
-        userId: string;
-        alias: string;
-        avatarUrl?: string;
-    };
-    lastMessagePreview?: string;
-    lastMessageAt?: string;
-    unreadCount: number;
-    createdAt: string;
-}
-
-export interface MessageResponse {
-    id: string;
-    conversationId: string;
-    senderId: string;
-    content: string;
-    isRead: boolean;
-    readAt?: string;
-    createdAt: string;
-    isMine: boolean;
-}
-
-export interface ConversationDetailResponse {
-    id: string;
-    otherUser: {
-        userId: string;
-        alias: string;
-        avatarUrl?: string;
-    };
-    messages: MessageResponse[];
-    totalMessages: number;
-    currentPage: number;
-    totalPages: number;
-}
-
-export interface SendMessageRequest {
-    recipientId: string;
-    content: string;
-}
+import { ConversationResponse, ConversationDetailResponse, MessageResponse, SendMessageRequest } from '../types/Message';
 
 export const messageService = {
-    // Get all conversations
+    // Get all conversations for the current user
     getConversations: async (): Promise<ConversationResponse[]> => {
-        const response = await api.get<ApiResponse<ConversationResponse[]>>('/messages/conversations');
+        const response = await api.get('/messages/conversations');
         return response.data.data;
     },
 
     // Get conversation details with messages
-    getConversation: async (conversationId: string, page = 0): Promise<ConversationDetailResponse> => {
-        const response = await api.get<ApiResponse<ConversationDetailResponse>>(
-            `/messages/conversations/${conversationId}?page=${page}`
-        );
+    getConversationDetails: async (conversationId: string, page: number = 0): Promise<ConversationDetailResponse> => {
+        const response = await api.get(`/messages/conversations/${conversationId}?page=${page}`);
         return response.data.data;
     },
 
     // Send a message
     sendMessage: async (request: SendMessageRequest): Promise<MessageResponse> => {
-        const response = await api.post<ApiResponse<MessageResponse>>('/messages/send', request);
+        const response = await api.post('/messages/send', request);
         return response.data.data;
     },
 

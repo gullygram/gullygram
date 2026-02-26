@@ -10,6 +10,6 @@ import java.util.UUID;
 
 public interface SearchService {
     List<UserSummary> searchUsers(String query, UUID currentUserId);
-    List<PostResponse> searchPosts(String query, UUID currentUserId, Double lat, Double lon, Double radiusKm);
-    List<PostResponse> searchHashtags(String hashtag, UUID currentUserId, Double lat, Double lon, Double radiusKm);
+    List<com.gullygram.backend.entity.Huddle> searchHuddles(String query, UUID currentUserId);
+    List<com.gullygram.backend.entity.Circle> searchCircles(String query, UUID currentUserId);
 }

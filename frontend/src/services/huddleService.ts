@@ -66,6 +66,12 @@ export const huddleService = {
         await api.post(`/huddles/${huddleId}/complete`);
     },
 
+    // Get a single huddle by ID
+    getHuddleById: async (huddleId: string): Promise<Huddle> => {
+        const response = await api.get(`/huddles/${huddleId}`);
+        return response.data;
+    },
+
     // Get participants of a huddle
     getParticipants: async (huddleId: string): Promise<{ userId: string, alias: string, avatarUrl?: string }[]> => {
         const response = await api.get(`/huddles/${huddleId}/participants`);

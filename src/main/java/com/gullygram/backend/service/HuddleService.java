@@ -4,9 +4,11 @@ import com.gullygram.backend.dto.request.CreateHuddleRequest;
 import com.gullygram.backend.dto.response.AuthorView;
 import com.gullygram.backend.dto.response.HuddleResponse;
 import com.gullygram.backend.dto.response.HuddleParticipantResponse;
+import com.gullygram.backend.entity.Circle;
 import com.gullygram.backend.entity.Huddle;
 import com.gullygram.backend.entity.HuddleParticipant;
 import com.gullygram.backend.entity.User;
+import com.gullygram.backend.repository.CircleRepository;
 import com.gullygram.backend.repository.HuddleParticipantRepository;
 import com.gullygram.backend.repository.HuddleRepository;
 import com.gullygram.backend.repository.UserRepository;
@@ -32,6 +34,7 @@ public class HuddleService {
     private final UserRepository userRepository;
     private final AuthorViewService authorViewService;
     private final KarmaService karmaService;
+    private final CircleRepository circleRepository;
 
     @Transactional
     public HuddleResponse createHuddle(UUID userId, CreateHuddleRequest request) {
@@ -42,8 +45,15 @@ public class HuddleService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Start time must be in the future");
         }
 
+        Circle circle = null;
+        if (request.getCircleId() != null) {
+            circle = circleRepository.findById(request.getCircleId())
+               .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Circle not found"));
+        }
+
         Huddle huddle = Huddle.builder()
                 .creator(creator)
+                .circle(circle)
                 .title(request.getTitle())
                 .description(request.getDescription())
                 .lat(request.getLat())
@@ -62,7 +72,14 @@ public class HuddleService {
         // Creator automatically joins
         joinHuddle(huddle.getId(), userId);
 
-        return convertToResponse(huddle, userId);
+        return convertToResponse(huddle, userId, request.getLat(), request.getLon());
+    }
+
+    @Transactional(readOnly = true)
+    public HuddleResponse getHuddleById(UUID huddleId, UUID currentUserId) {
+        Huddle huddle = huddleRepository.findById(huddleId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Huddle not found"));
+        return convertToResponse(huddle, currentUserId, huddle.getLat(), huddle.getLon());
     }
 
     @Transactional
@@ -113,6 +130,14 @@ public class HuddleService {
                             log.info("EXTREME_DEBUG: New participant saved for user {}", userId);
                         }
                 );
+                
+        // Check if we hit capacity AFTER this join
+        long newCount = huddleParticipantRepository.countByHuddleIdAndStatus(huddleId, HuddleParticipant.ParticipantStatus.JOINED);
+        if (newCount >= huddle.getMaxParticipants() && huddle.getStatus() == Huddle.HuddleStatus.OPEN) {
+             huddle.setStatus(Huddle.HuddleStatus.FULL);
+             huddleRepository.save(huddle);
+             log.info("EXTREME_DEBUG: Huddle {} is now FULL", huddleId);
+        }
     }
     
     @Transactional
@@ -183,11 +208,11 @@ public class HuddleService {
     public List<HuddleResponse> getNearbyHuddles(UUID userId, double lat, double lon, double radiusKm) {
         List<Huddle> huddles = huddleRepository.findNearbyOpenHuddles(lat, lon, radiusKm);
         return huddles.stream()
-                .map(h -> convertToResponse(h, userId))
+                .map(h -> convertToResponse(h, userId, lat, lon))
                 .collect(Collectors.toList());
     }
 
-    private HuddleResponse convertToResponse(Huddle huddle, UUID currentUserId) {
+    private HuddleResponse convertToResponse(Huddle huddle, UUID currentUserId, double requestLat, double requestLon) {
         AuthorView creatorView = authorViewService.buildAuthorView(currentUserId, huddle.getCreator());
         long currentParticipants = huddleParticipantRepository.countByHuddleIdAndStatus(huddle.getId(), HuddleParticipant.ParticipantStatus.JOINED);
         boolean isJoined = huddleParticipantRepository.existsByHuddleIdAndUserIdAndStatus(huddle.getId(), currentUserId, HuddleParticipant.ParticipantStatus.JOINED);
@@ -195,13 +220,8 @@ public class HuddleService {
         log.info("Converting Huddle {} for user {}: participants={}, isJoined={}", 
                 huddle.getId(), currentUserId, currentParticipants, isJoined);
         
-        // Calculate distance
-        // Simplified Haversine for display
-        double distance = calculateDistanceInternal(huddle.getLat(), huddle.getLon(), huddle.getLat(), huddle.getLon()); // This needs current user location passed in if we want dynamic distance, 
-                                                                                                                        // but for list mapping usually we map relative to center or pass in user location.
-        // Huddle entity stores its own location. The 'distance' in response SHOULD be relative to the requested lat/lon. 
-        // For now, I'll allow distance to be 0 or null in conversion if not available, OR I need to change signature.
-        // Let's assume frontend calculates precise distance or we pass user location context.
+        // Calculate distance relative to the requested lat/lon from the Feed Service Context
+        double distance = calculateDistanceInternal(requestLat, requestLon, huddle.getLat(), huddle.getLon());
         
         return HuddleResponse.builder()
                 .id(huddle.getId())
@@ -215,7 +235,7 @@ public class HuddleService {
                 .endTime(huddle.getEndTime())
                 .status(huddle.getStatus())
                 .maxParticipants(huddle.getMaxParticipants())
-                // .distanceKm(distance) // Omit for now or calculate if lat/lon available in context
+                .distanceKm(distance)
                 .currentParticipants((int) currentParticipants)
                 .genderFilter(huddle.getGenderFilter())
                 .isJoined(isJoined)
@@ -245,5 +265,39 @@ public class HuddleService {
         dist = dist * 60 * 1.1515;
         dist = dist * 1.609344; // in Kilometers
         return dist;
+    }
+
+    @Transactional(readOnly = true)
+    public com.gullygram.backend.dto.ProofStatsDto getRecentStats(double lat, double lon, double radiusKm) {
+        List<Huddle> allHuddles = huddleRepository.findAll(); // Optimization needed for production
+        
+        List<Huddle> recentCompleted = allHuddles.stream()
+                .filter(h -> h.getStatus() == Huddle.HuddleStatus.COMPLETED)
+                .filter(h -> h.getEndTime().isAfter(LocalDateTime.now().minusDays(7)))
+                .filter(h -> calculateDistanceInternal(lat, lon, h.getLat(), h.getLon()) <= radiusKm)
+                .collect(Collectors.toList());
+
+        int huddlesCount = recentCompleted.size();
+        
+        // Count total participants in these completed huddles
+        int peopleCount = recentCompleted.stream()
+                .mapToInt(h -> (int) huddleParticipantRepository.countByHuddleIdAndStatus(h.getId(), HuddleParticipant.ParticipantStatus.JOINED))
+                .sum();
+        
+        // Find top activity by frequency
+        String topActivity = recentCompleted.stream()
+                .map(Huddle::getTitle) 
+                .collect(Collectors.groupingBy(s -> s, Collectors.counting()))
+                .entrySet().stream()
+                .max(java.util.Map.Entry.comparingByValue())
+                .map(java.util.Map.Entry::getKey)
+                .orElse("Community Events");
+
+        return com.gullygram.backend.dto.ProofStatsDto.builder()
+                .huddlesCompletedLast7Days(huddlesCount)
+                .peopleCoordinated(peopleCount)
+                .activeCirclesNearby(0) // Will be filled by CircleService
+                .topActivity(topActivity)
+                .build();
     }
 }
