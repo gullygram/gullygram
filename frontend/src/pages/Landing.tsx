@@ -36,9 +36,9 @@ export const Landing: React.FC = () => {
                 {/* Action Buttons */}
                 <div className="space-y-4 mb-8">
                     <Button
-                        variant="primary"
+                        variant="outline"
                         size="lg"
-                        className="w-full bg-white text-primary-purple hover:bg-white/90"
+                        className="w-full"
                         onClick={() => navigate('/signup')}
                     >
                         SIGN UP

@@ -57,22 +57,22 @@ export const Signup: React.FC = () => {
     };
 
     return (
-        <div className="min-h-screen bg-gray-50 flex items-center justify-center p-6">
-            <div className="max-w-md w-full bg-white rounded-xl shadow-lg p-8 animate-slide-up">
+        <div className="min-h-screen theme-bg flex items-center justify-center p-6">
+            <div className="max-w-md w-full rounded-2xl p-8 animate-slide-up theme-surface theme-shadow" style={{ border: '1px solid var(--border-subtle)' }}>
                 {/* Back Button */}
                 <button
                     onClick={() => navigate('/')}
-                    className="flex items-center text-gray-600 hover:text-gray-900 mb-6"
+                    className="flex items-center theme-text-sec hover:opacity-70 mb-6"
                 >
                     <ArrowLeft className="w-5 h-5" />
                 </button>
 
                 {/* Header */}
-                <h1 className="text-2xl font-bold text-gray-900 mb-8">Create Account</h1>
+                <h1 className="text-2xl font-bold theme-text mb-8">Create Account</h1>
 
                 {/* Error Message */}
                 {errors.general && (
-                    <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-md text-red-600 text-sm">
+                    <div className="mb-4 p-3 bg-red-500/10 border border-red-500/30 rounded-lg text-red-400 text-sm">
                         {errors.general}
                     </div>
                 )}
@@ -149,9 +149,9 @@ export const Signup: React.FC = () => {
                     )}
 
                     {/* Account Type Toggle */}
-                    <div className="bg-purple-50 p-4 rounded-lg">
+                    <div className="rounded-xl p-4" style={{ background: 'var(--badge-bg)', border: '1px solid var(--badge-border)' }}>
                         <label className="flex items-center justify-between cursor-pointer mb-2">
-                            <span className="text-gray-900 font-medium">Register as Company?</span>
+                            <span className="font-medium theme-text">Register as Company?</span>
                             <div className="relative inline-block w-12 h-6 align-middle select-none transition duration-200 ease-in">
                                 <input
                                     type="checkbox"
@@ -173,19 +173,20 @@ export const Signup: React.FC = () => {
                             </div>
                         </label>
                         {formData.accountType === 'COMPANY' && (
-                            <p className="text-xs text-gray-600">Companies can create Marketing posts (1 per day).</p>
+                            <p className="text-xs theme-text-sec">Companies can create Marketing posts (1 per day).</p>
                         )}
                     </div>
 
                     {/* Marketing Category (Only for Company) */}
                     {formData.accountType === 'COMPANY' && (
                         <div>
-                            <label className="block text-sm font-semibold text-gray-700 mb-2">Marketing Category</label>
+                            <label className="block text-sm font-semibold theme-text-sec mb-2">Marketing Category</label>
                             <select
                                 name="marketingCategory"
                                 value={formData.marketingCategory}
                                 onChange={(e) => setFormData({ ...formData, marketingCategory: e.target.value })}
-                                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-purple focus:border-transparent"
+                                className="w-full px-4 py-3 rounded-lg theme-input"
+                                style={{ border: '1px solid var(--border-subtle)' }}
                             >
                                 <option value="TECH">Technology</option>
                                 <option value="FASHION">Fashion</option>
@@ -209,9 +210,9 @@ export const Signup: React.FC = () => {
                 </form>
 
                 {/* Login Link */}
-                <p className="mt-6 text-center text-sm text-gray-600">
+                <p className="mt-6 text-center text-sm theme-text-sec">
                     Already have account?{' '}
-                    <Link to="/login" className="text-primary-purple font-semibold hover:underline">
+                    <Link to="/login" className="font-semibold hover:underline" style={{ color: 'var(--accent)' }}>
                         Login
                     </Link>
                 </p>

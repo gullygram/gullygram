@@ -1,7 +1,8 @@
 package com.gullygram.backend.controller;
 
-import com.gullygram.backend.dto.response.PostResponse;
 import com.gullygram.backend.dto.response.UserSummary;
+import com.gullygram.backend.entity.Circle;
+import com.gullygram.backend.entity.Huddle;
 import com.gullygram.backend.entity.User;
 import com.gullygram.backend.service.SearchService;
 import lombok.RequiredArgsConstructor;
@@ -28,27 +29,21 @@ public class SearchController {
         return ResponseEntity.ok(results);
     }
 
-    @GetMapping("/posts")
-    public ResponseEntity<List<PostResponse>> searchPosts(
+    @GetMapping("/circles")
+    public ResponseEntity<List<Circle>> searchCircles(
             @RequestParam("q") String query,
-            @RequestParam(required = false) Double lat,
-            @RequestParam(required = false) Double lon,
-            @RequestParam(required = false, defaultValue = "50.0") Double radiusKm,
             @AuthenticationPrincipal UUID userId) {
         
-        List<PostResponse> results = searchService.searchPosts(query, userId, lat, lon, radiusKm);
+        List<Circle> results = searchService.searchCircles(query, userId);
         return ResponseEntity.ok(results);
     }
 
-    @GetMapping("/hashtags")
-    public ResponseEntity<List<PostResponse>> searchHashtags(
-            @RequestParam("q") String hashtag,
-            @RequestParam(required = false) Double lat,
-            @RequestParam(required = false) Double lon,
-            @RequestParam(required = false, defaultValue = "50.0") Double radiusKm,
+    @GetMapping("/huddles")
+    public ResponseEntity<List<Huddle>> searchHuddles(
+            @RequestParam("q") String query,
             @AuthenticationPrincipal UUID userId) {
         
-        List<PostResponse> results = searchService.searchHashtags(hashtag, userId, lat, lon, radiusKm);
+        List<Huddle> results = searchService.searchHuddles(query, userId);
         return ResponseEntity.ok(results);
     }
 }

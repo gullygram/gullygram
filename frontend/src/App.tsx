@@ -1,8 +1,9 @@
-import React, { Suspense } from 'react';
+import React, { Suspense, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
 import { useAuthStore } from '@/store/authStore';
+import { useThemeStore } from '@/store/themeStore';
 
 // Lazy load pages
 const Landing = React.lazy(() => import('@/pages/Landing').then(module => ({ default: module.Landing })));
@@ -13,7 +14,6 @@ const RadiusSelection = React.lazy(() => import('@/pages/RadiusSelection').then(
 const Profile = React.lazy(() => import('@/pages/Profile').then(module => ({ default: module.Profile })));
 const Settings = React.lazy(() => import('@/pages/Settings').then(module => ({ default: module.Settings })));
 const Feed = React.lazy(() => import('@/pages/Feed').then(module => ({ default: module.Feed })));
-const CreatePost = React.lazy(() => import('@/pages/CreatePost').then(module => ({ default: module.CreatePost })));
 const PostDetail = React.lazy(() => import('@/pages/PostDetail').then(module => ({ default: module.PostDetail })));
 const Discover = React.lazy(() => import('@/pages/Discover').then(module => ({ default: module.Discover })));
 const Search = React.lazy(() => import('@/pages/Search')); // Default export
@@ -28,6 +28,7 @@ const CircleDetails = React.lazy(() => import('@/pages/CircleDetails').then(modu
 const CreateCircle = React.lazy(() => import('@/pages/CreateCircle').then(module => ({ default: module.CreateCircle })));
 const ReputationProfile = React.lazy(() => import('@/pages/ReputationProfile').then(module => ({ default: module.ReputationProfile })));
 const DiscoverCircles = React.lazy(() => import('@/pages/DiscoverCircles').then(module => ({ default: module.DiscoverCircles })));
+const HuddleDetail = React.lazy(() => import('@/pages/HuddleDetail').then(module => ({ default: module.HuddleDetail })));
 
 import { MainLayout } from '@/components/MainLayout';
 
@@ -112,14 +113,6 @@ const AppRoutes: React.FC = () => {
                         }
                     />
                     <Route
-                        path="/create-post"
-                        element={
-                            <ProtectedRoute>
-                                <CreatePost />
-                            </ProtectedRoute>
-                        }
-                    />
-                    <Route
                         path="/post/:id"
                         element={
                             <ProtectedRoute>
@@ -140,6 +133,14 @@ const AppRoutes: React.FC = () => {
                         element={
                             <ProtectedRoute>
                                 <Feed />
+                            </ProtectedRoute>
+                        }
+                    />
+                    <Route
+                        path="/huddles/:id"
+                        element={
+                            <ProtectedRoute>
+                                <HuddleDetail />
                             </ProtectedRoute>
                         }
                     />
@@ -176,6 +177,14 @@ const AppRoutes: React.FC = () => {
                         }
                     />
                     <Route
+                        path="/circles/discover"
+                        element={
+                            <ProtectedRoute>
+                                <DiscoverCircles />
+                            </ProtectedRoute>
+                        }
+                    />
+                    <Route
                         path="/circles/:id"
                         element={
                             <ProtectedRoute>
@@ -188,14 +197,6 @@ const AppRoutes: React.FC = () => {
                         element={
                             <ProtectedRoute>
                                 <ReputationProfile />
-                            </ProtectedRoute>
-                        }
-                    />
-                    <Route
-                        path="/circles/discover"
-                        element={
-                            <ProtectedRoute>
-                                <DiscoverCircles />
                             </ProtectedRoute>
                         }
                     />
@@ -267,10 +268,20 @@ const AppRoutes: React.FC = () => {
 import { ToastContainer } from '@/components/Toast';
 import { NotificationListener } from '@/components/NotificationListener';
 
+// Applies stored theme on mount and whenever theme changes
+const ThemeBootstrap: React.FC = () => {
+    const { theme } = useThemeStore();
+    useEffect(() => {
+        document.documentElement.setAttribute('data-theme', theme);
+    }, [theme]);
+    return null;
+};
+
 function App() {
     return (
         <QueryClientProvider client={queryClient}>
             <BrowserRouter>
+                <ThemeBootstrap />
                 <NotificationListener />
                 <ToastContainer />
                 <AppRoutes />

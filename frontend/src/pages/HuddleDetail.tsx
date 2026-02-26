@@ -1,0 +1,424 @@
+import React, { useState } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+    ArrowLeft, MapPin, Clock, Users, Calendar, Star,
+    CheckCircle, AlertCircle, Loader2, Share2, Shield
+} from 'lucide-react';
+import { format, formatDistanceToNow } from 'date-fns';
+import { huddleService } from '@/services/huddleService';
+import { api } from '@/services/api';
+import { useAuthStore } from '@/store/authStore';
+import { VibeCheckModal } from '@/components/huddles/VibeCheckModal';
+
+// Status badge colors
+const statusConfig: Record<string, { label: string; color: string; bg: string }> = {
+    OPEN: { label: 'OPEN', color: 'text-neon-green', bg: 'bg-neon-green/10 border border-neon-green/30' },
+    FULL: { label: 'FULL', color: 'text-yellow-400', bg: 'bg-yellow-400/10 border border-yellow-400/30' },
+    COMPLETED: { label: 'COMPLETED', color: 'text-blue-400', bg: 'bg-blue-400/10 border border-blue-400/30' },
+    CANCELLED: { label: 'CANCELLED', color: 'text-red-400', bg: 'bg-red-400/10 border border-red-400/30' },
+};
+
+const genderFilterLabel: Record<string, string> = {
+    EVERYONE: '👥 Everyone Welcome',
+    WOMEN_ONLY: '👩 Women Only',
+    MEN_ONLY: '👨 Men Only',
+};
+
+const getTimeUntil = (startTime: string): string => {
+    const diff = new Date(startTime).getTime() - Date.now();
+    if (diff < 0) return 'Already started';
+    const mins = Math.floor(diff / 60000);
+    if (mins < 60) return `Starts in ${mins} min`;
+    const hours = Math.floor(mins / 60);
+    if (hours < 24) return `Starts in ${hours}h ${mins % 60}m`;
+    return `${formatDistanceToNow(new Date(startTime), { addSuffix: true })}`;
+};
+
+// Interest emoji mapping
+const interestEmojis: Record<string, string> = {
+    'badminton': '🏸', 'photography': '📷', 'chai': '☕', 'running': '🏃',
+    'cricket': '🏏', 'football': '⚽', 'music': '🎵', 'dance': '💃',
+    'cooking': '🍳', 'food': '🍕', 'travel': '✈️', 'gaming': '🎮',
+    'fitness': '💪', 'yoga': '🧘', 'cycling': '🚴', 'reading': '📚',
+};
+
+const getHuddleEmoji = (title: string): string => {
+    const lower = title.toLowerCase();
+    return Object.entries(interestEmojis).find(([key]) => lower.includes(key))?.[1] || '🎯';
+};
+
+export const HuddleDetail: React.FC = () => {
+    const { id } = useParams<{ id: string }>();
+    const navigate = useNavigate();
+    const queryClient = useQueryClient();
+    const { userId: currentUserId } = useAuthStore();
+    const [showVibeCheck, setShowVibeCheck] = useState(false);
+    const [participants, setParticipants] = useState<any[]>([]);
+
+    // Fetch huddle
+    const {
+        data: huddle,
+        isLoading,
+        isError,
+        error,
+        refetch
+    } = useQuery({
+        queryKey: ['huddle', id],
+        queryFn: () => huddleService.getHuddleById(id!),
+        enabled: !!id,
+    });
+
+    // Fetch host profile
+    const { data: hostProfile } = useQuery({
+        queryKey: ['userProfile', huddle?.creator?.userId],
+        queryFn: async () => {
+            const res = await api.get(`/people/${huddle!.creator.userId}`);
+            return res.data?.data ?? res.data;
+        },
+        enabled: !!huddle?.creator?.userId,
+    });
+
+    // Join mutation
+    const joinMutation = useMutation({
+        mutationFn: () => huddleService.joinHuddle(id!),
+        onSuccess: () => {
+            refetch();
+            queryClient.invalidateQueries({ queryKey: ['feed'] });
+            queryClient.invalidateQueries({ queryKey: ['huddles'] });
+        },
+    });
+
+    // Leave mutation
+    const leaveMutation = useMutation({
+        mutationFn: () => huddleService.leaveHuddle(id!),
+        onSuccess: () => {
+            refetch();
+            queryClient.invalidateQueries({ queryKey: ['feed'] });
+        },
+        onError: () => {
+            // Creator leaving cancels the huddle — navigate back
+            navigate('/feed');
+        }
+    });
+
+    // Complete mutation
+    const completeMutation = useMutation({
+        mutationFn: () => huddleService.completeHuddle(id!),
+        onSuccess: () => {
+            refetch();
+        },
+    });
+
+    const handleRateParticipants = async () => {
+        try {
+            const list = await huddleService.getParticipants(id!);
+            setParticipants(list.filter(p => p.userId !== currentUserId));
+            setShowVibeCheck(true);
+        } catch (err) {
+            console.error('Failed to load participants', err);
+        }
+    };
+
+    // ── Loading state ──
+    if (isLoading) {
+        return (
+            <div className="min-h-screen bg-dark-bg flex items-center justify-center">
+                <Loader2 className="w-12 h-12 animate-spin text-neon-purple" />
+            </div>
+        );
+    }
+
+    // ── Error state ──
+    if (isError || (!isLoading && !huddle)) {
+        const apiError = error as any;
+        const is404 = apiError?.status === 404;
+
+        return (
+            <div className="min-h-screen bg-dark-bg flex flex-col items-center justify-center gap-4 p-6 text-center">
+                <AlertCircle className="w-12 h-12 text-red-500 animate-pulse" />
+                <h1 className="text-white text-2xl font-black tracking-tight">SIGNAL_LOST</h1>
+                <p className="text-gray-400 text-sm max-w-xs mx-auto">
+                    {is404
+                        ? "The huddle signature you're looking for was not found in this sector. It may have expired or been cancelled."
+                        : `An error occurred while connecting to the neural link: ${apiError?.message || 'Unknown Protocol Error'}`}
+                </p>
+                <button
+                    onClick={() => navigate('/feed')}
+                    className="mt-6 px-8 py-3 bg-neon-purple text-white rounded-xl font-bold uppercase tracking-widest hover:bg-neon-purple/80 transition-all shadow-[0_0_20px_rgba(139,92,246,0.3)]"
+                >
+                    Return to Radar
+                </button>
+            </div>
+        );
+    }
+
+    // Now huddle is guaranteed to exist
+    const h = huddle!;
+
+    const isCreator = currentUserId === h.creator.userId;
+    const isOpen = h.status === 'OPEN';
+    const isFull = h.currentParticipants >= h.maxParticipants;
+    const isCompleted = h.status === 'COMPLETED';
+    const isCancelled = h.status === 'CANCELLED';
+    const emoji = getHuddleEmoji(h.title);
+    const statusCfg = statusConfig[h.status] ?? statusConfig.OPEN;
+    const isUrgent = new Date(h.startTime).getTime() - Date.now() < 3600000;
+
+    const slotsLeft = h.maxParticipants - h.currentParticipants;
+
+    return (
+        <div className="min-h-screen bg-dark-bg pb-24 font-sans">
+            {/* ── Hero Header ── */}
+            <div className="relative bg-gradient-to-br from-[#1a0533] via-[#0f0a1e] to-dark-bg border-b border-dark-border overflow-hidden">
+                {/* Ambient glow orb */}
+                <div className="absolute top-0 right-0 w-64 h-64 bg-neon-purple/10 rounded-full blur-3xl pointer-events-none" />
+
+                <div className="relative z-10 p-4 pb-8 max-w-xl mx-auto">
+                    {/* Back Button */}
+                    <button
+                        onClick={() => navigate(-1)}
+                        className="flex items-center gap-2 text-gray-400 hover:text-white transition-colors mb-6"
+                    >
+                        <ArrowLeft size={20} />
+                        <span className="text-sm font-medium">Back</span>
+                    </button>
+
+                    {/* Status + Share Row */}
+                    <div className="flex items-center justify-between mb-4">
+                        <span className={`text-xs font-bold uppercase tracking-widest px-3 py-1 rounded-full ${statusCfg.bg} ${statusCfg.color}`}>
+                            {statusCfg.label}
+                        </span>
+                        <button
+                            onClick={() => navigator.share?.({ title: h.title, url: window.location.href })}
+                            className="p-2 text-gray-500 hover:text-white transition-colors"
+                        >
+                            <Share2 size={18} />
+                        </button>
+                    </div>
+
+                    {/* Title */}
+                    <div className="flex items-start gap-3 mb-3">
+                        <span className="text-4xl">{emoji}</span>
+                        <h1 className="text-3xl font-extrabold text-white tracking-tight leading-tight">
+                            {h.title}
+                        </h1>
+                    </div>
+
+                    {/* Host Info */}
+                    <div className="flex items-center gap-3 bg-neon-purple/10 border border-neon-purple/20 p-3 rounded-xl mt-4">
+                        <div className="w-10 h-10 rounded-full bg-neon-purple/30 flex items-center justify-center text-neon-purple font-extrabold text-lg shrink-0 overflow-hidden">
+                            {hostProfile?.avatarUrlAlias ? (
+                                <img src={hostProfile.avatarUrlAlias} alt="Host Avatar" className="w-full h-full object-cover" />
+                            ) : (
+                                (hostProfile?.alias ?? h.creator.alias ?? 'H').charAt(0).toUpperCase()
+                            )}
+                        </div>
+                        <div className="flex-1">
+                            <p className="text-white font-bold text-sm">
+                                {hostProfile?.realName ?? 'Loading...'} {isCreator && <span className="text-[10px] text-neon-green font-semibold ml-1 bg-neon-green/10 px-1.5 py-0.5 rounded">YOU</span>}
+                            </p>
+                            <p className="text-gray-400 text-xs text-neon-purple/80">@{hostProfile?.alias ?? h.creator.alias}</p>
+                        </div>
+                        <div className="flex flex-col items-end">
+                            <div className="flex items-center gap-1">
+                                <Star size={12} className="text-yellow-400" fill="currentColor" />
+                                <span className="text-yellow-400 text-xs font-bold">{hostProfile?.karmaScore ?? 4.8}</span>
+                            </div>
+                            <span className="text-[10px] text-gray-500 uppercase font-semibold">Karma</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {/* ── Main Content ── */}
+            <div className="max-w-xl mx-auto px-4 py-6 space-y-5">
+
+                {/* ── Stats Grid ── */}
+                <div className="grid grid-cols-2 gap-3">
+                    {/* Time */}
+                    <div className={`glass-card rounded-xl p-4 ${isUrgent ? 'border border-red-500/30' : ''}`}>
+                        <Clock size={16} className={`mb-2 ${isUrgent ? 'text-red-400' : 'text-neon-purple'}`} />
+                        <p className="text-xs text-gray-500 mb-1">When</p>
+                        <p className={`text-sm font-bold ${isUrgent ? 'text-red-400' : 'text-white'}`}>
+                            {getTimeUntil(h.startTime)}
+                        </p>
+                        <p className="text-xs text-gray-500 mt-1">
+                            {format(new Date(h.startTime), 'MMM d, h:mm a')}
+                        </p>
+                    </div>
+
+                    {/* Location */}
+                    <div className="glass-card rounded-xl p-4">
+                        <MapPin size={16} className="text-neon-green mb-2" />
+                        <p className="text-xs text-gray-500 mb-1">Where</p>
+                        <p className="text-sm font-bold text-white truncate">{h.locationName || 'Location TBD'}</p>
+                        {h.distanceKm !== undefined && (
+                            <p className="text-xs text-gray-500 mt-1">{h.distanceKm.toFixed(1)} km away</p>
+                        )}
+                    </div>
+
+                    {/* Participants */}
+                    <div className="glass-card rounded-xl p-4">
+                        <Users size={16} className="text-neon-blue mb-2" />
+                        <p className="text-xs text-gray-500 mb-1">Spots</p>
+                        <p className="text-sm font-bold text-white">
+                            {h.currentParticipants}
+                            <span className="text-gray-500 font-normal"> / {h.maxParticipants}</span>
+                        </p>
+                        {isOpen && !isFull && (
+                            <p className="text-xs text-neon-green mt-1">{slotsLeft} {slotsLeft === 1 ? 'spot' : 'spots'} left</p>
+                        )}
+                        {isFull && <p className="text-xs text-yellow-400 mt-1">Full</p>}
+                    </div>
+
+                    {/* Gender filter */}
+                    <div className="glass-card rounded-xl p-4">
+                        <Shield size={16} className="text-orange-400 mb-2" />
+                        <p className="text-xs text-gray-500 mb-1">Open to</p>
+                        <p className="text-sm font-bold text-white">{genderFilterLabel[h.genderFilter]}</p>
+                    </div>
+                </div>
+
+                {/* ── Description ── */}
+                {h.description && (
+                    <div className="glass-card rounded-xl p-5">
+                        <h3 className="text-xs font-bold uppercase tracking-widest text-gray-500 mb-2">About</h3>
+                        <p className="text-gray-200 text-sm leading-relaxed">{h.description}</p>
+                    </div>
+                )}
+
+                {/* ── Time Details ── */}
+                <div className="glass-card rounded-xl p-5">
+                    <h3 className="text-xs font-bold uppercase tracking-widest text-gray-500 mb-3">Schedule</h3>
+                    <div className="space-y-2">
+                        <div className="flex items-center justify-between text-sm">
+                            <span className="text-gray-400 flex items-center gap-2">
+                                <Calendar size={14} /> Starts
+                            </span>
+                            <span className="text-white font-medium">
+                                {format(new Date(h.startTime), 'EEE, MMM d · h:mm a')}
+                            </span>
+                        </div>
+                        <div className="flex items-center justify-between text-sm">
+                            <span className="text-gray-400 flex items-center gap-2">
+                                <Calendar size={14} /> Ends
+                            </span>
+                            <span className="text-white font-medium">
+                                {format(new Date(h.endTime), 'EEE, MMM d · h:mm a')}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                {/* ── Cancelled notice ── */}
+                {isCancelled && (
+                    <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-4 flex items-center gap-3">
+                        <AlertCircle size={20} className="text-red-400 shrink-0" />
+                        <p className="text-red-400 text-sm font-medium">This huddle has been cancelled.</p>
+                    </div>
+                )}
+
+                {/* ── Completed notice ── */}
+                {isCompleted && (
+                    <div className="bg-blue-500/10 border border-blue-500/30 rounded-xl p-4 flex items-center gap-3">
+                        <CheckCircle size={20} className="text-blue-400 shrink-0" />
+                        <p className="text-blue-400 text-sm font-medium">This huddle is complete. Great session!</p>
+                    </div>
+                )}
+            </div>
+
+            {/* ── Action Bar (Inline, Theme-Aware) ── */}
+            {!isCancelled && (
+                <div className="mt-8 mb-8" style={{ backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-subtle)', borderRadius: '1rem', padding: '1rem', boxShadow: 'var(--shadow-md)' }}>
+                    <div className="space-y-3">
+                        {/* Creator Actions */}
+                        {isCreator && isOpen && (
+                            <button
+                                onClick={() => {
+                                    if (window.confirm('Mark this huddle as complete? Karma will be awarded.')) {
+                                        completeMutation.mutate();
+                                    }
+                                }}
+                                disabled={completeMutation.isPending}
+                                className="w-full py-3.5 rounded-xl font-extrabold text-sm uppercase tracking-wide transition-all disabled:opacity-50"
+                                style={{ backgroundColor: 'var(--accent)', color: 'white' }}
+                            >
+                                {completeMutation.isPending ? '⏳ Completing...' : '✅ Complete Huddle'}
+                            </button>
+                        )}
+
+                        {/* Joined: Rate Participants */}
+                        {h.isJoined && isOpen && (
+                            <button
+                                onClick={handleRateParticipants}
+                                className="w-full py-3.5 rounded-xl font-bold text-sm uppercase tracking-wide transition-all"
+                                style={{
+                                    backgroundColor: 'rgba(250, 204, 21, 0.1)',
+                                    color: 'rgb(250, 204, 21)',
+                                    border: '1px solid rgba(250, 204, 21, 0.3)'
+                                }}
+                            >
+                                ⭐ Rate Participants
+                            </button>
+                        )}
+
+                        {/* Not Joined: Join CTA */}
+                        {!h.isJoined && isOpen && (
+                            <button
+                                onClick={() => joinMutation.mutate()}
+                                disabled={isFull || joinMutation.isPending}
+                                className={`w-full py-4 rounded-xl font-extrabold text-base uppercase tracking-widest transition-all ${isFull ? 'cursor-not-allowed opacity-50' : 'text-white'}`}
+                                style={{
+                                    backgroundColor: isFull ? 'var(--bg-hover)' : 'var(--accent)',
+                                    color: isFull ? 'var(--text-muted)' : 'white'
+                                }}
+                            >
+                                {joinMutation.isPending ? '⏳ Joining...' : isFull ? 'HUDDLE FULL' : '🚀 JOIN HUDDLE'}
+                            </button>
+                        )}
+
+                        {/* Joined: Leave */}
+                        {h.isJoined && (
+                            <button
+                                onClick={() => {
+                                    if (isCreator && window.confirm('Leaving will cancel this huddle for everyone. Continue?')) {
+                                        leaveMutation.mutate();
+                                    } else if (!isCreator) {
+                                        leaveMutation.mutate();
+                                    }
+                                }}
+                                disabled={leaveMutation.isPending}
+                                className="w-full py-3 rounded-xl font-medium text-sm transition-all disabled:opacity-50"
+                                style={{
+                                    backgroundColor: 'transparent',
+                                    color: 'var(--text-secondary)',
+                                    border: '1px solid var(--border-subtle)'
+                                }}
+                            >
+                                {leaveMutation.isPending ? 'Leaving...' : isCreator ? '🗑 Cancel Huddle' : 'Leave Huddle'}
+                            </button>
+                        )}
+
+                        {/* Already joined badge */}
+                        {h.isJoined && (
+                            <div className="flex items-center justify-center gap-2 text-sm font-semibold mt-4" style={{ color: 'var(--accent)' }}>
+                                <CheckCircle size={16} />
+                                You're in this huddle!
+                            </div>
+                        )}
+                    </div>
+                </div>
+            )}
+
+            {/* Vibe Check Modal */}
+            <VibeCheckModal
+                isOpen={showVibeCheck}
+                onClose={() => setShowVibeCheck(false)}
+                huddleId={h.id}
+                huddleTitle={h.title}
+                participants={participants}
+            />
+        </div>
+    );
+};

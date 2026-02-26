@@ -41,24 +41,24 @@ export const NewChat: React.FC = () => {
 
     if (isLoading) {
         return (
-            <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-                <Loader className="w-8 h-8 animate-spin text-primary-purple" />
+            <div className="min-h-screen bg-dark-bg flex items-center justify-center">
+                <Loader className="w-8 h-8 animate-spin text-neon-blue" />
             </div>
         );
     }
 
     if (!user) {
-        return <div>User not found</div>;
+        return <div className="min-h-screen bg-dark-bg text-gray-500 flex items-center justify-center">Operator not found</div>;
     }
 
     return (
-        <div className="min-h-screen bg-gray-50 flex flex-col">
+        <div className="min-h-screen bg-dark-bg text-dark-text flex flex-col">
             {/* Header */}
-            <div className="bg-white border-b border-gray-200 sticky top-0 z-10">
-                <div className="max-w-2xl mx-auto px-4 py-4 flex items-center gap-3">
+            <div className="bg-dark-card border-b border-dark-border sticky top-0 z-20 shadow-md">
+                <div className="max-w-2xl mx-auto px-4 py-4 flex items-center gap-4">
                     <button
                         onClick={() => navigate(-1)}
-                        className="text-gray-600 hover:text-gray-900"
+                        className="text-gray-400 hover:text-neon-blue transition-colors"
                     >
                         <ArrowLeft className="w-6 h-6" />
                     </button>
@@ -69,53 +69,57 @@ export const NewChat: React.FC = () => {
                             <img
                                 src={user.avatarUrl}
                                 alt={user.alias}
-                                className="w-10 h-10 rounded-full object-cover"
+                                className="w-10 h-10 rounded-full object-cover ring-2 ring-dark-hover"
                             />
                         ) : (
-                            <div className="w-10 h-10 rounded-full bg-gradient-to-br from-purple-400 to-blue-400 flex items-center justify-center text-white font-bold">
+                            <div className="w-10 h-10 rounded-full bg-dark-hover flex items-center justify-center text-gray-300 font-bold ring-2 ring-dark-border">
                                 {user.alias[0]?.toUpperCase()}
                             </div>
                         )}
 
-                        <h1 className="text-lg font-bold text-gray-900">
-                            {user.alias}
-                        </h1>
+                        <div className="flex flex-col">
+                            <h1 className="text-lg font-bold text-gray-100">
+                                {user.alias}
+                            </h1>
+                            <span className="text-[10px] text-neon-blue/70 font-mono tracking-widest uppercase">INITIATING SECURE LINK</span>
+                        </div>
                     </div>
                 </div>
             </div>
 
             {/* Empty messages area */}
-            <div className="flex-1 overflow-y-auto max-w-2xl mx-auto w-full px-4 py-6">
-                <div className="text-center py-12 text-gray-500">
-                    Start a conversation with {user.alias}
+            <div className="flex-1 flex flex-col items-center justify-center max-w-2xl mx-auto w-full px-4 py-12 bg-dark-bg/50">
+                <div className="text-center p-8 border border-dashed border-dark-border rounded-xl">
+                    <p className="text-gray-300 font-mono text-sm mb-2">TARGET: {user.alias.toUpperCase()}</p>
+                    <p className="text-gray-500 text-xs">Establish a new secure transmission channel.</p>
                 </div>
             </div>
 
             {/* Input */}
-            <div className="bg-white border-t border-gray-200 sticky bottom-0">
+            <div className="bg-dark-card border-t border-dark-border sticky bottom-0 z-20 pb-safe">
                 <form onSubmit={handleSend} className="max-w-2xl mx-auto px-4 py-4">
-                    <div className="flex gap-2">
+                    <div className="flex gap-3">
                         <input
                             type="text"
                             value={messageText}
                             onChange={(e) => setMessageText(e.target.value)}
-                            placeholder="Type your first message..."
-                            className="flex-1 px-4 py-2 border border-gray-300 rounded-full focus:ring-2 focus:ring-primary-purple focus:border-transparent"
+                            placeholder="Type opening payload..."
+                            className="flex-1 px-5 py-3 bg-dark-bg border border-dark-border rounded-xl text-gray-100 focus:outline-none focus:border-neon-blue focus:ring-1 focus:ring-neon-blue transition-all placeholder-gray-600"
                             maxLength={2000}
                             autoFocus
                         />
                         <button
                             type="submit"
                             disabled={!messageText.trim() || sendMutation.isPending}
-                            className="bg-primary-purple text-white rounded-full w-10 h-10 flex items-center justify-center disabled:opacity-50 hover:bg-purple-700 transition-colors"
+                            className="bg-neon-blue text-dark-bg rounded-xl w-12 h-12 flex items-center justify-center disabled:opacity-50 hover:bg-neon-blue/80 transition-colors shadow-[0_0_15px_rgba(0,195,255,0.3)] disabled:shadow-none"
                         >
-                            <Send className="w-5 h-5" />
+                            <Send className="w-5 h-5 ml-0.5" />
                         </button>
                     </div>
                     {sendMutation.isError && (
-                        <div className="mt-2 text-red-500 text-sm bg-red-50 p-3 rounded-lg border border-red-100">
-                            <p className="font-semibold">Failed to send message</p>
-                            <p>{(sendMutation.error as any)?.message || 'Unknown error'}</p>
+                        <div className="mt-3 text-neon-pink text-sm bg-neon-pink/10 p-3 rounded-lg border border-neon-pink/20">
+                            <p className="font-semibold">Transmission Failed</p>
+                            <p>{(sendMutation.error as any)?.message || 'Unknown network error'}</p>
                         </div>
                     )}
                 </form>

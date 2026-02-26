@@ -24,22 +24,22 @@ export const Input: React.FC<InputProps> = ({
     return (
         <div className="w-full">
             {label && (
-                <label className="block text-sm font-medium text-gray-900 mb-2">
+                <label className="block text-sm font-medium theme-text mb-2">
                     {label}
                 </label>
             )}
             <div className="relative">
                 {icon && (
-                    <div className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-600">
+                    <div className="absolute left-4 top-1/2 -translate-y-1/2 theme-text-mut">
                         {icon}
                     </div>
                 )}
                 <input
                     type={inputType}
                     className={clsx(
-                        'w-full rounded-md border px-4 py-3 text-base transition-all',
-                        'focus:outline-none focus:ring-2 focus:ring-primary-purple/20 focus:border-primary-purple',
-                        error ? 'border-red-500' : 'border-gray-300',
+                        'w-full rounded-md border theme-input px-4 py-3 text-base transition-all',
+                        'focus:outline-none focus:ring-2 focus:ring-accent/40',
+                        error ? 'border-red-500 border-2' : '',
                         icon && 'pl-12',
                         showPasswordToggle && 'pr-12',
                         className
@@ -50,7 +50,7 @@ export const Input: React.FC<InputProps> = ({
                     <button
                         type="button"
                         onClick={() => setShowPassword(!showPassword)}
-                        className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-600 hover:text-gray-900"
+                        className="absolute right-4 top-1/2 -translate-y-1/2 theme-text-mut hover:opacity-70 transition-opacity"
                     >
                         {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
                     </button>

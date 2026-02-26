@@ -41,8 +41,12 @@ public class AuthService {
 
     @Transactional
     public AuthResponse signup(SignupRequest request) {
+        // Normalize inputs
+        String email = StringUtils.hasText(request.getEmail()) ? request.getEmail().trim().toLowerCase() : null;
+        String phone = StringUtils.hasText(request.getPhone()) ? request.getPhone().trim() : null;
+
         // Validate input
-        if (!StringUtils.hasText(request.getEmail()) && !StringUtils.hasText(request.getPhone())) {
+        if (email == null && phone == null) {
             throw new BadRequestException("Either email or phone is required");
         }
 
@@ -51,11 +55,11 @@ public class AuthService {
         }
 
         // Check if user already exists
-        if (request.getEmail() != null && userRepository.existsByEmail(request.getEmail())) {
+        if (email != null && userRepository.existsByEmail(email)) {
             throw new BadRequestException("Email already registered");
         }
 
-        if (request.getPhone() != null && userRepository.existsByPhone(request.getPhone())) {
+        if (phone != null && userRepository.existsByPhone(phone)) {
             throw new BadRequestException("Phone already registered");
         }
 
@@ -65,8 +69,8 @@ public class AuthService {
 
         // Create user
         User user = User.builder()
-            .email(request.getEmail())
-            .phone(request.getPhone())
+            .email(email)
+            .phone(phone)
             .passwordHash(passwordEncoder.encode(request.getPassword()))
             .status(User.UserStatus.ACTIVE)
             .karmaScore(100) // Explicitly set default karma score
@@ -103,18 +107,22 @@ public class AuthService {
     }
 
     public AuthResponse login(LoginRequest request) {
+        // Normalize inputs
+        String email = StringUtils.hasText(request.getEmail()) ? request.getEmail().trim().toLowerCase() : null;
+        String phone = StringUtils.hasText(request.getPhone()) ? request.getPhone().trim() : null;
+
         // Validate input
-        if (!StringUtils.hasText(request.getEmail()) && !StringUtils.hasText(request.getPhone())) {
+        if (email == null && phone == null) {
             throw new BadRequestException("Either email or phone is required");
         }
 
         // Find user
         User user = null;
-        if (StringUtils.hasText(request.getEmail())) {
-            user = userRepository.findByEmail(request.getEmail())
+        if (email != null) {
+            user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new UnauthorizedException("Invalid credentials"));
-        } else if (StringUtils.hasText(request.getPhone())) {
-            user = userRepository.findByPhone(request.getPhone())
+        } else if (phone != null) {
+            user = userRepository.findByPhone(phone)
                 .orElseThrow(() -> new UnauthorizedException("Invalid credentials"));
         }
 

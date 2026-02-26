@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Home, Users, User, MessageCircle, Bell, PlusSquare, Search } from 'lucide-react';
+import { Home, Search, PlusSquare, Bell, MessageSquare, User } from 'lucide-react';
 import clsx from 'clsx';
 import notificationService from '../services/notificationService';
 import { useAuthStore } from '@/store/authStore';
+import { useHuddleModalStore } from '@/store/huddleModalStore';
 
 interface NavItem {
     path: string;
@@ -18,14 +19,13 @@ export const BottomNav: React.FC = () => {
     const [unreadCount, setUnreadCount] = useState(0);
 
     const { isAuthenticated } = useAuthStore();
+    const openHuddleModal = useHuddleModalStore((state) => state.openModal);
 
     useEffect(() => {
         if (!isAuthenticated) return;
 
-        // Initial load
         loadUnreadCount();
 
-        // Poll every 15 seconds
         const interval = setInterval(() => {
             loadUnreadCount();
         }, 15000);
@@ -44,31 +44,41 @@ export const BottomNav: React.FC = () => {
 
     const navItems: NavItem[] = [
         { path: '/feed', icon: Home, label: 'Home' },
-        { path: '/search', icon: Search, label: 'Search' },
+        { path: '/search', icon: Search, label: 'Explore' },
         { path: '/create-post', icon: PlusSquare, label: 'Create' },
-        { path: '/huddles', icon: Users, label: 'Huddles' }, // New Huddle Button
-        { path: '/notifications', icon: Bell, label: 'Notifs', badge: unreadCount },
-        { path: '/messages', icon: MessageCircle, label: 'Chat' },
-        { path: '/profile', icon: User, label: 'Profile' }, // Switch to Singular User
+        { path: '/notifications', icon: Bell, label: 'Alerts', badge: unreadCount },
+        { path: '/messages', icon: MessageSquare, label: 'Messages' },
+        { path: '/profile', icon: User, label: 'Profile' },
     ];
 
     return (
-        <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 safe-area-bottom z-50">
+        <div
+            className="fixed bottom-0 left-0 right-0 backdrop-blur-md border-t safe-area-bottom z-50 theme-nav"
+            style={{ borderColor: 'var(--nav-border)' }}
+        >
             <div className="max-w-2xl mx-auto flex items-center justify-around py-2">
                 {navItems.map((item) => {
                     const Icon = item.icon;
-                    const isActive = location.pathname === item.path;
+                    const isActive = item.path === '/feed'
+                        ? location.pathname === '/feed' || location.pathname === '/huddles'
+                        : location.pathname === item.path;
 
                     return (
                         <button
                             key={item.path}
-                            onClick={() => navigate(item.path)}
+                            onClick={() => {
+                                if (item.path === '/create-post') {
+                                    openHuddleModal();
+                                } else {
+                                    navigate(item.path);
+                                }
+                            }}
                             className={clsx(
                                 'flex flex-col items-center gap-1 px-4 py-2 rounded-lg transition-all relative',
-                                isActive
-                                    ? 'text-primary-purple'
-                                    : 'text-gray-600 hover:text-gray-900'
                             )}
+                            style={{
+                                color: isActive ? 'var(--nav-active)' : 'var(--nav-inactive)',
+                            }}
                         >
                             <div className="relative">
                                 <Icon
@@ -84,13 +94,17 @@ export const BottomNav: React.FC = () => {
                                 )}
                             </div>
                             <span
-                                className={clsx(
-                                    'text-xs font-semibold',
-                                    isActive && 'font-bold'
-                                )}
+                                className={clsx('text-[10px] font-semibold', isActive && 'font-bold')}
                             >
                                 {item.label}
                             </span>
+                            {/* Active indicator dot */}
+                            {isActive && (
+                                <div
+                                    className="absolute -bottom-0.5 w-1 h-1 rounded-full"
+                                    style={{ backgroundColor: 'var(--nav-active)' }}
+                                />
+                            )}
                         </button>
                     );
                 })}

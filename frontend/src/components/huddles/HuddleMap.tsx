@@ -4,7 +4,6 @@ import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 import { Huddle } from '@/services/huddleService';
-import { Button } from '@/components/ui/Button';
 
 // Fix for default marker icons in React Leaflet
 delete (L.Icon.Default.prototype as any)._getIconUrl;
@@ -72,10 +71,11 @@ export const HuddleMap: React.FC<HuddleMapProps> = ({ huddles, userLat, userLon,
         <div className="h-[60vh] w-full rounded-xl overflow-hidden shadow-md relative z-0">
             <MapContainer
                 center={[userLat, userLon]}
-                zoom={13}
+                zoom={14}
                 scrollWheelZoom={true}
                 style={{ height: '100%', width: '100%' }}
             >
+                {/* Original Map Tiles */}
                 <TileLayer
                     attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
                     url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -85,66 +85,62 @@ export const HuddleMap: React.FC<HuddleMapProps> = ({ huddles, userLat, userLon,
 
                 {/* User Location Marker */}
                 <Marker position={[userLat, userLon]} icon={UserLocationIcon}>
-                    <Popup>You are here</Popup>
+                    <Popup className="custom-light-popup">
+                        <div className="text-center font-sans">
+                            <span className="text-xs font-bold text-primary-purple">Your Location</span>
+                        </div>
+                    </Popup>
                 </Marker>
 
                 {/* Huddle Markers */}
-                {huddles.map((huddle) => (
-                    <Marker
-                        key={`${huddle.id}-${huddle.isJoined}`}
-                        position={[huddle.lat, huddle.lon]}
-                        icon={createHuddleIcon(huddle)}
-                        eventHandlers={{
-                            click: () => {
-                                // Optional: You could set selected huddle here directly if you want
-                                // but usually popup opens first.
-                            }
-                        }}
-                    >
-                        <Popup>
-                            <div className="min-w-[200px]">
-                                <h3 className="font-bold text-lg mb-1">{huddle.title}</h3>
-                                <p className="text-sm text-gray-600 mb-2 truncate">{huddle.description || 'No description'}</p>
+                {huddles.map((huddle) => {
+                    const isUrgent = new Date(huddle.startTime).getTime() - Date.now() < 3600000;
+                    return (
+                        <Marker
+                            key={`${huddle.id}-${huddle.isJoined}`}
+                            position={[huddle.lat, huddle.lon]}
+                            icon={createHuddleIcon(huddle)}
+                        >
+                            <Popup className="custom-light-popup">
+                                <div className="min-w-[220px] p-2 font-sans">
+                                    <h3 className="font-extrabold text-gray-900 text-lg uppercase tracking-wide mb-1">
+                                        {huddle.title}
+                                    </h3>
+                                    <p className="text-[13px] text-gray-600 mb-4 leading-snug">
+                                        {huddle.description || 'No description provided.'}
+                                    </p>
 
-                                <div className="text-xs text-gray-500 mb-3 space-y-1">
-                                    <div className="flex items-center gap-1">
-                                        ⏱️ {new Date(huddle.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                    <div className="space-y-2 mb-5">
+                                        <div className="flex items-center gap-2 text-[13px] text-gray-600">
+                                            <span>⏱️</span>
+                                            <span className={isUrgent ? 'text-red-500 font-semibold' : ''}>
+                                                {new Date(huddle.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                            </span>
+                                        </div>
+                                        <div className="flex items-center gap-2 text-[13px] text-gray-600">
+                                            <span>👥</span>
+                                            <span>{huddle.currentParticipants} / {huddle.maxParticipants} joined</span>
+                                        </div>
+                                        <div className="flex items-center gap-2 text-[13px] text-gray-600 truncate">
+                                            <span>📍</span>
+                                            <span className="truncate">{huddle.locationName || 'Unknown Location'}</span>
+                                        </div>
                                     </div>
-                                    <div className="flex items-center gap-1">
-                                        👥 {huddle.currentParticipants} / {huddle.maxParticipants} joined
-                                    </div>
-                                    <div className="flex items-center gap-1">
-                                        📍 {huddle.locationName || 'Unknown Location'}
-                                    </div>
-                                </div>
 
-                                <div className="flex gap-2 flex-col">
-                                    <Button
-                                        size="sm"
-                                        variant="outline"
-                                        className="w-full text-primary-purple border-primary-purple hover:bg-purple-50"
-                                        onClick={() => setSelectedHuddle(huddle)}
-                                    >
-                                        View Details / Complete
-                                    </Button>
-
-                                    {huddle.isJoined ? (
-                                        <Button size="sm" variant="outline" className="w-full" disabled>Joined ✅</Button>
-                                    ) : (
-                                        <Button
-                                            size="sm"
-                                            className="w-full bg-primary-purple hover:bg-purple-700 text-white"
-                                            onClick={() => onJoin(huddle.id)}
-                                            disabled={huddle.currentParticipants >= huddle.maxParticipants}
+                                    <div className="flex justify-center mt-2">
+                                        <button
+                                            className="w-full flex items-center justify-center bg-gray-100 hover:bg-gray-200 text-gray-800 font-semibold py-2.5 rounded-lg border border-gray-200 transition-colors shadow-sm text-sm"
+                                            onClick={() => window.location.href = `/huddles/${huddle.id}`}
                                         >
-                                            {huddle.currentParticipants >= huddle.maxParticipants ? 'Full' : 'Join'}
-                                        </Button>
-                                    )}
+                                            <span className="mr-2">View Details</span>
+                                            {huddle.isJoined && <span className="text-green-500 text-base leading-none">✅</span>}
+                                        </button>
+                                    </div>
                                 </div>
-                            </div>
-                        </Popup>
-                    </Marker>
-                ))}
+                            </Popup>
+                        </Marker>
+                    );
+                })}
             </MapContainer>
 
             {/* Huddle Details Modal */}

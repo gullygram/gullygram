@@ -1,5 +1,6 @@
 import { api } from './api';
-import { Post } from '../types/Post';
+import { Huddle } from './huddleService';
+import { Circle } from '../types/circle';
 import { UserSummary } from '../types/User';
 
 export const searchService = {
@@ -10,16 +11,16 @@ export const searchService = {
         return response.data;
     },
 
-    searchPosts: async (query: string, lat?: number, lon?: number, radiusKm?: number): Promise<Post[]> => {
-        const response = await api.get<Post[]>('/search/posts', {
-            params: { q: query, lat, lon, radiusKm },
+    searchHuddles: async (query: string): Promise<Huddle[]> => {
+        const response = await api.get<Huddle[]>('/search/huddles', {
+            params: { q: query },
         });
         return response.data;
     },
 
-    searchHashtags: async (hashtag: string, lat?: number, lon?: number, radiusKm?: number): Promise<Post[]> => {
-        const response = await api.get<Post[]>('/search/hashtags', {
-            params: { q: hashtag, lat, lon, radiusKm },
+    searchCircles: async (query: string): Promise<Circle[]> => {
+        const response = await api.get<Circle[]>('/search/circles', {
+            params: { q: query },
         });
         return response.data;
     },

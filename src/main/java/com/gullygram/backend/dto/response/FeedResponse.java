@@ -13,7 +13,7 @@ import java.util.List;
 @AllArgsConstructor
 public class FeedResponse {
 
-    private List<PostResponse> posts;
+    private java.util.List<com.gullygram.backend.dto.FeedItemDto> items;
     private int currentPage;
     private int totalPages;
     private long totalElements;
