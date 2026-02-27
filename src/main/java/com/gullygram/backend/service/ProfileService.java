@@ -24,6 +24,7 @@ public class ProfileService {
 
     private final PostRepository postRepository;
 
+    @Transactional(readOnly = true)
     public ProfileResponse getProfile(UUID userId) {
         User user = userRepository.findById(userId)
             .orElseThrow(() -> new ResourceNotFoundException("User not found"));
