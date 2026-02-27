@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">GullyGram</string>
+    <string name="title_activity_main">GullyGram</string>
+    <string name="package_name">com.gullygram.app</string>
+    <string name="custom_url_scheme">com.gullygram.app</string>
+</resources>
