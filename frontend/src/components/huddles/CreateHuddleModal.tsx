@@ -251,8 +251,7 @@ export const CreateHuddleModal: React.FC<CreateHuddleModalProps> = ({ isOpen, on
                                             step="1"
                                             value={squadSize}
                                             onChange={(e) => setSquadSize(parseInt(e.target.value))}
-                                            className="w-full h-2 rounded-lg appearance-none cursor-pointer accent-purple-500"
-                                            style={{ backgroundColor: 'var(--bg-hover)' }}
+                                            className="w-full h-2 rounded-lg appearance-none cursor-pointer accent-purple-500 bg-gray-200 dark:bg-gray-700"
                                         />
                                         <div className="flex justify-between text-[10px] theme-text-mut mt-1">
                                             <span>2</span>
