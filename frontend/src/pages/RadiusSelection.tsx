@@ -93,7 +93,7 @@ export const RadiusSelection: React.FC = () => {
                                 </div>
                                 <div className="flex-1">
                                     <div className="flex items-center gap-2 mb-1">
-                                        <h3 className="font-bold text-lg">5km</h3>
+                                        <h3 className="font-bold text-lg text-gray-900">5km</h3>
                                         {localRadius === 5 && (
                                             <div className="w-3 h-3 rounded-full bg-primary-purple"></div>
                                         )}
@@ -123,7 +123,7 @@ export const RadiusSelection: React.FC = () => {
                                 </div>
                                 <div className="flex-1">
                                     <div className="flex items-center gap-2 mb-1">
-                                        <h3 className="font-bold text-lg">10km</h3>
+                                        <h3 className="font-bold text-lg text-gray-900">10km</h3>
                                         {localRadius === 10 && (
                                             <div className="w-3 h-3 rounded-full bg-primary-purple"></div>
                                         )}
