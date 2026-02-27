@@ -32,8 +32,11 @@ api.interceptors.request.use(
 api.interceptors.response.use(
     (response) => response,
     (error: AxiosError<ApiError>) => {
-        if (error.response?.status === 401 || error.response?.status === 403) {
-            // Token expired or invalid
+        const originalRequest = error.config;
+        const isAuthRoute = originalRequest?.url?.includes('/auth/login') || originalRequest?.url?.includes('/auth/signup');
+
+        if ((error.response?.status === 401 || error.response?.status === 403) && !isAuthRoute) {
+            // Token expired or invalid (but don't redirect if we are actively trying to log in/sign up)
             localStorage.removeItem('gullygram-auth');
             window.location.href = '/login';
         }
