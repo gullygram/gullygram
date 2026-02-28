@@ -162,4 +162,23 @@ public class CircleService {
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());
     }
+
+    @Transactional
+    public CircleResponse toggleVisibility(User user, UUID circleId, boolean isPublic) {
+        Circle circle = circleRepository.findById(circleId)
+                .orElseThrow(() -> new IllegalArgumentException("Circle not found"));
+
+        // Only OWNER can toggle visibility
+        CircleMember membership = circleMemberRepository
+                .findByCircleIdAndUserId(circleId, user.getId())
+                .orElseThrow(() -> new IllegalArgumentException("You are not a member of this circle"));
+
+        if (membership.getRole() != CircleMember.CircleRole.OWNER) {
+            throw new IllegalArgumentException("Only the circle owner can change visibility");
+        }
+
+        circle.setPublic(isPublic);
+        circle = circleRepository.save(circle);
+        return mapToResponse(circle);
+    }
 }
