@@ -77,7 +77,7 @@ export const PushNotificationListener: React.FC = () => {
                             navigate(actorId ? `/user/${actorId}` : '/notifications');
                             break;
                         case 'NEW_MESSAGE':
-                            navigate(actorId ? `/messages/new/${actorId}` : '/messages');
+                            navigate(actorId ? `/messages?userId=${actorId}` : '/messages');
                             break;
                         case 'POST_LIKE':
                         case 'POST_COMMENT':
