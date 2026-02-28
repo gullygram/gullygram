@@ -5,10 +5,14 @@ import { ArrowLeft, Users, FileText, Globe, Lock, IndianRupee, Sparkles } from '
 import { circleService } from '@/services/circleService';
 import type { CreateCircleRequest } from '@/types/circle';
 import { useToastStore } from '@/store/toastStore';
+import { useThemeStore } from '@/store/themeStore';
 
 export const CreateCircle: React.FC = () => {
     const navigate = useNavigate();
     const { addToast } = useToastStore();
+    const { theme } = useThemeStore();
+    const isDark = theme === 'dark';
+
     const [formData, setFormData] = useState<CreateCircleRequest>({
         name: '',
         description: '',
@@ -29,7 +33,6 @@ export const CreateCircle: React.FC = () => {
         },
     });
 
-    // Get geolocation automatically
     React.useEffect(() => {
         if (navigator.geolocation) {
             navigator.geolocation.getCurrentPosition(
@@ -41,26 +44,15 @@ export const CreateCircle: React.FC = () => {
                     }));
                 },
                 () => {
-                    // Fallback to Bangalore coordinates
-                    setFormData((prev) => ({
-                        ...prev,
-                        lat: 12.9716,
-                        lon: 77.5946,
-                    }));
+                    setFormData((prev) => ({ ...prev, lat: 12.9716, lon: 77.5946 }));
                 }
             );
         } else {
-            setFormData((prev) => ({
-                ...prev,
-                lat: 12.9716,
-                lon: 77.5946,
-            }));
+            setFormData((prev) => ({ ...prev, lat: 12.9716, lon: 77.5946 }));
         }
     }, []);
 
-    const handleChange = (
-        e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
-    ) => {
+    const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
         const { name, value } = e.target;
         setFormData((prev) => ({
             ...prev,
@@ -73,30 +65,72 @@ export const CreateCircle: React.FC = () => {
         createMutation.mutate(formData);
     };
 
+    const inputStyle: React.CSSProperties = {
+        backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'var(--bg-hover)',
+        color: 'var(--text-primary)',
+        border: '1px solid var(--border-subtle)',
+        outline: 'none',
+        width: '100%',
+        padding: '12px 16px',
+        borderRadius: '10px',
+        fontSize: '14px',
+        transition: 'border-color 0.15s',
+    };
+
+    const labelStyle: React.CSSProperties = {
+        display: 'flex',
+        alignItems: 'center',
+        gap: '8px',
+        fontSize: '13px',
+        fontWeight: 600,
+        color: 'var(--text-primary)',
+        marginBottom: '8px',
+    };
+
     return (
-        <div className="min-h-screen bg-blue-50 pb-20">
-            {/* Header with Gradient */}
-            <div className="bg-gradient-to-br from-blue-600 to-blue-800 text-white p-6">
+        <div className="min-h-screen pb-24" style={{ backgroundColor: 'var(--bg-base)' }}>
+
+            {/* ── Hero Header ── */}
+            <div style={{
+                background: isDark
+                    ? 'linear-gradient(to bottom right, #1a0f04, #100a1e, var(--bg-base))'
+                    : 'linear-gradient(to bottom right, #EFF4FF, #F0F9FF, var(--bg-base))',
+                borderBottom: '1px solid var(--border-subtle)',
+                padding: '24px 16px 20px',
+            }}>
                 <div className="max-w-2xl mx-auto">
                     <button
                         onClick={() => navigate('/dashboard')}
-                        className="flex items-center gap-2 text-white/80 hover:text-white mb-4"
+                        className="flex items-center gap-2 mb-4 text-sm font-medium transition-opacity hover:opacity-70"
+                        style={{ color: 'var(--text-muted)' }}
                     >
-                        <ArrowLeft size={20} />
+                        <ArrowLeft size={18} />
                         Back
                     </button>
-                    <h1 className="text-2xl font-bold mb-2">Create a Circle</h1>
-                    <p className="text-white/80">Start a persistent coordination group</p>
+                    <h1 className="text-2xl font-black tracking-tight mb-1" style={{ color: 'var(--text-primary)' }}>
+                        Create a Circle
+                    </h1>
+                    <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
+                        Start a persistent coordination group
+                    </p>
                 </div>
             </div>
 
-            <div className="max-w-2xl mx-auto px-6 py-6">
-                <div className="bg-white rounded-xl shadow-lg border border-gray-200 p-8">
+            {/* ── Form ── */}
+            <div className="max-w-2xl mx-auto px-4 py-6">
+                <div
+                    className="rounded-2xl p-6"
+                    style={{
+                        backgroundColor: 'var(--bg-surface)',
+                        border: '1px solid var(--border-subtle)',
+                    }}
+                >
                     <form onSubmit={handleSubmit} className="space-y-6">
+
                         {/* Circle Name */}
                         <div>
-                            <label className="flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-white mb-2">
-                                <Users size={16} className="text-blue-600" />
+                            <label style={labelStyle}>
+                                <Users size={15} style={{ color: 'var(--accent)' }} />
                                 Circle Name *
                             </label>
                             <input
@@ -107,14 +141,16 @@ export const CreateCircle: React.FC = () => {
                                 placeholder="e.g., Whitefield Badminton Club"
                                 required
                                 maxLength={100}
-                                className="w-full px-4 py-3 rounded-lg bg-white border border-gray-300 text-gray-900 placeholder-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                                style={inputStyle}
+                                onFocus={(e) => (e.currentTarget.style.borderColor = 'var(--accent)')}
+                                onBlur={(e) => (e.currentTarget.style.borderColor = 'var(--border-subtle)')}
                             />
                         </div>
 
                         {/* Description */}
                         <div>
-                            <label className="flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-white mb-2">
-                                <FileText size={16} className="text-blue-600" />
+                            <label style={labelStyle}>
+                                <FileText size={15} style={{ color: 'var(--accent)' }} />
                                 Description *
                             </label>
                             <textarea
@@ -125,62 +161,95 @@ export const CreateCircle: React.FC = () => {
                                 required
                                 rows={4}
                                 maxLength={500}
-                                className="w-full px-4 py-3 rounded-lg bg-white border border-gray-300 text-gray-900 placeholder-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500 outline-none resize-none transition-all"
+                                style={{ ...inputStyle, resize: 'none' }}
+                                onFocus={(e) => (e.currentTarget.style.borderColor = 'var(--accent)')}
+                                onBlur={(e) => (e.currentTarget.style.borderColor = 'var(--border-subtle)')}
                             />
+                            <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
+                                {formData.description.length}/500
+                            </p>
                         </div>
 
                         {/* Visibility */}
                         <div>
-                            <label className="flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-white mb-3">
-                                <Globe size={16} className="text-blue-600" />
+                            <label style={labelStyle}>
+                                <Globe size={15} style={{ color: 'var(--accent)' }} />
                                 Visibility
                             </label>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                <label className="flex items-center gap-3 p-4 rounded-lg border-2 cursor-pointer transition-all hover:bg-blue-50 has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50 border-gray-300">
-                                    <input
-                                        type="radio"
-                                        name="isPublic"
-                                        value="true"
-                                        checked={formData.isPublic}
-                                        onChange={() => setFormData({ ...formData, isPublic: true })}
-                                        className="w-4 h-4 text-blue-600 focus:ring-blue-500"
+                            <div className="grid grid-cols-2 gap-3">
+                                {/* Public */}
+                                <button
+                                    type="button"
+                                    onClick={() => setFormData({ ...formData, isPublic: true })}
+                                    className="flex items-center gap-3 p-4 rounded-xl transition-all active:scale-[0.98]"
+                                    style={{
+                                        border: formData.isPublic
+                                            ? '2px solid var(--accent)'
+                                            : '1px solid var(--border-subtle)',
+                                        backgroundColor: formData.isPublic
+                                            ? 'var(--badge-bg)'
+                                            : isDark ? 'rgba(255,255,255,0.03)' : 'var(--bg-hover)',
+                                    }}
+                                >
+                                    <Globe
+                                        size={20}
+                                        style={{ color: formData.isPublic ? 'var(--accent)' : 'var(--text-muted)', flexShrink: 0 }}
                                     />
-                                    <div className="flex items-center gap-2">
-                                        <Globe size={18} className="text-blue-600" />
-                                        <div>
-                                            <div className="text-sm font-semibold text-gray-900">Public</div>
-                                            <div className="text-xs text-gray-500">Anyone can discover</div>
+                                    <div className="text-left">
+                                        <div
+                                            className="text-sm font-bold"
+                                            style={{ color: formData.isPublic ? 'var(--accent)' : 'var(--text-primary)' }}
+                                        >
+                                            Public
+                                        </div>
+                                        <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                                            Anyone can discover
                                         </div>
                                     </div>
-                                </label>
-                                <label className="flex items-center gap-3 p-4 rounded-lg border-2 cursor-pointer transition-all hover:bg-blue-50 has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50 border-gray-300">
-                                    <input
-                                        type="radio"
-                                        name="isPublic"
-                                        value="false"
-                                        checked={!formData.isPublic}
-                                        onChange={() => setFormData({ ...formData, isPublic: false })}
-                                        className="w-4 h-4 text-blue-600 focus:ring-blue-500"
+                                </button>
+
+                                {/* Private */}
+                                <button
+                                    type="button"
+                                    onClick={() => setFormData({ ...formData, isPublic: false })}
+                                    className="flex items-center gap-3 p-4 rounded-xl transition-all active:scale-[0.98]"
+                                    style={{
+                                        border: !formData.isPublic
+                                            ? '2px solid var(--accent)'
+                                            : '1px solid var(--border-subtle)',
+                                        backgroundColor: !formData.isPublic
+                                            ? 'var(--badge-bg)'
+                                            : isDark ? 'rgba(255,255,255,0.03)' : 'var(--bg-hover)',
+                                    }}
+                                >
+                                    <Lock
+                                        size={20}
+                                        style={{ color: !formData.isPublic ? 'var(--accent)' : 'var(--text-muted)', flexShrink: 0 }}
                                     />
-                                    <div className="flex items-center gap-2">
-                                        <Lock size={18} className="text-blue-600" />
-                                        <div>
-                                            <div className="text-sm font-semibold text-gray-900">Private</div>
-                                            <div className="text-xs text-gray-500">Invite-only</div>
+                                    <div className="text-left">
+                                        <div
+                                            className="text-sm font-bold"
+                                            style={{ color: !formData.isPublic ? 'var(--accent)' : 'var(--text-primary)' }}
+                                        >
+                                            Private
+                                        </div>
+                                        <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                                            Invite-only
                                         </div>
                                     </div>
-                                </label>
+                                </button>
                             </div>
                         </div>
 
                         {/* Monthly Subscription */}
                         <div>
-                            <label className="flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-white mb-2">
-                                <IndianRupee size={16} className="text-blue-600" />
-                                Monthly Subscription (Optional)
+                            <label style={labelStyle}>
+                                <IndianRupee size={15} style={{ color: 'var(--accent)' }} />
+                                Monthly Subscription
+                                <span className="text-xs font-normal" style={{ color: 'var(--text-muted)' }}>(optional)</span>
                             </label>
                             <div className="flex items-center gap-2">
-                                <span className="text-gray-600">₹</span>
+                                <span className="text-base font-medium" style={{ color: 'var(--text-secondary)' }}>₹</span>
                                 <input
                                     type="number"
                                     name="pricePerMonth"
@@ -188,18 +257,29 @@ export const CreateCircle: React.FC = () => {
                                     onChange={handleChange}
                                     min="0"
                                     placeholder="0"
-                                    className="w-32 px-4 py-3 rounded-lg bg-white border border-gray-300 text-gray-900 placeholder-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                                    style={{ ...inputStyle, width: '120px' }}
+                                    onFocus={(e) => (e.currentTarget.style.borderColor = 'var(--accent)')}
+                                    onBlur={(e) => (e.currentTarget.style.borderColor = 'var(--border-subtle)')}
                                 />
-                                <span className="text-gray-600">/month</span>
+                                <span className="text-sm" style={{ color: 'var(--text-secondary)' }}>/month</span>
                             </div>
-                            <p className="text-xs text-gray-500 mt-1">Set to 0 for free circles</p>
+                            <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
+                                Set to 0 for a free circle
+                            </p>
                         </div>
 
-                        {/* Submit Button */}
+                        {/* Submit */}
                         <button
                             type="submit"
                             disabled={createMutation.isPending}
-                            className="w-full bg-gradient-to-r from-blue-600 to-blue-800 hover:from-blue-700 hover:to-blue-900 text-white font-bold py-4 px-6 rounded-lg transition-all shadow-lg hover:shadow-xl transform hover:scale-[1.02] disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none flex items-center justify-center gap-2"
+                            className="w-full py-4 rounded-xl font-bold text-base transition-all active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-2"
+                            style={{
+                                backgroundColor: 'var(--accent)',
+                                color: 'white',
+                                boxShadow: isDark
+                                    ? '0 4px 18px rgba(139,92,246,0.35)'
+                                    : '0 4px 18px rgba(59,130,246,0.3)',
+                            }}
                         >
                             {createMutation.isPending ? (
                                 <>
