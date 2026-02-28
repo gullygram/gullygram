@@ -5,6 +5,7 @@ import clsx from 'clsx';
 import notificationService from '../services/notificationService';
 import { useAuthStore } from '@/store/authStore';
 import { useHuddleModalStore } from '@/store/huddleModalStore';
+import { useMessageStore } from '@/store/messageStore';
 
 interface NavItem {
     path: string;
@@ -20,6 +21,7 @@ export const BottomNav: React.FC = () => {
 
     const { isAuthenticated } = useAuthStore();
     const openHuddleModal = useHuddleModalStore((state) => state.openModal);
+    const { totalUnreadCount } = useMessageStore();
 
     useEffect(() => {
         if (!isAuthenticated) return;
@@ -47,7 +49,7 @@ export const BottomNav: React.FC = () => {
         { path: '/search', icon: Search, label: 'Explore' },
         { path: '/create-post', icon: PlusSquare, label: 'Create' },
         { path: '/notifications', icon: Bell, label: 'Alerts', badge: unreadCount },
-        { path: '/messages', icon: MessageSquare, label: 'Messages' },
+        { path: '/messages', icon: MessageSquare, label: 'Messages', badge: totalUnreadCount },
         { path: '/profile', icon: User, label: 'Profile' },
     ];
 

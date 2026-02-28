@@ -309,6 +309,8 @@ const AppRoutes: React.FC = () => {
 
 import { ToastContainer } from '@/components/Toast';
 import { NotificationListener } from '@/components/NotificationListener';
+import { PushNotificationListener } from '@/components/PushNotificationListener';
+import { WebSocketListener } from '@/components/WebSocketListener';
 
 // Applies stored theme on mount and whenever theme changes
 const ThemeBootstrap: React.FC = () => {
@@ -324,7 +326,9 @@ function App() {
         <QueryClientProvider client={queryClient}>
             <BrowserRouter>
                 <ThemeBootstrap />
+                <WebSocketListener />
                 <NotificationListener />
+                <PushNotificationListener />
                 <ToastContainer />
                 <AppRoutes />
             </BrowserRouter>

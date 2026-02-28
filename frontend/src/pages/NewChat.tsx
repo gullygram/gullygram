@@ -1,15 +1,17 @@
 import React, { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Send, Loader } from 'lucide-react';
-import { messageService } from '@/services/messageService';
 import { peopleService } from '@/services/relationshipService';
+import { useWebSocket } from '@/hooks/useWebSocket';
 
 export const NewChat: React.FC = () => {
     const { userId } = useParams<{ userId: string }>();
     const navigate = useNavigate();
-    const queryClient = useQueryClient();
     const [messageText, setMessageText] = useState('');
+    const { sendMessage } = useWebSocket();
+    const [isSending, setIsSending] = useState(false);
+    const [sendError, setSendError] = useState<string | null>(null);
 
     // Get user info
     const { data: user, isLoading } = useQuery({
@@ -18,24 +20,28 @@ export const NewChat: React.FC = () => {
         enabled: !!userId
     });
 
-    // Send message mutation
-    const sendMutation = useMutation({
-        mutationFn: (content: string) =>
-            messageService.sendMessage({
-                recipientId: userId!,
-                content,
-            }),
-        onSuccess: () => {
-            // After sending first message, navigate to conversations
-            queryClient.invalidateQueries({ queryKey: ['conversations'] });
-            navigate('/messages', { replace: true });
-        },
-    });
-
-    const handleSend = (e: React.FormEvent) => {
+    const handleSend = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (messageText.trim() && !sendMutation.isPending) {
-            sendMutation.mutate(messageText.trim());
+        const content = messageText.trim();
+        if (content && !isSending) {
+            setIsSending(true);
+            setSendError(null);
+
+            // Try publishing over the WebSocket
+            const success = sendMessage('/app/chat.send', {
+                recipientId: userId,
+                content: content
+            });
+
+            if (success) {
+                // Because we are relying on the WebSocket to bounce the message back and 
+                // create the Inbox item, just redirect the user to the Inbox 
+                // so they can see the new generic room creation propagate smoothly.
+                navigate('/messages', { replace: true });
+            } else {
+                setSendError("Connection dropped. Please make sure you are online to start a chat.");
+                setIsSending(false);
+            }
         }
     };
 
@@ -110,16 +116,16 @@ export const NewChat: React.FC = () => {
                         />
                         <button
                             type="submit"
-                            disabled={!messageText.trim() || sendMutation.isPending}
+                            disabled={!messageText.trim() || isSending}
                             className="bg-neon-blue text-dark-bg rounded-xl w-12 h-12 flex items-center justify-center disabled:opacity-50 hover:bg-neon-blue/80 transition-colors shadow-[0_0_15px_rgba(0,195,255,0.3)] disabled:shadow-none"
                         >
                             <Send className="w-5 h-5 ml-0.5" />
                         </button>
                     </div>
-                    {sendMutation.isError && (
+                    {sendError && (
                         <div className="mt-3 text-neon-pink text-sm bg-neon-pink/10 p-3 rounded-lg border border-neon-pink/20">
                             <p className="font-semibold">Transmission Failed</p>
-                            <p>{(sendMutation.error as any)?.message || 'Unknown network error'}</p>
+                            <p>{sendError}</p>
                         </div>
                     )}
                 </form>

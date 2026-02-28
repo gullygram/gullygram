@@ -43,6 +43,14 @@ const notificationService = {
     async markAllAsRead(): Promise<void> {
         await api.post('/notifications/read-all');
     },
+
+    async registerFcmToken(token: string, deviceType: string = 'android'): Promise<void> {
+        await api.post('/notifications/fcm/token', { token, deviceType });
+    },
+
+    async unregisterFcmToken(token: string): Promise<void> {
+        await api.delete('/notifications/fcm/token', { data: { token } });
+    },
 };
 
 export default notificationService;

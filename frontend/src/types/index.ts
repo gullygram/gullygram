@@ -126,9 +126,11 @@ export interface AuthState {
     isAuthenticated: boolean;
     isNewUser?: boolean;
     profileComplete: boolean;
+    fcmToken: string | null;
     login: (response: AuthResponse, isSignup?: boolean) => void;
     logout: () => void;
     setProfileComplete: (complete: boolean) => void;
+    setFcmToken: (token: string | null) => void;
 }
 
 export interface OnboardingState {
