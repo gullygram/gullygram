@@ -1,5 +1,6 @@
 package com.gullygram.backend.dto.response;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Builder;
 import lombok.Data;
 
@@ -13,6 +14,7 @@ public class CircleResponse {
     private UUID id;
     private String name;
     private String description;
+    @JsonProperty("isPublic")
     private boolean isPublic;
     private String bannerUrl;
     private BigDecimal pricePerMonth;

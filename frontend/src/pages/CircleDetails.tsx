@@ -46,8 +46,12 @@ export const CircleDetails: React.FC = () => {
         mutationFn: () => circleService.joinCircle(id!),
         onSuccess: () => {
             setJoinSuccess(true);
+            addToast({ type: 'success', message: "You've joined this circle!" });
             queryClient.invalidateQueries({ queryKey: ['myCircles'] });
             queryClient.invalidateQueries({ queryKey: ['circle', id] });
+        },
+        onError: (error: any) => {
+            addToast({ type: 'error', message: error.response?.data?.message || 'Failed to join circle' });
         },
     });
 
