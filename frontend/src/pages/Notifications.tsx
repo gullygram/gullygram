@@ -54,13 +54,20 @@ const Notifications: React.FC = () => {
                 break;
             case 'FRIEND_REQUEST':
             case 'FRIEND_ACCEPT':
-                navigate('/people');
+                // Open the actor's profile, not /people (unregistered route → bounces to dashboard)
+                if (notification.actor?.userId) {
+                    navigate(`/user/${notification.actor.userId}`);
+                }
                 break;
             case 'NEW_MESSAGE':
+                // Open the specific DM thread with the sender
                 if (notification.actor?.userId) {
-                    // Navigate to chat with the sender
-                    navigate(`/messages`);
+                    navigate(`/messages/new/${notification.actor.userId}`);
+                } else {
+                    navigate('/messages');
                 }
+                break;
+            default:
                 break;
         }
     };
