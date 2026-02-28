@@ -115,7 +115,7 @@ export const CreateHuddleModal: React.FC<CreateHuddleModalProps> = ({ isOpen, on
 
                 {/* ─── Web-optimized Modal ─── */}
                 <div
-                    className="relative w-full max-w-2xl backdrop-blur-xl rounded-2xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200"
+                    className="relative flex flex-col max-h-[85vh] sm:max-h-[90vh] w-full max-w-2xl backdrop-blur-xl rounded-2xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200"
                     style={{
                         backgroundColor: 'var(--bg-surface)',
                         border: '1px solid var(--border-subtle)',
@@ -123,7 +123,7 @@ export const CreateHuddleModal: React.FC<CreateHuddleModalProps> = ({ isOpen, on
                 >
                     {/* ─── Header ─── */}
                     <div
-                        className="flex items-center justify-between px-8 py-5"
+                        className="flex-shrink-0 flex items-center justify-between px-5 sm:px-8 py-4 sm:py-5"
                         style={{ borderBottom: '1px solid var(--border-subtle)' }}
                     >
                         <div className="flex items-center gap-3">
@@ -150,7 +150,7 @@ export const CreateHuddleModal: React.FC<CreateHuddleModalProps> = ({ isOpen, on
                     </div>
 
                     {/* ─── Body ─── */}
-                    <div className="p-8 space-y-8">
+                    <div className="p-5 sm:p-8 space-y-6 sm:space-y-8 overflow-y-auto flex-1">
 
                         {/* Title Input — full width prominent field */}
                         <div>
@@ -310,7 +310,7 @@ export const CreateHuddleModal: React.FC<CreateHuddleModalProps> = ({ isOpen, on
 
                     {/* ─── Footer ─── */}
                     <div
-                        className="px-8 py-5 flex items-center justify-between gap-4"
+                        className="flex-shrink-0 px-5 sm:px-8 py-4 sm:py-5 flex items-center justify-between gap-4"
                         style={{ borderTop: '1px solid var(--border-subtle)', backgroundColor: 'var(--bg-input)' }}
                     >
                         <button
