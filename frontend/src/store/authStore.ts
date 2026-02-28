@@ -17,9 +17,14 @@ export const useAuthStore = create<AuthStoreWithHydration>()(
             profileComplete: false,
             _hasHydrated: false,
             isNewUser: false,
+            fcmToken: null,
 
             setHasHydrated: (state: boolean) => {
                 set({ _hasHydrated: state });
+            },
+
+            setFcmToken: (token: string | null) => {
+                set({ fcmToken: token });
             },
 
             login: (response: AuthResponse, isSignup: boolean = false) => {
@@ -41,6 +46,7 @@ export const useAuthStore = create<AuthStoreWithHydration>()(
                     isAuthenticated: false,
                     profileComplete: false,
                     isNewUser: false,
+                    fcmToken: null,
                 });
             },
 

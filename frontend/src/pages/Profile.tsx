@@ -167,7 +167,7 @@ export const Profile: React.FC = () => {
             )}
 
             {/* Navigation Icons */}
-            <div className="absolute top-4 left-4 z-10">
+            <div className="absolute top-4 left-4 z-50">
                 <button
                     onClick={() => navigate('/feed')}
                     className="p-2 text-white hover:bg-white/20 rounded-full transition-colors"
@@ -175,7 +175,7 @@ export const Profile: React.FC = () => {
                     <ArrowLeft size={24} />
                 </button>
             </div>
-            <div className="absolute top-4 right-4 z-10 flex gap-2">
+            <div className="absolute top-4 right-4 z-50 flex gap-2">
                 <button
                     onClick={() => navigate('/dashboard')}
                     className="p-2 text-white hover:bg-white/20 rounded-full transition-colors"

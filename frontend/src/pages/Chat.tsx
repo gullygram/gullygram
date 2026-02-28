@@ -1,59 +1,89 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Send, Loader } from 'lucide-react';
 import { messageService } from '@/services/messageService';
-import { MessageResponse } from '@/types/Message';
+import { useWebSocket } from '@/hooks/useWebSocket';
+import { useMessageStore } from '@/store/messageStore';
 import { formatDistanceToNow } from 'date-fns';
 
 export const Chat: React.FC = () => {
     const { conversationId } = useParams<{ conversationId: string }>();
     const navigate = useNavigate();
-    const queryClient = useQueryClient();
     const messagesEndRef = useRef<HTMLDivElement>(null);
 
     const [messageText, setMessageText] = useState('');
 
-    // Get conversation details
+    const { sendMessage } = useWebSocket();
+    const {
+        activeMessages,
+        setActiveMessages,
+        setActiveConversation,
+        markConversationAsRead
+    } = useMessageStore();
+
+    // Get conversation details once on mount to populate history
     const { data: conversation, isLoading } = useQuery({
         queryKey: ['conversation', conversationId],
-        queryFn: () => messageService.getConversationDetails(conversationId!),
-        enabled: !!conversationId,
-        refetchInterval: 5000, // Poll every 5 seconds
-    });
+        queryFn: async () => {
+            const data = await messageService.getConversationDetails(conversationId!);
 
-    // Send message mutation
-    const sendMutation = useMutation({
-        mutationFn: (content: string) =>
-            messageService.sendMessage({
-                recipientId: conversation!.otherUser.userId,
-                content,
-            }),
-        onSuccess: () => {
-            setMessageText('');
-            queryClient.invalidateQueries({ queryKey: ['conversation', conversationId] });
-            queryClient.invalidateQueries({ queryKey: ['conversations'] });
+            // Map the REST API payload to the Zustand store format
+            const mappedMessages = data.messages.map(m => ({
+                id: m.id,
+                conversationId: m.conversationId,
+                senderId: m.senderId,
+                content: m.content,
+                readAt: m.readAt,
+                createdAt: m.createdAt,
+                isMine: m.isMine
+            }));
+
+            // Re-use activeMessages state for real-time rendering
+            setActiveMessages(mappedMessages);
+            return data;
         },
+        enabled: !!conversationId,
+        refetchOnWindowFocus: false, // Don't refetch on tab switch to avoid wiping WS messages
     });
 
-    // Auto-scroll to bottom
+    // Notify the global store what room we are in so it instantly reads incoming messages
     useEffect(() => {
-        messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-    }, [conversation?.messages]);
-
-    // Mark as read when opening conversation
-    useEffect(() => {
-        if (conversationId && conversation) {
+        if (conversationId) {
+            setActiveConversation(conversationId);
+            markConversationAsRead(conversationId);
             messageService.markAsRead(conversationId);
         }
-    }, [conversationId, conversation]);
+        return () => {
+            setActiveConversation(null); // Cleanup on dismount
+        }
+    }, [conversationId, setActiveConversation, markConversationAsRead]);
 
-    const handleSend = (e: React.FormEvent) => {
+    // Send message directly over WebSocket STOMP tunnel
+    const [isSending, setIsSending] = useState(false);
+    const handleSend = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (messageText.trim() && !sendMutation.isPending) {
-            sendMutation.mutate(messageText.trim());
+        const content = messageText.trim();
+
+        if (content && !isSending && conversation) {
+            setIsSending(true);
+            const success = sendMessage('/app/chat.send', {
+                recipientId: conversation.otherUser.userId,
+                content: content
+            });
+
+            // Instantly clear the text box 
+            if (success) {
+                setMessageText('');
+            }
+            setIsSending(false);
         }
     };
+
+    // Auto-scroll to bottom whenever activeMessages array changes
+    useEffect(() => {
+        messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }, [activeMessages]);
 
     if (isLoading) {
         return (
@@ -105,9 +135,9 @@ export const Chat: React.FC = () => {
 
             {/* Messages */}
             <div className="flex-1 overflow-y-auto max-w-2xl mx-auto w-full px-4 py-6 bg-dark-bg/50">
-                {conversation.messages.length > 0 ? (
+                {activeMessages.length > 0 ? (
                     <div className="space-y-4">
-                        {conversation.messages.slice().reverse().map((message) => (
+                        {activeMessages.map((message) => (
                             <MessageBubble key={message.id} message={message} />
                         ))}
                     </div>
@@ -134,7 +164,7 @@ export const Chat: React.FC = () => {
                         />
                         <button
                             type="submit"
-                            disabled={!messageText.trim() || sendMutation.isPending}
+                            disabled={!messageText.trim() || isSending}
                             className="bg-neon-blue text-dark-bg rounded-xl w-12 h-12 flex items-center justify-center disabled:opacity-50 hover:bg-neon-blue/80 transition-colors shadow-[0_0_15px_rgba(0,195,255,0.3)] disabled:shadow-none"
                         >
                             <Send className="w-5 h-5 ml-0.5" />
@@ -147,7 +177,7 @@ export const Chat: React.FC = () => {
 };
 
 interface MessageBubbleProps {
-    message: MessageResponse;
+    message: any;
 }
 
 const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {

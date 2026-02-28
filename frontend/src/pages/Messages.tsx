@@ -3,18 +3,35 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { MessageCircle, Loader } from 'lucide-react';
 import { messageService } from '@/services/messageService';
-import { ConversationResponse } from '@/types/Message';
+import { Conversation } from '@/store/messageStore';
 import { formatDistanceToNow } from 'date-fns';
+import { useMessageStore } from '@/store/messageStore';
 
 export const Messages: React.FC = () => {
     const navigate = useNavigate();
     const [searchParams] = useSearchParams();
     const userId = searchParams.get('userId');
+    const { conversations, setConversations } = useMessageStore();
 
-    const { data: conversations, isLoading } = useQuery({
+    const { isLoading } = useQuery({
         queryKey: ['conversations'],
-        queryFn: messageService.getConversations,
-        refetchInterval: 5000, // Poll every 5 seconds
+        queryFn: async () => {
+            const data = await messageService.getConversations();
+            // Map ConversationResponse -> Zustand Conversation format
+            const mapped = data.map(conv => ({
+                id: conv.id,
+                user1Id: userId || '', // We don't have the exact IDs from the view, just use the current user
+                user2Id: conv.otherUser.userId,
+                lastMessageAt: conv.lastMessageAt,
+                createdAt: conv.createdAt,
+                otherUserAlias: conv.otherUser.alias,
+                otherUserAvatar: conv.otherUser.avatarUrl,
+                unreadCount: conv.unreadCount,
+                lastMessagePreview: conv.lastMessagePreview || undefined
+            }));
+            setConversations(mapped);
+            return mapped;
+        }
     });
 
     // Handle starting new conversation from user profile
@@ -22,7 +39,7 @@ export const Messages: React.FC = () => {
         if (userId && conversations) {
             // Check if conversation with this user exists
             const existingConv = conversations.find(
-                (conv) => conv.otherUser.userId === userId
+                (conv) => conv.user1Id === userId || conv.user2Id === userId
             );
 
             if (existingConv) {
@@ -78,7 +95,7 @@ export const Messages: React.FC = () => {
 };
 
 interface ConversationCardProps {
-    conversation: ConversationResponse;
+    conversation: Conversation;
     onClick: () => void;
 }
 
@@ -95,10 +112,10 @@ const ConversationCard: React.FC<ConversationCardProps> = ({ conversation, onCli
         >
             <div className="flex items-center gap-4">
                 {/* Avatar */}
-                {conversation.otherUser.avatarUrl ? (
+                {conversation.otherUserAvatar ? (
                     <img
-                        src={conversation.otherUser.avatarUrl}
-                        alt={conversation.otherUser.alias}
+                        src={conversation.otherUserAvatar}
+                        alt={conversation.otherUserAlias}
                         className="w-12 h-12 rounded-full object-cover transition-all"
                     />
                 ) : (
@@ -106,7 +123,7 @@ const ConversationCard: React.FC<ConversationCardProps> = ({ conversation, onCli
                         className="w-12 h-12 rounded-full flex items-center justify-center font-bold text-lg"
                         style={{ background: 'var(--badge-bg)', color: 'var(--text-primary)' }}
                     >
-                        {conversation.otherUser.alias[0]?.toUpperCase()}
+                        {conversation.otherUserAlias[0]?.toUpperCase()}
                     </div>
                 )}
 
@@ -114,7 +131,7 @@ const ConversationCard: React.FC<ConversationCardProps> = ({ conversation, onCli
                 <div className="flex-1 min-w-0">
                     <div className="flex items-baseline justify-between mb-1">
                         <h3 className="font-bold theme-text group-hover:opacity-70 transition-colors">
-                            {conversation.otherUser.alias}
+                            {conversation.otherUserAlias}
                         </h3>
                         {conversation.unreadCount > 0 && (
                             <span

@@ -4,17 +4,29 @@ import { ArrowLeft, LogOut, User, Bell, Shield, HelpCircle, ChevronRight, Layout
 import { useAuthStore } from '@/store/authStore';
 import { useThemeStore } from '@/store/themeStore';
 import { Button } from '@/components/ui/Button';
+import notificationService from '@/services/notificationService';
 
 export const Settings: React.FC = () => {
     const navigate = useNavigate();
-    const { logout, alias } = useAuthStore();
+    const { logout, alias, fcmToken } = useAuthStore();
     const { theme, toggleTheme } = useThemeStore();
     const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+    const [isLoggingOut, setIsLoggingOut] = useState(false);
     const isDark = theme === 'dark';
 
-    const handleLogout = () => {
-        logout();
-        navigate('/');
+    const handleLogout = async () => {
+        setIsLoggingOut(true);
+        try {
+            if (fcmToken) {
+                console.info('Unregistering FCM token before logout...');
+                await notificationService.unregisterFcmToken(fcmToken);
+            }
+        } catch (e) {
+            console.error('Failed to unregister FCM token during logout', e);
+        } finally {
+            logout();
+            navigate('/');
+        }
     };
 
     const settingsOptions = [
@@ -194,8 +206,9 @@ export const Settings: React.FC = () => {
                                 variant="primary"
                                 className="flex-1 !bg-red-600 hover:!bg-red-700"
                                 onClick={handleLogout}
+                                disabled={isLoggingOut}
                             >
-                                Log Out
+                                {isLoggingOut ? 'Logging out...' : 'Log Out'}
                             </Button>
                         </div>
                     </div>

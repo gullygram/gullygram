@@ -27,6 +27,7 @@ public class NotificationService {
     private final NotificationRepository notificationRepository;
     private final UserRepository userRepository;
     private final UserProfileRepository userProfileRepository;
+    private final PushNotificationService pushNotificationService;
 
     /**
      * Create a new notification
@@ -59,6 +60,18 @@ public class NotificationService {
 
         notificationRepository.save(notification);
         log.info("Notification created successfully: {}", notification.getId());
+
+        // Trigger push notification
+        try {
+            java.util.Map<String, String> data = new java.util.HashMap<>();
+            data.put("type", type.name());
+            data.put("entityType", entityType);
+            data.put("entityId", entityId != null ? entityId.toString() : "");
+            
+            pushNotificationService.sendPushToUser(userId, "GullyGram", message, data);
+        } catch (Exception e) {
+            log.error("Failed to send push notification for notification {}", notification.getId(), e);
+        }
     }
 
     /**
