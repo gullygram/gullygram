@@ -38,26 +38,47 @@ public class ChatController {
         }
 
         // 2. Determine the Sender's UUID
-        UserDetails userDetails = (UserDetails) authentication.getPrincipal();
-        UUID senderId = UUID.fromString(userDetails.getUsername());
+        Object principal = authentication.getPrincipal();
+        UUID senderId;
+        if (principal instanceof UUID) {
+            senderId = (UUID) principal;
+        } else if (principal instanceof UserDetails) {
+            senderId = UUID.fromString(((UserDetails) principal).getUsername());
+        } else {
+            log.error("Unknown principal type: {}", principal.getClass().getName());
+            return;
+        }
         log.info("WebSocket MESSAGE received - from: {} to: {}", senderId, request.getRecipientId());
 
         // 3. Save the message to the Postgres Database
+        // savedMessage has isMine=true (computed from sender's perspective)
         MessageResponse savedMessage = messageService.sendMessage(senderId, request);
 
-        // 4. Broadcast the saved message to both the Sender and Recipient's personal WebSocket queues
-        // The sender receives it back so their UI knows the server successfully processed and timestamped it
+        // 4. Push to sender (isMine=true — correct)
+        log.info("Broadcasting message {} to sender queue: /user/{}/queue/messages", savedMessage.getId(), senderId);
         messagingTemplate.convertAndSendToUser(
                 senderId.toString(),
                 "/queue/messages",
                 savedMessage
         );
 
-        // The recipient receives it so their UI can show the new message bubble instantly
+        // 5. Push to recipient with isMine=false so their bubble renders on the left
+        MessageResponse recipientView = MessageResponse.builder()
+                .id(savedMessage.getId())
+                .conversationId(savedMessage.getConversationId())
+                .senderId(savedMessage.getSenderId())
+                .content(savedMessage.getContent())
+                .isRead(savedMessage.isRead())
+                .readAt(savedMessage.getReadAt())
+                .createdAt(savedMessage.getCreatedAt())
+                .isMine(false)
+                .build();
+
+        log.info("Broadcasting message {} to recipient queue: /user/{}/queue/messages", savedMessage.getId(), request.getRecipientId());
         messagingTemplate.convertAndSendToUser(
                 request.getRecipientId().toString(),
                 "/queue/messages",
-                savedMessage
+                recipientView
         );
     }
 }

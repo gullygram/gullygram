@@ -12,9 +12,8 @@ import org.springframework.messaging.support.ChannelInterceptor;
 import org.springframework.messaging.support.MessageHeaderAccessor;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.security.core.userdetails.UserDetailsService;
 
+import java.util.Collections;
 import java.util.UUID;
 
 @Configuration
@@ -23,7 +22,7 @@ import java.util.UUID;
 public class JwtChannelInterceptor implements ChannelInterceptor {
 
     private final JwtUtil jwtUtil;
-    private final UserDetailsService userDetailsService;
+    private final com.gullygram.backend.repository.UserRepository userRepository;
 
     @Override
     public Message<?> preSend(Message<?> message, MessageChannel channel) {
@@ -37,20 +36,26 @@ public class JwtChannelInterceptor implements ChannelInterceptor {
 
                 if (jwtUtil.validateToken(token)) {
                     UUID userId = jwtUtil.getUserIdFromToken(token);
-                    UserDetails userDetails = userDetailsService.loadUserByUsername(userId.toString());
-
-                    UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
-                            userDetails, null, userDetails.getAuthorities()
-                    );
                     
-                    SecurityContextHolder.getContext().setAuthentication(authentication);
-                    accessor.setUser(authentication);
-                    log.info("WebSocket CONNECT authenticated for user: {}", userId);
+                    if (userRepository.existsById(userId)) {
+                        UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
+                                userId, null, Collections.emptyList()
+                        );
+                        
+                        SecurityContextHolder.getContext().setAuthentication(authentication);
+                        accessor.setUser(authentication);
+                        log.info("WebSocket CONNECT authenticated for user: {}", userId);
+                    } else {
+                        log.warn("User {} from token does not exist", userId);
+                        throw new org.springframework.messaging.MessagingException("User does not exist");
+                    }
                 } else {
                     log.warn("Invalid JWT token provided in WebSocket CONNECT");
+                    throw new org.springframework.messaging.MessagingException("Invalid JWT token");
                 }
             } else {
                 log.warn("No Bearer token found in WebSocket CONNECT headers");
+                throw new org.springframework.messaging.MessagingException("Missing Authorization header");
             }
         }
         return message;

@@ -22,6 +22,7 @@ public class CircleService {
 
     private final CircleRepository circleRepository;
     private final CircleMemberRepository circleMemberRepository;
+    private final MessageService messageService;
 
     @Transactional
     public CircleResponse createCircle(User user, CreateCircleRequest request) {
@@ -83,6 +84,33 @@ public class CircleService {
                 .build();
 
         circleMemberRepository.save(member);
+    }
+
+    @Transactional
+    public int broadcastToMembers(User sender, UUID circleId, String content) {
+        Circle circle = circleRepository.findById(circleId)
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "Circle not found"));
+
+        // Authorization check: sender must be OWNER or ADMIN
+        CircleMember senderMembership = circleMemberRepository
+                .findByCircleIdAndUserId(circleId, sender.getId())
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN, "You are not a member of this circle"));
+
+        if (senderMembership.getRole() != CircleMember.CircleRole.OWNER && senderMembership.getRole() != CircleMember.CircleRole.ADMIN) {
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN, "Only Owner or Admin can broadcast");
+        }
+
+        // Fetch all members
+        List<CircleMember> members = circleMemberRepository.findByCircleId(circleId);
+        int count = 0;
+        for (CircleMember member : members) {
+            // Skip sender
+            if (!member.getUser().getId().equals(sender.getId())) {
+                messageService.sendMessageImplicit(sender.getId(), member.getUser().getId(), content);
+                count++;
+            }
+        }
+        return count;
     }
     
     @Transactional(readOnly = true)

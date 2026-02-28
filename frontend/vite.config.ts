@@ -4,7 +4,9 @@ import path from 'path'
 
 // https://vitejs.dev/config/
 export default defineConfig({
-    plugins: [react()],
+    define: {
+        global: 'globalThis',
+    },
     resolve: {
         alias: {
             '@': path.resolve(__dirname, './src'),
@@ -19,6 +21,11 @@ export default defineConfig({
             },
             '/uploads': {
                 target: 'http://localhost:8080',
+                changeOrigin: true,
+            },
+            '/ws': {
+                target: 'http://localhost:8080',
+                ws: true,
                 changeOrigin: true,
             },
         },
