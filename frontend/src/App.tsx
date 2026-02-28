@@ -1,9 +1,13 @@
 import React, { Suspense, useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
 import { useAuthStore } from '@/store/authStore';
 import { useThemeStore } from '@/store/themeStore';
+import { Capacitor } from '@capacitor/core';
+import { StatusBar, Style } from '@capacitor/status-bar';
+import { App as CapacitorApp } from '@capacitor/app';
+import { SplashScreen } from '@capacitor/splash-screen';
 
 // Lazy load pages
 const Landing = React.lazy(() => import('@/pages/Landing').then(module => ({ default: module.Landing })));
@@ -43,6 +47,44 @@ const queryClient = new QueryClient({
 
 const AppRoutes: React.FC = () => {
     const { isAuthenticated, _hasHydrated, isNewUser } = useAuthStore();
+    const { theme } = useThemeStore();
+    const navigate = useNavigate();
+
+    // ─── Native App Polish (Capacitor) ───
+    useEffect(() => {
+        if (!Capacitor.isNativePlatform()) return;
+
+        // 1. Configure Status Bar
+        const setupStatusBar = async () => {
+            try {
+                const isDark = theme === 'dark';
+                await StatusBar.setStyle({ style: isDark ? Style.Dark : Style.Light });
+                await StatusBar.setBackgroundColor({ color: isDark ? '#0a0a12' : '#EFF4FF' });
+                await SplashScreen.hide();
+            } catch (e) {
+                console.error('StatusBar/SplashScreen config error:', e);
+            }
+        };
+        setupStatusBar();
+    }, [theme]);
+
+    useEffect(() => {
+        if (!Capacitor.isNativePlatform()) return;
+
+        // 2. Hardware Back Button Handling
+        const backButtonListener = CapacitorApp.addListener('backButton', () => {
+            // Check if there is history in the React Router stack
+            if (window.history.state && window.history.state.idx > 0) {
+                navigate(-1);
+            } else {
+                CapacitorApp.exitApp();
+            }
+        });
+
+        return () => {
+            backButtonListener.then(listener => listener.remove());
+        };
+    }, [navigate]);
 
     // Wait for hydration before rendering routes to prevent flash
     if (!_hasHydrated) {
