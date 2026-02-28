@@ -49,9 +49,9 @@ export const Login: React.FC = () => {
     };
 
     return (
-        <div className="min-h-screen theme-bg flex items-center justify-center p-6">
+        <div className="min-h-screen theme-bg flex items-center justify-center p-4 sm:p-6">
             <div
-                className="max-w-md w-full rounded-2xl p-8 animate-slide-up theme-surface theme-shadow"
+                className="max-w-md w-full rounded-2xl p-6 sm:p-8 animate-slide-up theme-surface theme-shadow"
                 style={{ border: '1px solid var(--border-subtle)' }}
             >
                 {/* Back Button */}
