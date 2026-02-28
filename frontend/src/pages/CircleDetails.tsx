@@ -5,7 +5,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import {
     ArrowLeft, Users, TrendingUp, Calendar, Plus,
     CheckCircle, Loader2, AlertCircle, Star, Lock, Globe, Crown, Image as ImageIcon,
-    Megaphone, Send, X
+    Megaphone, Send, X, Shield
 } from 'lucide-react';
 import { circleService } from '@/services/circleService';
 import { useAuthStore } from '@/store/authStore';
@@ -15,12 +15,12 @@ import { api } from '@/services/api';
 
 export const CircleDetails: React.FC = () => {
     const { theme } = useThemeStore();
+    const isDark = theme === 'dark';
     const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
     const { userId: currentUserId } = useAuthStore();
     const { addToast } = useToastStore();
-    const [joinSuccess, setJoinSuccess] = useState(false);
     const [showCreateHuddle, setShowCreateHuddle] = useState(false);
     const [showBroadcastModal, setShowBroadcastModal] = useState(false);
     const [broadcastContent, setBroadcastContent] = useState('');
@@ -32,7 +32,7 @@ export const CircleDetails: React.FC = () => {
         enabled: !!id,
     });
 
-    // Fetch host profile by createdBy UUID using /api/people/:userId
+    // Fetch host profile by createdBy UUID
     const { data: hostProfile } = useQuery({
         queryKey: ['userProfile', circle?.createdBy],
         queryFn: async () => {
@@ -42,13 +42,23 @@ export const CircleDetails: React.FC = () => {
         enabled: !!circle?.createdBy,
     });
 
+    // Fetch circle members
+    const { data: members = [] } = useQuery({
+        queryKey: ['circleMembers', id],
+        queryFn: async () => {
+            const res = await api.get(`/circles/${id}/members`);
+            return res.data;
+        },
+        enabled: !!id,
+    });
+
     const joinMutation = useMutation({
         mutationFn: () => circleService.joinCircle(id!),
         onSuccess: () => {
-            setJoinSuccess(true);
             addToast({ type: 'success', message: "You've joined this circle!" });
             queryClient.invalidateQueries({ queryKey: ['myCircles'] });
             queryClient.invalidateQueries({ queryKey: ['circle', id] });
+            queryClient.invalidateQueries({ queryKey: ['circleMembers', id] });
         },
         onError: (error: any) => {
             addToast({ type: 'error', message: error.response?.data?.message || 'Failed to join circle' });
@@ -72,20 +82,25 @@ export const CircleDetails: React.FC = () => {
 
     if (isLoading) {
         return (
-            <div className="min-h-screen bg-dark-bg flex items-center justify-center">
-                <Loader2 className="w-12 h-12 animate-spin text-neon-purple" />
+            <div className={`min-h-screen flex items-center justify-center ${isDark ? 'bg-dark-bg' : 'bg-[var(--bg-base)]'}`}>
+                <Loader2 className="w-12 h-12 animate-spin" style={{ color: 'var(--accent)' }} />
             </div>
         );
     }
 
     if (isError || !circle) {
         return (
-            <div className="min-h-screen bg-dark-bg flex flex-col items-center justify-center gap-4 p-6">
+            <div className={`min-h-screen flex flex-col items-center justify-center gap-4 p-6 ${isDark ? 'bg-dark-bg' : 'bg-[var(--bg-base)]'}`}>
                 <AlertCircle className="w-12 h-12 text-red-400" />
-                <p className="text-white text-xl font-bold">Circle not found</p>
+                <p style={{ color: 'var(--text-primary)' }} className="text-xl font-bold">Circle not found</p>
                 <button
                     onClick={() => navigate(-1)}
-                    className="mt-4 px-6 py-3 bg-neon-purple/20 text-neon-purple border border-neon-purple/30 rounded-xl font-semibold hover:bg-neon-purple/30 transition-all"
+                    className="mt-4 px-6 py-3 rounded-xl font-semibold transition-all"
+                    style={{
+                        backgroundColor: 'var(--badge-bg)',
+                        color: 'var(--accent)',
+                        border: '1px solid var(--badge-border)',
+                    }}
                 >
                     Go Back
                 </button>
@@ -94,20 +109,44 @@ export const CircleDetails: React.FC = () => {
     }
 
     const isOwner = circle.createdBy === currentUserId;
+    const isMember = circle.isMember === true;
     const hostAlias = hostProfile?.alias ?? hostProfile?.username ?? null;
     const hostName = hostProfile?.realName ?? hostProfile?.name ?? null;
 
+    // Theme-aware card style
+    const cardStyle = {
+        backgroundColor: isDark ? 'rgba(26, 26, 46, 0.4)' : 'var(--bg-card)',
+        border: `1px solid ${isDark ? 'rgba(168, 85, 247, 0.2)' : 'var(--border-subtle)'}`,
+        backdropFilter: 'blur(10px)',
+    };
+
+    const getRoleBadge = (role: string) => {
+        switch (role) {
+            case 'OWNER': return { label: 'Owner', color: '#FBBF24', bg: 'rgba(251,191,36,0.1)', border: 'rgba(251,191,36,0.2)' };
+            case 'ADMIN': return { label: 'Admin', color: '#60A5FA', bg: 'rgba(96,165,250,0.1)', border: 'rgba(96,165,250,0.2)' };
+            default: return { label: 'Member', color: isDark ? '#9CA3AF' : '#6B7280', bg: isDark ? 'rgba(156,163,175,0.1)' : 'rgba(107,114,128,0.1)', border: isDark ? 'rgba(156,163,175,0.2)' : 'rgba(107,114,128,0.2)' };
+        }
+    };
+
     return (
-        <div className="min-h-screen bg-dark-bg pb-28 font-sans">
+        <div className="min-h-screen pb-28 font-sans" style={{ backgroundColor: 'var(--bg-base)' }}>
             {/* ── Hero Header ── */}
-            <div className="relative bg-gradient-to-br from-[#1a0f04] via-[#100a1e] to-dark-bg border-b border-dark-border overflow-hidden">
+            <div className="relative overflow-hidden" style={{
+                background: isDark
+                    ? 'linear-gradient(to bottom right, #1a0f04, #100a1e, var(--bg-base))'
+                    : 'linear-gradient(to bottom right, #FFF7ED, #EFF6FF, var(--bg-base))',
+                borderBottom: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(59,130,246,0.1)'}`,
+            }}>
                 {/* Ambient glow */}
-                <div className="absolute top-0 right-0 w-64 h-64 bg-orange-500/10 rounded-full blur-3xl pointer-events-none" />
+                <div className="absolute top-0 right-0 w-64 h-64 rounded-full blur-3xl pointer-events-none" style={{
+                    backgroundColor: isDark ? 'rgba(249,115,22,0.1)' : 'rgba(249,115,22,0.06)',
+                }} />
 
                 <div className="relative z-10 p-4 pb-8 max-w-xl mx-auto">
                     <button
                         onClick={() => navigate(-1)}
-                        className="flex items-center gap-2 text-gray-400 hover:text-white transition-colors mb-6"
+                        className="flex items-center gap-2 transition-colors mb-6"
+                        style={{ color: 'var(--text-muted)' }}
                     >
                         <ArrowLeft size={20} />
                         <span className="text-sm font-medium">Back</span>
@@ -115,22 +154,28 @@ export const CircleDetails: React.FC = () => {
 
                     {/* Circle type badge */}
                     <div className="flex items-center gap-2 mb-3">
-                        <span className="flex items-center gap-1 text-xs font-bold uppercase tracking-widest text-orange-400 bg-orange-400/10 border border-orange-400/20 px-3 py-1 rounded-full">
+                        <span className="flex items-center gap-1 text-xs font-bold uppercase tracking-widest px-3 py-1 rounded-full"
+                            style={{
+                                color: '#F97316',
+                                backgroundColor: 'rgba(249,115,22,0.1)',
+                                border: '1px solid rgba(249,115,22,0.2)',
+                            }}>
                             {circle.isPublic ? <Globe size={10} /> : <Lock size={10} />}
                             {circle.isPublic ? 'Public Circle' : 'Private Circle'}
                         </span>
                         {circle.pricePerMonth > 0 && (
-                            <span className="text-xs font-bold text-yellow-400 bg-yellow-400/10 border border-yellow-400/20 px-3 py-1 rounded-full">
+                            <span className="text-xs font-bold px-3 py-1 rounded-full"
+                                style={{ color: '#FBBF24', backgroundColor: 'rgba(251,191,36,0.1)', border: '1px solid rgba(251,191,36,0.2)' }}>
                                 ₹{circle.pricePerMonth}/mo
                             </span>
                         )}
                     </div>
 
                     {/* Title */}
-                    <h1 className="text-3xl font-extrabold text-white tracking-tight mb-2">
+                    <h1 className="text-3xl font-extrabold tracking-tight mb-2" style={{ color: 'var(--text-primary)' }}>
                         🔵 {circle.name}
                     </h1>
-                    <p className="text-gray-400 text-sm leading-relaxed">{circle.description}</p>
+                    <p className="text-sm leading-relaxed" style={{ color: 'var(--text-muted)' }}>{circle.description}</p>
                 </div>
             </div>
 
@@ -139,42 +184,44 @@ export const CircleDetails: React.FC = () => {
 
                 {/* ── Stats Grid ── */}
                 <div className="grid grid-cols-3 gap-3">
-                    <StatCard icon={<Users size={18} />} label="Members" value="–" color="text-neon-blue" />
-                    <StatCard icon={<TrendingUp size={18} />} label="Reliability" value="–" color="text-neon-green" />
-                    <StatCard icon={<Calendar size={18} />} label="Huddles" value="–" color="text-neon-purple" />
+                    <StatCard icon={<Users size={18} />} label="Members" value={String(circle.memberCount ?? members.length ?? '–')} color="var(--accent)" isDark={isDark} />
+                    <StatCard icon={<TrendingUp size={18} />} label="Reliability" value="–" color="#10B981" isDark={isDark} />
+                    <StatCard icon={<Calendar size={18} />} label="Huddles" value="–" color="#8B5CF6" isDark={isDark} />
                 </div>
 
                 {/* ── Host Card ── */}
-                <div className="glass-card rounded-xl p-5">
-                    <h3 className="text-xs font-bold uppercase tracking-widest text-gray-500 mb-3 flex items-center gap-1">
-                        <Crown size={12} className="text-yellow-400" /> Hosted by
+                <div className="rounded-xl p-5" style={cardStyle}>
+                    <h3 className="text-xs font-bold uppercase tracking-widest mb-3 flex items-center gap-1" style={{ color: 'var(--text-muted)' }}>
+                        <Crown size={12} style={{ color: '#FBBF24' }} /> Hosted by
                     </h3>
                     {hostProfile ? (
                         <div className="flex items-center gap-3">
-                            <div className="w-11 h-11 rounded-full bg-neon-purple/30 flex items-center justify-center text-neon-purple font-extrabold text-lg shrink-0">
+                            <div className="w-11 h-11 rounded-full flex items-center justify-center font-extrabold text-lg shrink-0"
+                                style={{ backgroundColor: isDark ? 'rgba(139,92,246,0.3)' : 'rgba(59,130,246,0.15)', color: 'var(--accent)' }}>
                                 {(hostAlias ?? 'H').charAt(0).toUpperCase()}
                             </div>
                             <div>
-                                <p className="text-white font-bold text-sm">
-                                    {hostName ?? 'Anonymous'} {isOwner && <span className="text-[10px] text-neon-green font-semibold ml-1">(You)</span>}
+                                <p className="font-bold text-sm" style={{ color: 'var(--text-primary)' }}>
+                                    {hostName ?? 'Anonymous'} {isOwner && <span className="text-[10px] font-semibold ml-1" style={{ color: '#10B981' }}>(You)</span>}
                                 </p>
                                 {hostAlias && (
-                                    <p className="text-gray-400 text-xs">@{hostAlias}</p>
+                                    <p className="text-xs" style={{ color: 'var(--text-muted)' }}>@{hostAlias}</p>
                                 )}
                             </div>
                             {isOwner && (
-                                <div className="ml-auto flex items-center gap-1 px-2 py-1 bg-yellow-400/10 border border-yellow-400/20 rounded-full">
-                                    <Star size={10} className="text-yellow-400" fill="currentColor" />
-                                    <span className="text-[10px] text-yellow-400 font-semibold">Owner</span>
+                                <div className="ml-auto flex items-center gap-1 px-2 py-1 rounded-full"
+                                    style={{ backgroundColor: 'rgba(251,191,36,0.1)', border: '1px solid rgba(251,191,36,0.2)' }}>
+                                    <Star size={10} style={{ color: '#FBBF24' }} fill="currentColor" />
+                                    <span className="text-[10px] font-semibold" style={{ color: '#FBBF24' }}>Owner</span>
                                 </div>
                             )}
                         </div>
                     ) : (
                         <div className="flex items-center gap-3">
-                            <div className="w-11 h-11 rounded-full bg-dark-card animate-pulse" />
+                            <div className="w-11 h-11 rounded-full animate-pulse" style={{ backgroundColor: 'var(--bg-surface)' }} />
                             <div className="space-y-1.5">
-                                <div className="h-3 w-24 bg-dark-card rounded animate-pulse" />
-                                <div className="h-2 w-16 bg-dark-card rounded animate-pulse" />
+                                <div className="h-3 w-24 rounded animate-pulse" style={{ backgroundColor: 'var(--bg-surface)' }} />
+                                <div className="h-2 w-16 rounded animate-pulse" style={{ backgroundColor: 'var(--bg-surface)' }} />
                             </div>
                         </div>
                     )}
@@ -182,22 +229,22 @@ export const CircleDetails: React.FC = () => {
 
                 {/* About Section */}
                 {circle.description && (
-                    <div className="glass-card rounded-xl p-5">
-                        <h3 className="text-xs font-bold uppercase tracking-widest text-gray-500 mb-3">About</h3>
-                        <p className="text-gray-200 text-sm leading-relaxed">{circle.description}</p>
+                    <div className="rounded-xl p-5" style={cardStyle}>
+                        <h3 className="text-xs font-bold uppercase tracking-widest mb-3" style={{ color: 'var(--text-muted)' }}>About</h3>
+                        <p className="text-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>{circle.description}</p>
                     </div>
                 )}
 
                 {/* Subscription */}
                 {circle.pricePerMonth > 0 && (
-                    <div className="glass-card rounded-xl p-5 border border-yellow-400/20">
-                        <h3 className="text-xs font-bold uppercase tracking-widest text-gray-500 mb-3">Subscription</h3>
+                    <div className="rounded-xl p-5" style={{ ...cardStyle, borderColor: 'rgba(251,191,36,0.2)' }}>
+                        <h3 className="text-xs font-bold uppercase tracking-widest mb-3" style={{ color: 'var(--text-muted)' }}>Subscription</h3>
                         <div className="flex items-center justify-between">
                             <div>
-                                <p className="text-3xl font-extrabold text-yellow-400">₹{circle.pricePerMonth}</p>
-                                <p className="text-xs text-gray-500">per month</p>
+                                <p className="text-3xl font-extrabold" style={{ color: '#FBBF24' }}>₹{circle.pricePerMonth}</p>
+                                <p className="text-xs" style={{ color: 'var(--text-muted)' }}>per month</p>
                             </div>
-                            <div className="flex items-center gap-1 text-yellow-400">
+                            <div className="flex items-center gap-1" style={{ color: '#FBBF24' }}>
                                 <Star size={14} fill="currentColor" />
                                 <Star size={14} fill="currentColor" />
                                 <Star size={14} fill="currentColor" />
@@ -207,116 +254,177 @@ export const CircleDetails: React.FC = () => {
                 )}
 
                 {/* Upcoming Huddles */}
-                <div className="glass-card rounded-xl p-5">
+                <div className="rounded-xl p-5" style={cardStyle}>
                     <div className="flex items-center justify-between mb-3">
-                        <h3 className="text-lg font-bold text-white">Upcoming Huddles</h3>
+                        <h3 className="text-lg font-bold" style={{ color: 'var(--text-primary)' }}>Upcoming Huddles</h3>
                         {isOwner && (
                             <button
                                 onClick={() => setShowCreateHuddle(true)}
-                                className="flex items-center gap-1 text-[11px] font-bold text-neon-purple bg-neon-purple/10 border border-neon-purple/20 px-3 py-1.5 rounded-full hover:bg-neon-purple/20 transition-all"
+                                className="flex items-center gap-1 text-[11px] font-bold px-3 py-1.5 rounded-full transition-all"
+                                style={{
+                                    color: 'var(--accent)',
+                                    backgroundColor: isDark ? 'rgba(139,92,246,0.1)' : 'rgba(59,130,246,0.1)',
+                                    border: `1px solid ${isDark ? 'rgba(139,92,246,0.2)' : 'rgba(59,130,246,0.2)'}`,
+                                }}
                             >
                                 <Plus size={12} /> Schedule
                             </button>
                         )}
                     </div>
                     <div className="flex items-center justify-center py-6">
-                        <p className="text-sm text-gray-500">No upcoming huddles scheduled.</p>
+                        <p className="text-sm" style={{ color: 'var(--text-muted)' }}>No upcoming huddles scheduled.</p>
                     </div>
                 </div>
 
                 {/* Flow Tabs */}
-                <div className="flex bg-dark-card rounded-lg p-1 border border-dark-border shadow-sm">
-                    <button
-                        className={`flex-1 py-2 px-3 text-sm font-medium rounded-md flex items-center justify-center gap-2 transition-all ${activeTab === 'announcements'
-                            ? 'bg-dark-bg text-neon-blue shadow border border-dark-border'
-                            : 'text-gray-500 hover:text-gray-300'
-                            }`}
-                        onClick={() => setActiveTab('announcements')}
-                    >
-                        Announcements
-                    </button>
-                    <button
-                        className={`flex-1 py-2 px-3 text-sm font-medium rounded-md flex items-center justify-center gap-2 transition-all ${activeTab === 'moments'
-                            ? 'bg-dark-bg text-neon-purple shadow border border-dark-border'
-                            : 'text-gray-500 hover:text-gray-300'
-                            }`}
-                        onClick={() => setActiveTab('moments')}
-                    >
-                        Moments
-                    </button>
-                    <button
-                        className={`flex-1 py-2 px-3 text-sm font-medium rounded-md flex items-center justify-center gap-2 transition-all ${activeTab === 'members'
-                            ? 'bg-dark-bg text-neon-green shadow border border-dark-border'
-                            : 'text-gray-500 hover:text-gray-300'
-                            }`}
-                        onClick={() => setActiveTab('members')}
-                    >
-                        Members
-                    </button>
+                <div className="flex rounded-lg p-1" style={{ backgroundColor: 'var(--bg-surface)', border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(59,130,246,0.1)'}` }}>
+                    {(['announcements', 'moments', 'members'] as const).map(tab => {
+                        const isActive = activeTab === tab;
+                        const tabColors: Record<string, string> = {
+                            announcements: isDark ? '#22D3EE' : '#3B82F6',
+                            moments: '#8B5CF6',
+                            members: '#10B981',
+                        };
+                        return (
+                            <button
+                                key={tab}
+                                className="flex-1 py-2 px-3 text-sm font-medium rounded-md flex items-center justify-center gap-2 transition-all capitalize"
+                                style={isActive ? {
+                                    backgroundColor: 'var(--bg-base)',
+                                    color: tabColors[tab],
+                                    boxShadow: '0 1px 3px rgba(0,0,0,0.1)',
+                                    border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(59,130,246,0.1)'}`,
+                                } : {
+                                    color: 'var(--text-muted)',
+                                }}
+                                onClick={() => setActiveTab(tab)}
+                            >
+                                {tab === 'members' ? `${tab} (${members.length})` : tab}
+                            </button>
+                        );
+                    })}
                 </div>
 
                 {/* Tab Content */}
                 {activeTab === 'announcements' && (
-                    <div className="glass-card rounded-xl p-5 mb-5 border-neon-blue/20">
+                    <div className="rounded-xl p-5 mb-5" style={cardStyle}>
                         <div className="flex items-center justify-between mb-4">
-                            <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                                <AlertCircle size={18} className="text-neon-blue" />
+                            <h3 className="text-lg font-bold flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
+                                <AlertCircle size={18} style={{ color: isDark ? '#22D3EE' : '#3B82F6' }} />
                                 Host Broadcasts
                             </h3>
                             {isOwner && (
                                 <button
                                     onClick={() => setShowBroadcastModal(true)}
-                                    className="text-[11px] font-bold text-neon-blue bg-neon-blue/10 border border-neon-blue/20 px-3 py-1.5 rounded-full hover:bg-neon-blue/20 flex items-center gap-1 transition-all"
+                                    className="text-[11px] font-bold px-3 py-1.5 rounded-full flex items-center gap-1 transition-all"
+                                    style={{
+                                        color: isDark ? '#22D3EE' : '#3B82F6',
+                                        backgroundColor: isDark ? 'rgba(34,211,238,0.1)' : 'rgba(59,130,246,0.1)',
+                                        border: `1px solid ${isDark ? 'rgba(34,211,238,0.2)' : 'rgba(59,130,246,0.2)'}`,
+                                    }}
                                 >
                                     <Megaphone size={12} /> New Broadcast
                                 </button>
                             )}
                         </div>
 
-                        <div className="text-center py-8 border border-dashed border-dark-border rounded-xl">
-                            <p className="text-gray-400 font-mono text-sm mb-1">NO ACTIVE BROADCASTS</p>
-                            <p className="text-gray-600 text-xs">The host hasn't transmitted any updates yet.</p>
+                        <div className="text-center py-8 rounded-xl" style={{ border: `1px dashed ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(59,130,246,0.15)'}` }}>
+                            <p className="font-mono text-sm mb-1" style={{ color: 'var(--text-muted)' }}>NO ACTIVE BROADCASTS</p>
+                            <p className="text-xs" style={{ color: isDark ? '#374151' : '#9CA3AF' }}>The host hasn't transmitted any updates yet.</p>
                         </div>
                     </div>
                 )}
 
                 {activeTab === 'moments' && (
-                    <div className="glass-card rounded-xl p-5 mb-5 border-neon-purple/20">
+                    <div className="rounded-xl p-5 mb-5" style={cardStyle}>
                         <div className="flex items-center justify-between mb-3">
-                            <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                                <ImageIcon size={18} className="text-neon-purple" />
+                            <h3 className="text-lg font-bold flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
+                                <ImageIcon size={18} style={{ color: '#8B5CF6' }} />
                                 Moments
                             </h3>
-                            <span className="text-xs text-neon-purple font-semibold bg-neon-purple/10 px-2 py-1 rounded-md border border-neon-purple/20">Coming Soon</span>
+                            <span className="text-xs font-semibold px-2 py-1 rounded-md" style={{
+                                color: '#8B5CF6',
+                                backgroundColor: 'rgba(139,92,246,0.1)',
+                                border: '1px solid rgba(139,92,246,0.2)',
+                            }}>Coming Soon</span>
                         </div>
 
-                        {/* Placeholder Grid */}
                         <div className="grid grid-cols-3 gap-2 mt-4">
-                            <div className="aspect-square bg-dark-bg/50 rounded-lg flex flex-col items-center justify-center border border-dark-border group hover:border-neon-purple/50 transition-colors">
-                                <div className="w-8 h-8 rounded-full bg-dark-card flex items-center justify-center mb-1">📷</div>
-                                <span className="text-[10px] text-gray-500 group-hover:text-neon-purple transition-colors">Capture</span>
-                            </div>
-                            <div className="aspect-square bg-dark-bg/50 rounded-lg flex flex-col items-center justify-center border border-dark-border group hover:border-neon-purple/50 transition-colors">
-                                <div className="w-8 h-8 rounded-full bg-dark-card flex items-center justify-center mb-1">📸</div>
-                                <span className="text-[10px] text-gray-500 group-hover:text-neon-purple transition-colors">Huddle</span>
-                            </div>
-                            <div className="aspect-square bg-dark-bg/50 rounded-lg flex flex-col items-center justify-center border border-dark-border group hover:border-neon-purple/50 transition-colors">
-                                <div className="w-8 h-8 rounded-full bg-dark-card flex items-center justify-center mb-1">✨</div>
-                                <span className="text-[10px] text-gray-500 group-hover:text-neon-purple transition-colors">Vibes</span>
-                            </div>
+                            {['📷 Capture', '📸 Huddle', '✨ Vibes'].map(item => (
+                                <div key={item} className="aspect-square rounded-lg flex flex-col items-center justify-center transition-colors"
+                                    style={{
+                                        backgroundColor: isDark ? 'rgba(10,10,18,0.5)' : 'rgba(239,246,255,0.5)',
+                                        border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(59,130,246,0.1)'}`,
+                                    }}>
+                                    <div className="w-8 h-8 rounded-full flex items-center justify-center mb-1" style={{ backgroundColor: 'var(--bg-surface)' }}>{item.split(' ')[0]}</div>
+                                    <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>{item.split(' ')[1]}</span>
+                                </div>
+                            ))}
                         </div>
-                        <p className="text-xs text-gray-400 text-center mt-4">
+                        <p className="text-xs text-center mt-4" style={{ color: 'var(--text-muted)' }}>
                             Photos from completed huddles will appear here to showcase your circle's vibe.
                         </p>
                     </div>
                 )}
 
                 {activeTab === 'members' && (
-                    <div className="glass-card rounded-xl p-5 border-neon-green/20">
-                        <h3 className="text-lg font-bold text-white mb-3 flex items-center gap-2">
-                            <Users size={18} className="text-neon-green" /> Members
+                    <div className="rounded-xl p-5" style={cardStyle}>
+                        <h3 className="text-lg font-bold mb-4 flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
+                            <Users size={18} style={{ color: '#10B981' }} /> Members ({members.length})
                         </h3>
-                        <p className="text-sm text-gray-500 text-center py-6">Member list will appear here.</p>
+                        {members.length > 0 ? (
+                            <div className="space-y-3">
+                                {members.map((member: any) => {
+                                    const badge = getRoleBadge(member.role);
+                                    const displayName = member.alias || member.realName || 'Anonymous';
+                                    const isCurrentUser = member.userId === currentUserId;
+
+                                    return (
+                                        <div key={member.userId} className="flex items-center gap-3 p-3 rounded-xl transition-all"
+                                            style={{
+                                                backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(59,130,246,0.03)',
+                                                border: isCurrentUser
+                                                    ? `1px solid ${isDark ? 'rgba(139,92,246,0.3)' : 'rgba(59,130,246,0.2)'}`
+                                                    : '1px solid transparent',
+                                            }}>
+                                            {/* Avatar */}
+                                            <div className="w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm shrink-0"
+                                                style={{
+                                                    backgroundColor: member.role === 'OWNER'
+                                                        ? 'rgba(251,191,36,0.15)'
+                                                        : isDark ? 'rgba(139,92,246,0.2)' : 'rgba(59,130,246,0.12)',
+                                                    color: member.role === 'OWNER'
+                                                        ? '#FBBF24'
+                                                        : 'var(--accent)',
+                                                }}>
+                                                {displayName.charAt(0).toUpperCase()}
+                                            </div>
+
+                                            {/* Name */}
+                                            <div className="flex-1 min-w-0">
+                                                <p className="font-semibold text-sm truncate" style={{ color: 'var(--text-primary)' }}>
+                                                    {displayName}
+                                                    {isCurrentUser && <span className="text-[10px] ml-1" style={{ color: '#10B981' }}>(You)</span>}
+                                                </p>
+                                                {member.alias && member.realName && (
+                                                    <p className="text-xs truncate" style={{ color: 'var(--text-muted)' }}>@{member.alias}</p>
+                                                )}
+                                            </div>
+
+                                            {/* Role badge */}
+                                            <div className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0"
+                                                style={{ color: badge.color, backgroundColor: badge.bg, border: `1px solid ${badge.border}` }}>
+                                                {member.role === 'OWNER' && <Crown size={9} />}
+                                                {member.role === 'ADMIN' && <Shield size={9} />}
+                                                {badge.label}
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        ) : (
+                            <p className="text-sm text-center py-6" style={{ color: 'var(--text-muted)' }}>No members yet.</p>
+                        )}
                     </div>
                 )}
             </div>
@@ -324,13 +432,18 @@ export const CircleDetails: React.FC = () => {
             {/* ── Sticky Action Bar ── */}
             <div className="fixed bottom-16 left-0 right-0 z-30 px-4 pb-2">
                 <div className="max-w-xl mx-auto">
-                    <div className="glass-card rounded-2xl p-4 border border-dark-border shadow-xl space-y-3">
+                    <div className="rounded-2xl p-4 shadow-xl space-y-3" style={{
+                        ...cardStyle,
+                        boxShadow: isDark
+                            ? '0 -4px 24px rgba(0,0,0,0.5)'
+                            : '0 -4px 24px rgba(59,130,246,0.08)',
+                    }}>
 
-                        {/* Success state */}
-                        {joinSuccess && (
-                            <div className="flex items-center justify-center gap-2 text-neon-green text-sm font-semibold py-2">
+                        {/* Already a member (non-owner) */}
+                        {isMember && !isOwner && (
+                            <div className="flex items-center justify-center gap-2 text-sm font-semibold py-2" style={{ color: '#10B981' }}>
                                 <CheckCircle size={18} />
-                                You've joined this circle!
+                                You're a member of this circle
                             </div>
                         )}
 
@@ -338,22 +451,37 @@ export const CircleDetails: React.FC = () => {
                         {isOwner && (
                             <button
                                 onClick={() => setShowCreateHuddle(true)}
-                                className="w-full py-4 rounded-xl bg-neon-purple text-white font-extrabold text-sm uppercase tracking-widest hover:bg-neon-purple/80 shadow-[0_0_20px_rgba(139,92,246,0.4)] transition-all flex items-center justify-center gap-2"
+                                className="w-full py-4 rounded-xl font-extrabold text-sm uppercase tracking-widest transition-all flex items-center justify-center gap-2"
+                                style={{
+                                    backgroundColor: 'var(--accent)',
+                                    color: '#FFFFFF',
+                                    boxShadow: isDark
+                                        ? '0 0 20px rgba(139,92,246,0.4)'
+                                        : '0 0 20px rgba(59,130,246,0.25)',
+                                }}
                             >
                                 <Plus size={18} />
                                 Create Huddle in This Circle
                             </button>
                         )}
 
-                        {/* Non-owner: Join CTA */}
-                        {!isOwner && !joinSuccess && (
+                        {/* Non-owner, non-member: Join CTA */}
+                        {!isOwner && !isMember && (
                             <button
                                 onClick={() => joinMutation.mutate()}
                                 disabled={joinMutation.isPending || !circle.isPublic}
-                                className={`w-full py-4 rounded-xl font-extrabold text-base uppercase tracking-widest transition-all ${!circle.isPublic
-                                    ? 'bg-white/5 text-gray-500 cursor-not-allowed'
-                                    : 'bg-orange-500 text-white hover:bg-orange-400 shadow-[0_0_20px_rgba(249,115,22,0.4)]'
-                                    }`}
+                                className="w-full py-4 rounded-xl font-extrabold text-base uppercase tracking-widest transition-all"
+                                style={!circle.isPublic ? {
+                                    backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(107,114,128,0.1)',
+                                    color: 'var(--text-muted)',
+                                    cursor: 'not-allowed',
+                                } : {
+                                    backgroundColor: isDark ? '#F97316' : '#3B82F6',
+                                    color: '#FFFFFF',
+                                    boxShadow: isDark
+                                        ? '0 0 20px rgba(249,115,22,0.4)'
+                                        : '0 0 20px rgba(59,130,246,0.3)',
+                                }}
                             >
                                 {joinMutation.isPending ? '⏳ Joining...' :
                                     !circle.isPublic ? '🔒 Private Circle' :
@@ -361,8 +489,8 @@ export const CircleDetails: React.FC = () => {
                             </button>
                         )}
 
-                        {!circle.isPublic && !isOwner && (
-                            <p className="text-center text-xs text-gray-500">This circle is invite-only</p>
+                        {!circle.isPublic && !isOwner && !isMember && (
+                            <p className="text-center text-xs" style={{ color: 'var(--text-muted)' }}>This circle is invite-only</p>
                         )}
                     </div>
                 </div>
@@ -380,23 +508,30 @@ export const CircleDetails: React.FC = () => {
             {showBroadcastModal && (
                 <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-[100] px-4">
                     <div
-                        className={`w-full max-w-lg ${theme === 'dark' ? 'bg-[#0e0a13] text-white' : 'bg-white text-black'} border border-white/10 rounded-3xl overflow-hidden shadow-2xl animate-in zoom-in duration-200`}
+                        className="w-full max-w-lg rounded-3xl overflow-hidden shadow-2xl animate-in zoom-in duration-200"
+                        style={{
+                            backgroundColor: isDark ? '#0e0a13' : 'var(--bg-surface)',
+                            color: 'var(--text-primary)',
+                            border: `1px solid ${isDark ? 'rgba(255,255,255,0.1)' : 'var(--border-subtle)'}`,
+                        }}
                         onClick={(e) => e.stopPropagation()}
                     >
                         <div className="p-6">
                             <div className="flex items-center justify-between mb-6">
                                 <div className="flex items-center gap-3">
-                                    <div className="w-10 h-10 rounded-full bg-neon-blue/20 flex items-center justify-center text-neon-blue">
+                                    <div className="w-10 h-10 rounded-full flex items-center justify-center"
+                                        style={{ backgroundColor: isDark ? 'rgba(34,211,238,0.2)' : 'rgba(59,130,246,0.15)', color: isDark ? '#22D3EE' : '#3B82F6' }}>
                                         <Megaphone size={20} />
                                     </div>
                                     <div>
-                                        <h2 className="text-white font-bold text-lg">Circle Broadcast</h2>
-                                        <p className="text-gray-500 text-xs">Reach all members privately</p>
+                                        <h2 className="font-bold text-lg" style={{ color: 'var(--text-primary)' }}>Circle Broadcast</h2>
+                                        <p className="text-xs" style={{ color: 'var(--text-muted)' }}>Reach all members privately</p>
                                     </div>
                                 </div>
                                 <button
                                     onClick={() => setShowBroadcastModal(false)}
-                                    className="p-2 hover:bg-white/5 rounded-full text-gray-400 transition-colors"
+                                    className="p-2 rounded-full transition-colors"
+                                    style={{ color: 'var(--text-muted)' }}
                                 >
                                     <X size={20} />
                                 </button>
@@ -408,17 +543,26 @@ export const CircleDetails: React.FC = () => {
                                         value={broadcastContent}
                                         onChange={(e) => setBroadcastContent(e.target.value)}
                                         placeholder="Type your announcement here..."
-                                        className="w-full h-48 bg-white/5 border border-white/10 rounded-2xl p-4 text-white placeholder-gray-600 focus:outline-none focus:border-neon-blue/50 focus:ring-1 focus:ring-neon-blue/50 transition-all resize-none"
+                                        className="w-full h-48 rounded-2xl p-4 focus:outline-none transition-all resize-none"
+                                        style={{
+                                            backgroundColor: 'var(--bg-input)',
+                                            border: `1px solid ${isDark ? 'rgba(255,255,255,0.1)' : 'var(--border-subtle)'}`,
+                                            color: 'var(--text-primary)',
+                                        }}
                                         maxLength={2000}
                                     />
-                                    <div className="absolute bottom-3 right-3 text-[10px] font-medium text-gray-500 bg-black/50 px-2 py-0.5 rounded-md">
+                                    <div className="absolute bottom-3 right-3 text-[10px] font-medium px-2 py-0.5 rounded-md"
+                                        style={{ color: 'var(--text-muted)', backgroundColor: isDark ? 'rgba(0,0,0,0.5)' : 'rgba(0,0,0,0.05)' }}>
                                         {broadcastContent.length}/2000
                                     </div>
                                 </div>
 
-                                <div className="bg-yellow-400/5 border border-yellow-400/10 rounded-xl p-4 flex gap-3">
-                                    <AlertCircle size={16} className="text-yellow-400 shrink-0 mt-0.5" />
-                                    <p className="text-[11px] text-yellow-400/80 leading-relaxed">
+                                <div className="rounded-xl p-4 flex gap-3" style={{
+                                    backgroundColor: 'rgba(251,191,36,0.05)',
+                                    border: '1px solid rgba(251,191,36,0.1)',
+                                }}>
+                                    <AlertCircle size={16} className="shrink-0 mt-0.5" style={{ color: '#FBBF24' }} />
+                                    <p className="text-[11px] leading-relaxed" style={{ color: 'rgba(251,191,36,0.8)' }}>
                                         Members will receive this as a direct message from you. They can reply to you privately via their Messages tab.
                                     </p>
                                 </div>
@@ -427,14 +571,23 @@ export const CircleDetails: React.FC = () => {
                             <div className="flex gap-3 mt-8">
                                 <button
                                     onClick={() => setShowBroadcastModal(false)}
-                                    className="flex-1 py-4 rounded-2xl bg-white/5 text-gray-400 font-bold text-sm hover:bg-white/10 transition-all"
+                                    className="flex-1 py-4 rounded-2xl font-bold text-sm transition-all"
+                                    style={{
+                                        backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(107,114,128,0.08)',
+                                        color: 'var(--text-muted)',
+                                    }}
                                 >
                                     Cancel
                                 </button>
                                 <button
                                     onClick={() => broadcastMutation.mutate(broadcastContent)}
                                     disabled={!broadcastContent.trim() || broadcastMutation.isPending}
-                                    className="flex-[2] py-4 rounded-2xl bg-neon-blue text-white font-bold text-sm hover:bg-neon-blue/80 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-[0_0_20px_rgba(0,255,255,0.2)] flex items-center justify-center gap-2"
+                                    className="flex-[2] py-4 rounded-2xl font-bold text-sm disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2"
+                                    style={{
+                                        backgroundColor: isDark ? '#22D3EE' : '#3B82F6',
+                                        color: '#FFFFFF',
+                                        boxShadow: isDark ? '0 0 20px rgba(0,255,255,0.2)' : '0 0 20px rgba(59,130,246,0.2)',
+                                    }}
                                 >
                                     {broadcastMutation.isPending ? (
                                         <>
@@ -458,12 +611,16 @@ export const CircleDetails: React.FC = () => {
 };
 
 // ── Stat Card ──
-const StatCard: React.FC<{ icon: React.ReactNode; label: string; value: string; color: string }> = ({
-    icon, label, value, color
+const StatCard: React.FC<{ icon: React.ReactNode; label: string; value: string; color: string; isDark: boolean }> = ({
+    icon, label, value, color, isDark
 }) => (
-    <div className="glass-card rounded-xl p-4 text-center">
-        <div className={`flex justify-center mb-2 ${color}`}>{icon}</div>
-        <div className="text-2xl font-extrabold text-white mb-1">{value}</div>
-        <div className="text-xs text-gray-500">{label}</div>
+    <div className="rounded-xl p-4 text-center" style={{
+        backgroundColor: isDark ? 'rgba(26, 26, 46, 0.4)' : 'var(--bg-card)',
+        border: `1px solid ${isDark ? 'rgba(168, 85, 247, 0.2)' : 'var(--border-subtle)'}`,
+        backdropFilter: 'blur(10px)',
+    }}>
+        <div className="flex justify-center mb-2" style={{ color }}>{icon}</div>
+        <div className="text-2xl font-extrabold mb-1" style={{ color: 'var(--text-primary)' }}>{value}</div>
+        <div className="text-xs" style={{ color: 'var(--text-muted)' }}>{label}</div>
     </div>
 );

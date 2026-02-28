@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -53,7 +54,7 @@ public class CircleService {
 
         circleMemberRepository.save(member);
 
-        return mapToResponse(circle);
+        return mapToResponse(circle, user);
     }
 
     @Transactional(readOnly = true)
@@ -63,24 +64,36 @@ public class CircleService {
         return mapToResponse(circle);
     }
 
+    /**
+     * Get circle by ID with membership info for the requesting user.
+     */
+    @Transactional(readOnly = true)
+    public CircleResponse getCircleById(UUID circleId, User user) {
+        Circle circle = circleRepository.findById(circleId)
+                .orElseThrow(() -> new IllegalArgumentException("Circle not found"));
+        return mapToResponse(circle, user);
+    }
+
     @Transactional
     public void joinCircle(User user, UUID circleId) {
         Circle circle = circleRepository.findById(circleId)
                 .orElseThrow(() -> new IllegalArgumentException("Circle not found"));
 
         if (!circle.isPublic()) {
-            throw new IllegalArgumentException("Cannot join a private circle directly");
+            throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.FORBIDDEN, "Cannot join a private circle directly");
         }
 
         if (circleMemberRepository.findByCircleIdAndUserId(circleId, user.getId()).isPresent()) {
-            throw new IllegalArgumentException("User is already a member of this circle");
+            throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.CONFLICT, "User is already a member of this circle");
         }
 
         CircleMember member = CircleMember.builder()
                 .circle(circle)
                 .user(user)
                 .role(CircleMember.CircleRole.MEMBER)
-                .subscriptionStatus(CircleMember.SubscriptionStatus.FREE) // Default to free for now
+                .subscriptionStatus(CircleMember.SubscriptionStatus.FREE)
                 .build();
 
         circleMemberRepository.save(member);
@@ -91,7 +104,6 @@ public class CircleService {
         Circle circle = circleRepository.findById(circleId)
                 .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "Circle not found"));
 
-        // Authorization check: sender must be OWNER or ADMIN
         CircleMember senderMembership = circleMemberRepository
                 .findByCircleIdAndUserId(circleId, sender.getId())
                 .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN, "You are not a member of this circle"));
@@ -100,11 +112,9 @@ public class CircleService {
             throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN, "Only Owner or Admin can broadcast");
         }
 
-        // Fetch all members
         List<CircleMember> members = circleMemberRepository.findByCircleId(circleId);
         int count = 0;
         for (CircleMember member : members) {
-            // Skip sender
             if (!member.getUser().getId().equals(sender.getId())) {
                 messageService.sendMessageImplicit(sender.getId(), member.getUser().getId(), content);
                 count++;
@@ -118,14 +128,12 @@ public class CircleService {
         List<CircleMember> memberships = circleMemberRepository.findByUser(user);
         return memberships.stream()
                 .map(CircleMember::getCircle)
-                .map(this::mapToResponse)
+                .map(c -> mapToResponse(c, user))
                 .collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)
     public List<CircleResponse> getCirclesNearMe(Double lat, Double lon, Double radiusKm) {
-        // Simple implementation: Find all and filter. 
-        // Production: Use Geohash or PostGIS repository method.
         List<Circle> allCircles = circleRepository.findAll();
         return allCircles.stream()
                 .filter(circle -> GeoUtil.calculateDistance(lat, lon, circle.getLat(), circle.getLon()) <= radiusKm)
@@ -133,7 +141,31 @@ public class CircleService {
                 .collect(Collectors.toList());
     }
 
+    /**
+     * Get all members of a circle, returning user profiles with roles.
+     */
+    @Transactional(readOnly = true)
+    public List<CircleMemberResponse> getCircleMembers(UUID circleId) {
+        circleRepository.findById(circleId)
+                .orElseThrow(() -> new IllegalArgumentException("Circle not found"));
+
+        List<CircleMember> members = circleMemberRepository.findByCircleId(circleId);
+        return members.stream()
+                .map(m -> {
+                    var profile = m.getUser().getProfile();
+                    return CircleMemberResponse.builder()
+                        .userId(m.getUser().getId())
+                        .alias(profile != null ? profile.getAlias() : null)
+                        .realName(profile != null ? profile.getRealName() : null)
+                        .role(m.getRole().name())
+                        .joinedAt(m.getJoinedAt())
+                        .build();
+                })
+                .collect(Collectors.toList());
+    }
+
     private CircleResponse mapToResponse(Circle circle) {
+        int memberCount = circleMemberRepository.findByCircleId(circle.getId()).size();
         return CircleResponse.builder()
                 .id(circle.getId())
                 .name(circle.getName())
@@ -144,21 +176,42 @@ public class CircleService {
                 .lat(circle.getLat())
                 .lon(circle.getLon())
                 .geohash(circle.getGeohash())
-                .createdBy(circle.getCreatedBy().getId()) // prevent lazy loading exception
+                .createdBy(circle.getCreatedBy().getId())
                 .createdAt(circle.getCreatedAt())
                 .updatedAt(circle.getUpdatedAt())
+                .memberCount(memberCount)
+                .build();
+    }
+
+    private CircleResponse mapToResponse(Circle circle, User user) {
+        int memberCount = circleMemberRepository.findByCircleId(circle.getId()).size();
+        Optional<CircleMember> membership = circleMemberRepository
+                .findByCircleIdAndUserId(circle.getId(), user.getId());
+
+        return CircleResponse.builder()
+                .id(circle.getId())
+                .name(circle.getName())
+                .description(circle.getDescription())
+                .isPublic(circle.isPublic())
+                .bannerUrl(circle.getBannerUrl())
+                .pricePerMonth(circle.getPricePerMonth())
+                .lat(circle.getLat())
+                .lon(circle.getLon())
+                .geohash(circle.getGeohash())
+                .createdBy(circle.getCreatedBy().getId())
+                .createdAt(circle.getCreatedAt())
+                .updatedAt(circle.getUpdatedAt())
+                .memberCount(memberCount)
+                .isMember(membership.isPresent())
+                .userRole(membership.map(m -> m.getRole().name()).orElse(null))
                 .build();
     }
 
     @Transactional(readOnly = true)
     public List<CircleResponse> findRecurringNearby(Double lat, Double lon, Double radiusKm) {
-        // In real LCOS, we filter by 'Recurring' schedules as well. 
-        // For MVP, we assume all circles are recurring if they exist.
         List<Circle> allCircles = circleRepository.findAll();
-        
         return allCircles.stream()
                 .filter(circle -> GeoUtil.calculateDistance(lat, lon, circle.getLat(), circle.getLon()) <= radiusKm)
-                // TODO: Add logic to check if they have upcoming events or "Active" status
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());
     }
@@ -168,7 +221,6 @@ public class CircleService {
         Circle circle = circleRepository.findById(circleId)
                 .orElseThrow(() -> new IllegalArgumentException("Circle not found"));
 
-        // Only OWNER can toggle visibility
         CircleMember membership = circleMemberRepository
                 .findByCircleIdAndUserId(circleId, user.getId())
                 .orElseThrow(() -> new IllegalArgumentException("You are not a member of this circle"));
@@ -179,6 +231,21 @@ public class CircleService {
 
         circle.setPublic(isPublic);
         circle = circleRepository.save(circle);
-        return mapToResponse(circle);
+        return mapToResponse(circle, user);
+    }
+
+    /**
+     * Simple DTO for member list responses.
+     */
+    @lombok.Data
+    @lombok.Builder
+    @lombok.NoArgsConstructor
+    @lombok.AllArgsConstructor
+    public static class CircleMemberResponse {
+        private UUID userId;
+        private String alias;
+        private String realName;
+        private String role;
+        private java.time.LocalDateTime joinedAt;
     }
 }

@@ -24,4 +24,10 @@ public class CircleResponse {
     private String geohash;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+
+    // Enriched fields
+    @Builder.Default
+    private int memberCount = 0;
+    private Boolean isMember;    // null = not checked, true/false = known
+    private String userRole;     // OWNER, ADMIN, MEMBER or null
 }

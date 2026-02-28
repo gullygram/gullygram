@@ -3,7 +3,6 @@ package com.gullygram.backend.controller;
 import com.gullygram.backend.dto.request.CircleBroadcastRequest;
 import com.gullygram.backend.dto.request.CreateCircleRequest;
 import com.gullygram.backend.dto.response.CircleResponse;
-import com.gullygram.backend.entity.Circle;
 import com.gullygram.backend.security.CurrentUser;
 import com.gullygram.backend.service.CircleService;
 import jakarta.validation.Valid;
@@ -12,7 +11,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
-
 import java.util.List;
 import java.util.UUID;
 
@@ -31,7 +29,7 @@ public class CircleController {
 
     @GetMapping("/{id}")
     public ResponseEntity<CircleResponse> getCircleById(@PathVariable UUID id) {
-        return ResponseEntity.ok(circleService.getCircleById(id));
+        return ResponseEntity.ok(circleService.getCircleById(id, currentUser.getCurrentUserEntity()));
     }
 
     @PostMapping("/{id}/join")
@@ -62,6 +60,11 @@ public class CircleController {
                 "success", true,
                 "messagesSent", count
         ));
+    }
+
+    @GetMapping("/{id}/members")
+    public ResponseEntity<List<CircleService.CircleMemberResponse>> getCircleMembers(@PathVariable UUID id) {
+        return ResponseEntity.ok(circleService.getCircleMembers(id));
     }
 
     @PatchMapping("/{id}/visibility")

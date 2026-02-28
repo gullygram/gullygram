@@ -35,7 +35,7 @@ export const VibeCheckModal: React.FC<VibeCheckModalProps> = ({
         try {
             for (const p of participants) {
                 const rating = ratings[p.userId as unknown as string] || 5; // Default to 5
-                await api.post('/api/karma/vibe-check', {
+                await api.post('/karma/vibe-check', {
                     huddleId,
                     revieweeId: p.userId,
                     rating,
