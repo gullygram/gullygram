@@ -63,4 +63,11 @@ public class CircleController {
                 "messagesSent", count
         ));
     }
+
+    @PatchMapping("/{id}/visibility")
+    public ResponseEntity<CircleResponse> toggleVisibility(
+            @PathVariable UUID id,
+            @RequestParam boolean isPublic) {
+        return ResponseEntity.ok(circleService.toggleVisibility(currentUser.getCurrentUserEntity(), id, isPublic));
+    }
 }
