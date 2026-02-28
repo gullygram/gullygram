@@ -1,5 +1,6 @@
 package com.gullygram.backend.dto.request;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
@@ -14,6 +15,7 @@ public class CreateCircleRequest {
     @NotBlank(message = "Description is required")
     private String description;
 
+    @JsonProperty("isPublic")
     private boolean isPublic = true;
     
     private BigDecimal pricePerMonth = BigDecimal.ZERO;

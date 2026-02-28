@@ -1,5 +1,6 @@
 package com.gullygram.backend.entity;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
@@ -27,6 +28,7 @@ public class Circle {
     @Column(columnDefinition = "TEXT")
     private String description;
 
+    @JsonProperty("isPublic")
     @Column(name = "is_public", nullable = false)
     @Builder.Default
     private boolean isPublic = true;
