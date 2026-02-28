@@ -348,8 +348,8 @@ export const HuddleDetail: React.FC = () => {
                             </button>
                         )}
 
-                        {/* Joined: Rate Participants */}
-                        {h.isJoined && isOpen && (
+                        {/* Joined: Rate Participants — available while open OR after completion */}
+                        {h.isJoined && (isOpen || isCompleted) && (
                             <button
                                 onClick={handleRateParticipants}
                                 className="w-full py-3.5 rounded-xl font-bold text-sm uppercase tracking-wide transition-all"

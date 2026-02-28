@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X, MapPin, Users, Clock, Zap } from 'lucide-react';
+import { format, addHours, addMinutes } from 'date-fns';
 import { useLocationStore } from '@/store/locationStore';
 import { huddleService } from '@/services/huddleService';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -97,11 +98,31 @@ export const CreateHuddleModal: React.FC<CreateHuddleModalProps> = ({ isOpen, on
 
     if (!isOpen) return null;
 
+    const _now = new Date();
+    const _tonightStart = new Date(_now);
+    _tonightStart.setHours(20, 0, 0, 0);
+    if (_now.getHours() >= 20) _tonightStart.setDate(_now.getDate() + 1);
+    const _tomorrowStart = new Date(_now);
+    _tomorrowStart.setDate(_now.getDate() + 1);
+    _tomorrowStart.setHours(10, 0, 0, 0);
+
     const timeLabels: Record<TimeOption, { label: string; sub: string }> = {
-        NOW: { label: '⚡ Now', sub: 'Start immediately' },
-        '1H': { label: '🕐 In 1 Hour', sub: 'A little later' },
-        TONIGHT: { label: '🌙 Tonight', sub: '8:00 PM' },
-        TOMORROW: { label: '☀️ Tomorrow', sub: '10:00 AM' },
+        NOW: {
+            label: '⚡ Now',
+            sub: `${format(addMinutes(_now, 2), 'h:mm')} – ${format(addHours(addMinutes(_now, 2), 2), 'h:mm a')} · 2 hrs`,
+        },
+        '1H': {
+            label: '🕐 In 1 Hour',
+            sub: `${format(addHours(_now, 1), 'h:mm')} – ${format(addHours(_now, 3), 'h:mm a')} · 2 hrs`,
+        },
+        TONIGHT: {
+            label: '🌙 Tonight',
+            sub: `${format(_tonightStart, 'h:mm a')} – ${format(addHours(_tonightStart, 3), 'h:mm a')} · 3 hrs`,
+        },
+        TOMORROW: {
+            label: '☀️ Tomorrow',
+            sub: `${format(_tomorrowStart, 'h:mm a')} – ${format(addHours(_tomorrowStart, 2), 'h:mm a')} · 2 hrs`,
+        },
     };
 
     return createPortal(

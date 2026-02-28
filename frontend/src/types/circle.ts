@@ -11,6 +11,9 @@ export interface Circle {
     createdBy: string;
     createdAt: string;
     updatedAt: string;
+    memberCount?: number;
+    isMember?: boolean;
+    userRole?: string; // 'OWNER' | 'ADMIN' | 'MEMBER'
 }
 
 export interface CircleMember {
