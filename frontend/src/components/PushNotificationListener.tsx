@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { PushNotifications } from '@capacitor/push-notifications';
 import { Capacitor } from '@capacitor/core';
+import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/store/authStore';
 import notificationService from '@/services/notificationService';
 import { useToastStore } from '@/store/toastStore';
@@ -8,6 +9,7 @@ import { useToastStore } from '@/store/toastStore';
 export const PushNotificationListener: React.FC = () => {
     const { isAuthenticated, setFcmToken } = useAuthStore();
     const { addToast } = useToastStore();
+    const navigate = useNavigate();
 
     useEffect(() => {
         // Only run on native platforms and when authenticated
@@ -61,11 +63,30 @@ export const PushNotificationListener: React.FC = () => {
                     });
                 });
 
-                // 6. Handle notification action (user clicked notification)
+                // 6. Handle notification action (user tapped notification from tray)
                 await PushNotifications.addListener('pushNotificationActionPerformed', (action) => {
                     console.info('Push notification action performed:', action);
-                    // Native Capacitor bridge handles navigation if we configured it correctly,
-                    // but we can also manually navigate here via router if needed.
+                    const data = action.notification.data || {};
+                    const type: string = data.type || '';
+                    const actorId: string = data.actorId || data.senderId || '';
+                    const entityId: string = data.entityId || '';
+
+                    switch (type) {
+                        case 'FRIEND_REQUEST':
+                        case 'FRIEND_ACCEPT':
+                            navigate(actorId ? `/user/${actorId}` : '/notifications');
+                            break;
+                        case 'NEW_MESSAGE':
+                            navigate(actorId ? `/messages/new/${actorId}` : '/messages');
+                            break;
+                        case 'POST_LIKE':
+                        case 'POST_COMMENT':
+                            navigate(entityId ? `/post/${entityId}` : '/notifications');
+                            break;
+                        default:
+                            navigate('/notifications');
+                            break;
+                    }
                 });
 
             } catch (e) {
