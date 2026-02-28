@@ -110,13 +110,23 @@ export const HuddleDetail: React.FC = () => {
         },
     });
 
-    const handleRateParticipants = async () => {
+    const handleRateParticipants = async (isCreatorRating: boolean) => {
         try {
-            const list = await huddleService.getParticipants(id!);
-            setParticipants(list.filter(p => p.userId !== currentUserId));
+            if (isCreatorRating) {
+                // Host rates all participants (excluding themselves)
+                const list = await huddleService.getParticipants(id!);
+                setParticipants(list.filter(p => p.userId !== currentUserId));
+            } else {
+                // Participant rates only the host
+                setParticipants([{
+                    userId: huddle!.creator.userId,
+                    alias: huddle!.creator.alias,
+                    avatarUrl: hostProfile?.avatarUrlAlias,
+                }]);
+            }
             setShowVibeCheck(true);
         } catch (err) {
-            console.error('Failed to load participants', err);
+            console.error('Failed to load participants for rating', err);
         }
     };
 
@@ -348,10 +358,10 @@ export const HuddleDetail: React.FC = () => {
                             </button>
                         )}
 
-                        {/* Joined: Rate Participants — available while open OR after completion */}
-                        {h.isJoined && (isOpen || isCompleted) && (
+                        {/* Rate button — only after huddle is COMPLETED */}
+                        {h.isJoined && isCompleted && (
                             <button
-                                onClick={handleRateParticipants}
+                                onClick={() => handleRateParticipants(isCreator)}
                                 className="w-full py-3.5 rounded-xl font-bold text-sm uppercase tracking-wide transition-all"
                                 style={{
                                     backgroundColor: 'rgba(250, 204, 21, 0.1)',
@@ -359,7 +369,7 @@ export const HuddleDetail: React.FC = () => {
                                     border: '1px solid rgba(250, 204, 21, 0.3)'
                                 }}
                             >
-                                ⭐ Rate Participants
+                                {isCreator ? '⭐ Rate Your Participants' : '⭐ Rate Your Host'}
                             </button>
                         )}
 
@@ -418,6 +428,7 @@ export const HuddleDetail: React.FC = () => {
                 huddleId={h.id}
                 huddleTitle={h.title}
                 participants={participants}
+                title={isCreator ? '⭐ Rate Your Participants' : '⭐ Rate Your Host'}
             />
         </div>
     );

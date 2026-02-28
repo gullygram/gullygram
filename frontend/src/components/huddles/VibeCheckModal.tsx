@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { api } from '@/services/api';
+import { UUID } from 'crypto';
 
 interface Participant {
     userId: UUID;
@@ -14,16 +15,16 @@ interface VibeCheckModalProps {
     huddleId: string;
     huddleTitle: string;
     participants: Participant[];
+    title?: string;
 }
-
-import { UUID } from 'crypto';
 
 export const VibeCheckModal: React.FC<VibeCheckModalProps> = ({
     isOpen,
     onClose,
     huddleId,
     huddleTitle,
-    participants
+    participants,
+    title = 'Vibe Check! ⚡',
 }) => {
     const [ratings, setRatings] = useState<Record<string, number>>({});
     const [submitting, setSubmitting] = useState(false);
@@ -34,12 +35,12 @@ export const VibeCheckModal: React.FC<VibeCheckModalProps> = ({
         setSubmitting(true);
         try {
             for (const p of participants) {
-                const rating = ratings[p.userId as unknown as string] || 5; // Default to 5
+                const rating = ratings[p.userId as unknown as string] || 5;
                 await api.post('/karma/vibe-check', {
                     huddleId,
                     revieweeId: p.userId,
                     rating,
-                    tags: ['Good Vibe']
+                    tags: ['Good Vibe'],
                 });
             }
             alert('Ratings submitted! Karma points are on the way.');
@@ -53,36 +54,69 @@ export const VibeCheckModal: React.FC<VibeCheckModalProps> = ({
     };
 
     return (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black bg-opacity-70 p-4">
-            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
-                <div className="bg-gradient-to-r from-purple-600 to-indigo-600 p-6 text-white text-center">
-                    <h2 className="text-2xl font-bold">Vibe Check! ⚡</h2>
-                    <p className="opacity-90">{huddleTitle}</p>
+        <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/60 p-4">
+            <div
+                className="w-full max-w-md rounded-2xl overflow-hidden shadow-2xl"
+                style={{ backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-subtle)' }}
+            >
+                {/* Header */}
+                <div className="p-5 text-center" style={{ borderBottom: '1px solid var(--border-subtle)' }}>
+                    <h2 className="text-xl font-extrabold" style={{ color: 'var(--text-primary)' }}>
+                        {title}
+                    </h2>
+                    <p className="text-sm mt-1" style={{ color: 'var(--text-muted)' }}>
+                        {huddleTitle}
+                    </p>
                 </div>
 
-                <div className="p-6 space-y-6">
-                    <p className="text-gray-600 text-center text-sm">
-                        Rate the legends you met in this huddle. Good vibes boost everyone's Karma!
+                {/* Body */}
+                <div className="p-5 space-y-5">
+                    <p className="text-sm text-center" style={{ color: 'var(--text-secondary)' }}>
+                        Rate the legends you met. Good vibes boost everyone's Karma!
                     </p>
 
-                    <div className="space-y-4 max-h-[300px] overflow-y-auto pr-2">
+                    <div className="space-y-3 max-h-[280px] overflow-y-auto pr-1">
                         {participants.map((p) => (
-                            <div key={p.userId as unknown as string} className="flex items-center justify-between bg-gray-50 p-3 rounded-xl border border-gray-100">
+                            <div
+                                key={p.userId as unknown as string}
+                                className="flex items-center justify-between p-3 rounded-xl"
+                                style={{ backgroundColor: 'var(--bg-hover)', border: '1px solid var(--border-subtle)' }}
+                            >
                                 <div className="flex items-center gap-3">
-                                    <img
-                                        src={p.avatarUrl || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=50&h=50&fit=crop'}
-                                        className="w-10 h-10 rounded-full border border-purple-200"
-                                        alt={p.alias}
-                                    />
-                                    <span className="font-semibold text-gray-800">@{p.alias}</span>
+                                    {p.avatarUrl ? (
+                                        <img
+                                            src={p.avatarUrl}
+                                            className="w-9 h-9 rounded-full object-cover"
+                                            alt={p.alias}
+                                        />
+                                    ) : (
+                                        <div
+                                            className="w-9 h-9 rounded-full flex items-center justify-center font-bold text-sm"
+                                            style={{ backgroundColor: 'var(--badge-bg)', color: 'var(--accent)' }}
+                                        >
+                                            {p.alias[0]?.toUpperCase()}
+                                        </div>
+                                    )}
+                                    <span className="font-semibold text-sm" style={{ color: 'var(--text-primary)' }}>
+                                        @{p.alias}
+                                    </span>
                                 </div>
+
                                 <div className="flex gap-1" data-testid={`rating-${p.alias}`}>
                                     {[1, 2, 3, 4, 5].map((star) => (
                                         <button
                                             key={star}
-                                            onClick={() => setRatings(prev => ({ ...prev, [p.userId as unknown as string]: star }))}
-                                            className={`text-xl transition-transform hover:scale-125 ${(ratings[p.userId as unknown as string] || 0) >= star ? 'grayscale-0' : 'grayscale text-gray-300'
-                                                }`}
+                                            onClick={() =>
+                                                setRatings(prev => ({
+                                                    ...prev,
+                                                    [p.userId as unknown as string]: star,
+                                                }))
+                                            }
+                                            className={`text-xl transition-transform hover:scale-125 ${
+                                                (ratings[p.userId as unknown as string] || 0) >= star
+                                                    ? ''
+                                                    : 'opacity-30'
+                                            }`}
                                         >
                                             {star <= 2 ? '🤮' : star === 3 ? '😐' : star === 4 ? '😊' : '🔥'}
                                         </button>
@@ -93,13 +127,22 @@ export const VibeCheckModal: React.FC<VibeCheckModalProps> = ({
                     </div>
 
                     <Button
-                        className="w-full py-4 rounded-xl text-lg font-bold shadow-lg bg-primary-purple hover:bg-purple-700 text-white"
+                        className="w-full py-3.5 rounded-xl text-base font-bold"
+                        style={{ backgroundColor: 'var(--accent)', color: 'white' }}
                         onClick={handleSubmitAll}
                         disabled={submitting}
                         data-testid="submit-vibe-checks"
                     >
                         {submitting ? 'Sending Good Vibes...' : 'Submit Ratings 🚀'}
                     </Button>
+
+                    <button
+                        onClick={onClose}
+                        className="w-full py-2 text-sm font-medium transition-opacity hover:opacity-70"
+                        style={{ color: 'var(--text-muted)' }}
+                    >
+                        Cancel
+                    </button>
                 </div>
             </div>
         </div>

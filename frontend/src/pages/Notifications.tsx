@@ -60,9 +60,9 @@ const Notifications: React.FC = () => {
                 }
                 break;
             case 'NEW_MESSAGE':
-                // Open the specific DM thread with the sender
+                // Route through Messages list so it detects existing conversation
                 if (notification.actor?.userId) {
-                    navigate(`/messages/new/${notification.actor.userId}`);
+                    navigate(`/messages?userId=${notification.actor.userId}`);
                 } else {
                     navigate('/messages');
                 }
