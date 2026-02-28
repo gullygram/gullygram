@@ -1,5 +1,6 @@
 package com.gullygram.backend.controller;
 
+import com.gullygram.backend.dto.request.CircleBroadcastRequest;
 import com.gullygram.backend.dto.request.CreateCircleRequest;
 import com.gullygram.backend.dto.response.CircleResponse;
 import com.gullygram.backend.entity.Circle;
@@ -9,6 +10,8 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.Map;
 
 import java.util.List;
 import java.util.UUID;
@@ -48,5 +51,16 @@ public class CircleController {
             @RequestParam Double lon,
             @RequestParam(defaultValue = "10") Double radiusKm) {
         return ResponseEntity.ok(circleService.getCirclesNearMe(lat, lon, radiusKm));
+    }
+
+    @PostMapping("/{id}/broadcast")
+    public ResponseEntity<Map<String, Object>> broadcastToCircle(
+            @PathVariable UUID id,
+            @Valid @RequestBody CircleBroadcastRequest request) {
+        int count = circleService.broadcastToMembers(currentUser.getCurrentUserEntity(), id, request.getContent());
+        return ResponseEntity.ok(Map.of(
+                "success", true,
+                "messagesSent", count
+        ));
     }
 }

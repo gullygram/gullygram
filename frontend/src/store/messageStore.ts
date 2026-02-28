@@ -7,6 +7,7 @@ export interface ChatMessage {
     content: string;
     readAt: string | null;
     createdAt: string;
+    isMine?: boolean;
 }
 
 export interface Conversation {

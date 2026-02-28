@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { ArrowLeft, Mail, Lock } from 'lucide-react';
 import { useMutation } from '@tanstack/react-query';
@@ -10,8 +10,12 @@ import type { LoginRequest } from '@/types';
 
 export const Login: React.FC = () => {
     const navigate = useNavigate();
-    const { login } = useAuthStore();
-
+    const { login, isAuthenticated } = useAuthStore();
+    useEffect(() => {
+        if (isAuthenticated) {
+            navigate('/profile');
+        }
+    }, [isAuthenticated, navigate]);
     const [formData, setFormData] = useState<LoginRequest>({
         email: '',
         password: '',

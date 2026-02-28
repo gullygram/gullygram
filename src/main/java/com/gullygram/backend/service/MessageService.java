@@ -99,6 +99,51 @@ public class MessageService {
     }
 
     /**
+     * Send a message without friendship check (for trusted internal calls)
+     */
+    @Transactional
+    public MessageResponse sendMessageImplicit(UUID senderId, UUID recipientId, String content) {
+        log.info("Sending implicit message from {} to {}", senderId, recipientId);
+
+        User sender = userRepository.findById(senderId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Sender not found"));
+
+        User recipient = userRepository.findById(recipientId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Recipient not found"));
+
+        // Get or create conversation (reusing the same logic)
+        Conversation conversation = getOrCreateConversation(sender, recipient);
+
+        // Create message
+        Message message = Message.builder()
+                .conversation(conversation)
+                .sender(sender)
+                .content(content)
+                .build();
+
+        message = messageRepository.save(message);
+
+        // Update conversation's last message timestamp
+        conversation.setLastMessageAt(message.getCreatedAt());
+        conversationRepository.save(conversation);
+
+        log.info("Implicit message sent successfully: {}", message.getId());
+
+        // Create notification for recipient
+        UserProfile senderProfile = userProfileRepository.findByUserId(senderId).orElse(null);
+        String senderAlias = senderProfile != null ? senderProfile.getAlias() : "Someone";
+        notificationService.createNotification(
+            recipient.getId(),
+            Notification.NotificationType.NEW_MESSAGE,
+            senderId,
+            "MESSAGE",
+            message.getId(),
+            senderAlias + " sent you a message"
+        );
+        return convertToMessageResponse(message, senderId);
+    }
+
+    /**
      * Get all conversations for a user
      */
     @Transactional(readOnly = true)

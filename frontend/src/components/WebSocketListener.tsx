@@ -4,7 +4,7 @@ import { useWebSocket } from '../hooks/useWebSocket';
 import { useMessageStore } from '../store/messageStore';
 
 export const WebSocketListener: React.FC = () => {
-    const { isAuthenticated } = useAuthStore();
+    const { isAuthenticated, userId } = useAuthStore();
     const { connect, disconnect, subscribe, isConnected } = useWebSocket();
     const { receiveNewMessage } = useMessageStore();
 
@@ -15,7 +15,6 @@ export const WebSocketListener: React.FC = () => {
             disconnect();
         }
 
-        // Cleanup on unmount or when auth status changes
         return () => {
             disconnect();
         };
@@ -26,18 +25,20 @@ export const WebSocketListener: React.FC = () => {
         let unsubscribeMessages: (() => void) | undefined;
 
         if (isAuthenticated && isConnected) {
-            // Subscribe to the personal STOMP queue for incoming messages
-            // The backend ChatController routes messages to "/user/{userId}/queue/messages"
             unsubscribeMessages = subscribe('/user/queue/messages', (message) => {
-                receiveNewMessage(message);
+                // Compute isMine client-side so both sender and recipient get
+                // the correct bubble direction regardless of what the backend sends
+                receiveNewMessage({
+                    ...message,
+                    isMine: message.senderId === userId,
+                });
             });
         }
 
         return () => {
             if (unsubscribeMessages) unsubscribeMessages();
         };
-    }, [isAuthenticated, isConnected, subscribe, receiveNewMessage]);
+    }, [isAuthenticated, isConnected, subscribe, receiveNewMessage, userId]);
 
-    // This component renders nothing; it just handles global WebSocket side-effects
     return null;
 };

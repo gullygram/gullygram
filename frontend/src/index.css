@@ -556,6 +556,16 @@ body {
   margin: 14px 16px;
 }
 
+/* ─── iOS/Android Safe Area Utilities ─── */
+/* Used by Chat.tsx, NewChat.tsx, BottomNav.tsx for keyboard-safe sticky bars */
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.safe-area-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
 /* ─── Mobile App Polish (Native feel) ─── */
 @media (hover: none) and (pointer: coarse) {
   body {
