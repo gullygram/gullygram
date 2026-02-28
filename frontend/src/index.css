@@ -555,3 +555,21 @@ body {
 .custom-light-popup .leaflet-popup-content {
   margin: 14px 16px;
 }
+
+/* ─── Mobile App Polish (Native feel) ─── */
+@media (hover: none) and (pointer: coarse) {
+  body {
+    /* Prevent text selection and copy/paste popups on touch devices */
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    user-select: none;
+    /* Prevent overscroll bounce / pull-to-refresh reveal on mobile */
+    overscroll-behavior-y: none;
+  }
+
+  /* But always allow text selection in inputs where people actually type */
+  input,
+  textarea {
+    user-select: auto;
+  }
+}
