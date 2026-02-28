@@ -29,6 +29,9 @@ public class SecurityConfig {
     @Value("${cors.allowed-origins:http://localhost:3000,http://localhost:5173,http://localhost:3001}")
     private String allowedOrigins;
 
+    @Value("${cors.allowed-origin-patterns:}")
+    private String allowedOriginPatterns;
+
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
@@ -53,12 +56,17 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
+        // Exact origins (no wildcards)
         configuration.setAllowedOrigins(Arrays.asList(allowedOrigins.split(",")));
+        // Wildcard patterns — covers Cloudflare Pages preview URLs like https://<hash>.gullygram.pages.dev
+        if (allowedOriginPatterns != null && !allowedOriginPatterns.isBlank()) {
+            configuration.setAllowedOriginPatterns(Arrays.asList(allowedOriginPatterns.split(",")));
+        }
         configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("*"));
         configuration.setAllowCredentials(true);
         configuration.setMaxAge(3600L);
-        
+
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", configuration);
         return source;
