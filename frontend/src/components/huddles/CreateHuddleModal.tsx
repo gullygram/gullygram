@@ -340,7 +340,7 @@ export const CreateHuddleModal: React.FC<CreateHuddleModalProps> = ({ isOpen, on
 
             {/* Location Settings Overlay */}
             {isLocationSettingsOpen && (
-                <div className="fixed inset-0 z-[110] flex items-end sm:items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
+                <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
                     <div className="w-full max-w-md animate-in slide-in-from-bottom-10 sm:zoom-in-95 duration-200">
                         <LocationSettings onClose={() => setIsLocationSettingsOpen(false)} />
                     </div>

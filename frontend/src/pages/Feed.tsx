@@ -322,7 +322,7 @@ export const Feed: React.FC = () => {
                 </div>
                 <ComingSoonView onChangeLocation={() => setShowSettings(true)} />
                 {showSettings && (
-                    <div className="fixed inset-0 bg-black/70 z-50 flex items-end sm:items-center justify-center p-4">
+                    <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
                         <div className="w-full max-w-md">
                             <LocationSettings onClose={() => setShowSettings(false)} />
                         </div>
@@ -569,7 +569,7 @@ export const Feed: React.FC = () => {
 
             {/* Modals */}
             {showSettings && (
-                <div className="fixed inset-0 bg-black/70 z-50 flex items-end sm:items-center justify-center p-4">
+                <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
                     <LocationSettings onClose={() => setShowSettings(false)} />
                 </div>
             )
