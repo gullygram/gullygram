@@ -1,22 +1,29 @@
 import React, { useState } from 'react';
+import { useThemeStore } from '@/store/themeStore';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
     ArrowLeft, Users, TrendingUp, Calendar, Plus,
-    CheckCircle, Loader2, AlertCircle, Star, Lock, Globe, Crown, Image as ImageIcon
+    CheckCircle, Loader2, AlertCircle, Star, Lock, Globe, Crown, Image as ImageIcon,
+    Megaphone, Send, X
 } from 'lucide-react';
 import { circleService } from '@/services/circleService';
 import { useAuthStore } from '@/store/authStore';
+import { useToastStore } from '@/store/toastStore';
 import { CreateHuddleModal } from '@/components/huddles/CreateHuddleModal';
 import { api } from '@/services/api';
 
 export const CircleDetails: React.FC = () => {
+    const { theme } = useThemeStore();
     const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
     const { userId: currentUserId } = useAuthStore();
+    const { addToast } = useToastStore();
     const [joinSuccess, setJoinSuccess] = useState(false);
     const [showCreateHuddle, setShowCreateHuddle] = useState(false);
+    const [showBroadcastModal, setShowBroadcastModal] = useState(false);
+    const [broadcastContent, setBroadcastContent] = useState('');
     const [activeTab, setActiveTab] = useState<'announcements' | 'moments' | 'members'>('announcements');
 
     const { data: circle, isLoading, isError } = useQuery({
@@ -41,6 +48,21 @@ export const CircleDetails: React.FC = () => {
             setJoinSuccess(true);
             queryClient.invalidateQueries({ queryKey: ['myCircles'] });
             queryClient.invalidateQueries({ queryKey: ['circle', id] });
+        },
+    });
+
+    const broadcastMutation = useMutation({
+        mutationFn: async (content: string) => {
+            const res = await api.post(`/circles/${id}/broadcast`, { content });
+            return res.data;
+        },
+        onSuccess: (data) => {
+            addToast({ type: 'success', message: `Broadcast sent to ${data.messagesSent} members!` });
+            setShowBroadcastModal(false);
+            setBroadcastContent('');
+        },
+        onError: (error: any) => {
+            addToast({ type: 'error', message: error.response?.data?.message || 'Failed to send broadcast' });
         },
     });
 
@@ -238,8 +260,11 @@ export const CircleDetails: React.FC = () => {
                                 Host Broadcasts
                             </h3>
                             {isOwner && (
-                                <button className="text-[11px] font-bold text-neon-blue bg-neon-blue/10 border border-neon-blue/20 px-3 py-1.5 rounded-full hover:bg-neon-blue/20 flex items-center gap-1">
-                                    <Plus size={12} /> New Broadcast
+                                <button
+                                    onClick={() => setShowBroadcastModal(true)}
+                                    className="text-[11px] font-bold text-neon-blue bg-neon-blue/10 border border-neon-blue/20 px-3 py-1.5 rounded-full hover:bg-neon-blue/20 flex items-center gap-1 transition-all"
+                                >
+                                    <Megaphone size={12} /> New Broadcast
                                 </button>
                             )}
                         </div>
@@ -346,6 +371,84 @@ export const CircleDetails: React.FC = () => {
                 circleId={id}
                 circleName={circle.name}
             />
+
+            {/* ── Broadcast Modal ── */}
+            {showBroadcastModal && (
+                <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-[100] px-4">
+                    <div
+                        className={`w-full max-w-lg ${theme === 'dark' ? 'bg-[#0e0a13] text-white' : 'bg-white text-black'} border border-white/10 rounded-3xl overflow-hidden shadow-2xl animate-in zoom-in duration-200`}
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="p-6">
+                            <div className="flex items-center justify-between mb-6">
+                                <div className="flex items-center gap-3">
+                                    <div className="w-10 h-10 rounded-full bg-neon-blue/20 flex items-center justify-center text-neon-blue">
+                                        <Megaphone size={20} />
+                                    </div>
+                                    <div>
+                                        <h2 className="text-white font-bold text-lg">Circle Broadcast</h2>
+                                        <p className="text-gray-500 text-xs">Reach all members privately</p>
+                                    </div>
+                                </div>
+                                <button
+                                    onClick={() => setShowBroadcastModal(false)}
+                                    className="p-2 hover:bg-white/5 rounded-full text-gray-400 transition-colors"
+                                >
+                                    <X size={20} />
+                                </button>
+                            </div>
+
+                            <div className="space-y-4">
+                                <div className="relative">
+                                    <textarea
+                                        value={broadcastContent}
+                                        onChange={(e) => setBroadcastContent(e.target.value)}
+                                        placeholder="Type your announcement here..."
+                                        className="w-full h-48 bg-white/5 border border-white/10 rounded-2xl p-4 text-white placeholder-gray-600 focus:outline-none focus:border-neon-blue/50 focus:ring-1 focus:ring-neon-blue/50 transition-all resize-none"
+                                        maxLength={2000}
+                                    />
+                                    <div className="absolute bottom-3 right-3 text-[10px] font-medium text-gray-500 bg-black/50 px-2 py-0.5 rounded-md">
+                                        {broadcastContent.length}/2000
+                                    </div>
+                                </div>
+
+                                <div className="bg-yellow-400/5 border border-yellow-400/10 rounded-xl p-4 flex gap-3">
+                                    <AlertCircle size={16} className="text-yellow-400 shrink-0 mt-0.5" />
+                                    <p className="text-[11px] text-yellow-400/80 leading-relaxed">
+                                        Members will receive this as a direct message from you. They can reply to you privately via their Messages tab.
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div className="flex gap-3 mt-8">
+                                <button
+                                    onClick={() => setShowBroadcastModal(false)}
+                                    className="flex-1 py-4 rounded-2xl bg-white/5 text-gray-400 font-bold text-sm hover:bg-white/10 transition-all"
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    onClick={() => broadcastMutation.mutate(broadcastContent)}
+                                    disabled={!broadcastContent.trim() || broadcastMutation.isPending}
+                                    className="flex-[2] py-4 rounded-2xl bg-neon-blue text-white font-bold text-sm hover:bg-neon-blue/80 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-[0_0_20px_rgba(0,255,255,0.2)] flex items-center justify-center gap-2"
+                                >
+                                    {broadcastMutation.isPending ? (
+                                        <>
+                                            <Loader2 size={16} className="animate-spin" />
+                                            Broadcasting...
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Send size={16} />
+                                            Send to All
+                                        </>
+                                    )}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };
