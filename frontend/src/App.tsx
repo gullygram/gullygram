@@ -33,6 +33,7 @@ const CreateCircle = React.lazy(() => import('@/pages/CreateCircle').then(module
 const ReputationProfile = React.lazy(() => import('@/pages/ReputationProfile').then(module => ({ default: module.ReputationProfile })));
 const DiscoverCircles = React.lazy(() => import('@/pages/DiscoverCircles').then(module => ({ default: module.DiscoverCircles })));
 const HuddleDetail = React.lazy(() => import('@/pages/HuddleDetail').then(module => ({ default: module.HuddleDetail })));
+const Privacy = React.lazy(() => import('@/pages/Privacy').then(module => ({ default: module.Privacy })));
 
 import { MainLayout } from '@/components/MainLayout';
 
@@ -124,6 +125,10 @@ const AppRoutes: React.FC = () => {
                 <Route
                     path="/login"
                     element={isAuthenticated ? <Navigate to="/profile" replace /> : <Login />}
+                />
+                <Route
+                    path="/privacy"
+                    element={<Privacy />}
                 />
 
                 {/* Protected Onboarding Routes - No BottomNav */}

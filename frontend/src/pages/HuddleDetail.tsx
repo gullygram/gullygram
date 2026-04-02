@@ -5,7 +5,10 @@ import {
     ArrowLeft, MapPin, Clock, Users, Calendar, Star,
     CheckCircle, AlertCircle, Loader2, Share2, Shield
 } from 'lucide-react';
+import { Share } from '@capacitor/share';
+import { Capacitor } from '@capacitor/core';
 import { format, formatDistanceToNow } from 'date-fns';
+import { useToastStore } from '@/store/toastStore';
 import { huddleService } from '@/services/huddleService';
 import { api } from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
@@ -53,6 +56,7 @@ export const HuddleDetail: React.FC = () => {
     const navigate = useNavigate();
     const queryClient = useQueryClient();
     const { userId: currentUserId } = useAuthStore();
+    const { addToast } = useToastStore();
     const [showVibeCheck, setShowVibeCheck] = useState(false);
     const [participants, setParticipants] = useState<any[]>([]);
 
@@ -110,6 +114,46 @@ export const HuddleDetail: React.FC = () => {
         },
     });
 
+    const handleShare = async () => {
+        if (!huddle) return;
+
+        const shareUrl = window.location.href;
+        const shareOptions = {
+            title: huddle.title,
+            text: `Check out this huddle: ${huddle.title}`,
+            url: shareUrl,
+            dialogTitle: 'Share Huddle'
+        };
+
+        // Use Capacitor Share on native platforms only (avoids consuming the user gesture on web)
+        if (Capacitor.isNativePlatform()) {
+            try {
+                await Share.share(shareOptions);
+                return;
+            } catch {
+                // Fall through to web fallbacks
+            }
+        }
+
+        // Try Web Share API (works on mobile browsers and some desktops over HTTPS)
+        if (navigator.share) {
+            try {
+                await navigator.share(shareOptions);
+                return;
+            } catch (err: any) {
+                if (err?.name === 'AbortError') return; // User cancelled
+            }
+        }
+
+        // Final fallback: copy to clipboard
+        try {
+            await navigator.clipboard.writeText(shareUrl);
+            addToast({ type: 'success', message: 'Link copied to clipboard!' });
+        } catch {
+            addToast({ type: 'info', message: `Share link: ${shareUrl}` });
+        }
+    };
+
     const handleRateParticipants = async (isCreatorRating: boolean) => {
         try {
             if (isCreatorRating) {
@@ -133,7 +177,7 @@ export const HuddleDetail: React.FC = () => {
     // ── Loading state ──
     if (isLoading) {
         return (
-            <div className="min-h-screen bg-dark-bg flex items-center justify-center">
+            <div className="min-h-screen theme-bg flex items-center justify-center">
                 <Loader2 className="w-12 h-12 animate-spin text-neon-purple" />
             </div>
         );
@@ -145,7 +189,7 @@ export const HuddleDetail: React.FC = () => {
         const is404 = apiError?.status === 404;
 
         return (
-            <div className="min-h-screen bg-dark-bg flex flex-col items-center justify-center gap-4 p-6 text-center">
+            <div className="min-h-screen theme-bg flex flex-col items-center justify-center gap-4 p-6 text-center">
                 <AlertCircle className="w-12 h-12 text-red-500 animate-pulse" />
                 <h1 className="text-white text-2xl font-black tracking-tight">SIGNAL_LOST</h1>
                 <p className="text-gray-400 text-sm max-w-xs mx-auto">
@@ -178,17 +222,17 @@ export const HuddleDetail: React.FC = () => {
     const slotsLeft = h.maxParticipants - h.currentParticipants;
 
     return (
-        <div className="min-h-screen bg-dark-bg pb-24 font-sans">
+        <div className="min-h-screen theme-bg pb-24 font-sans">
             {/* ── Hero Header ── */}
-            <div className="relative bg-gradient-to-br from-[#1a0533] via-[#0f0a1e] to-dark-bg border-b border-dark-border overflow-hidden">
+            <div className="relative theme-surface border-b theme-border overflow-hidden">
                 {/* Ambient glow orb */}
                 <div className="absolute top-0 right-0 w-64 h-64 bg-neon-purple/10 rounded-full blur-3xl pointer-events-none" />
 
-                <div className="relative z-10 p-4 pb-8 max-w-xl mx-auto">
+                <div className="relative z-10 p-4 pb-8 max-w-xl mx-auto pt-safe">
                     {/* Back Button */}
                     <button
                         onClick={() => navigate(-1)}
-                        className="flex items-center gap-2 text-gray-400 hover:text-white transition-colors mb-6"
+                        className="flex items-center gap-2 theme-text-sec hover:opacity-75 transition-colors mb-6"
                     >
                         <ArrowLeft size={20} />
                         <span className="text-sm font-medium">Back</span>
@@ -200,8 +244,8 @@ export const HuddleDetail: React.FC = () => {
                             {statusCfg.label}
                         </span>
                         <button
-                            onClick={() => navigator.share?.({ title: h.title, url: window.location.href })}
-                            className="p-2 text-gray-500 hover:text-white transition-colors"
+                            onClick={handleShare}
+                            className="p-2 theme-text-sec hover:opacity-75 transition-colors"
                         >
                             <Share2 size={18} />
                         </button>
@@ -210,7 +254,7 @@ export const HuddleDetail: React.FC = () => {
                     {/* Title */}
                     <div className="flex items-start gap-3 mb-3">
                         <span className="text-4xl">{emoji}</span>
-                        <h1 className="text-3xl font-extrabold text-white tracking-tight leading-tight">
+                        <h1 className="text-3xl font-extrabold theme-text tracking-tight leading-tight">
                             {h.title}
                         </h1>
                     </div>
@@ -225,10 +269,10 @@ export const HuddleDetail: React.FC = () => {
                             )}
                         </div>
                         <div className="flex-1">
-                            <p className="text-white font-bold text-sm">
+                            <p className="theme-text font-bold text-sm">
                                 {hostProfile?.realName ?? 'Loading...'} {isCreator && <span className="text-[10px] text-neon-green font-semibold ml-1 bg-neon-green/10 px-1.5 py-0.5 rounded">YOU</span>}
                             </p>
-                            <p className="text-gray-400 text-xs text-neon-purple/80">@{hostProfile?.alias ?? h.creator.alias}</p>
+                            <p className="theme-text-sec text-xs">@{hostProfile?.alias ?? h.creator.alias}</p>
                         </div>
                         <div className="flex flex-col items-end">
                             <div className="flex items-center gap-1">
@@ -249,11 +293,11 @@ export const HuddleDetail: React.FC = () => {
                     {/* Time */}
                     <div className={`glass-card rounded-xl p-4 ${isUrgent ? 'border border-red-500/30' : ''}`}>
                         <Clock size={16} className={`mb-2 ${isUrgent ? 'text-red-400' : 'text-neon-purple'}`} />
-                        <p className="text-xs text-gray-500 mb-1">When</p>
-                        <p className={`text-sm font-bold ${isUrgent ? 'text-red-400' : 'text-white'}`}>
+                        <p className="text-xs theme-text-mut mb-1">When</p>
+                        <p className={`text-sm font-bold ${isUrgent ? 'text-red-400' : 'theme-text'}`}>
                             {getTimeUntil(h.startTime)}
                         </p>
-                        <p className="text-xs text-gray-500 mt-1">
+                        <p className="text-xs theme-text-mut mt-1">
                             {format(new Date(h.startTime), 'MMM d, h:mm a')}
                         </p>
                     </div>
@@ -261,20 +305,20 @@ export const HuddleDetail: React.FC = () => {
                     {/* Location */}
                     <div className="glass-card rounded-xl p-4">
                         <MapPin size={16} className="text-neon-green mb-2" />
-                        <p className="text-xs text-gray-500 mb-1">Where</p>
-                        <p className="text-sm font-bold text-white truncate">{h.locationName || 'Location TBD'}</p>
+                        <p className="text-xs theme-text-mut mb-1">Where</p>
+                        <p className="text-sm font-bold theme-text truncate">{h.locationName || 'Location TBD'}</p>
                         {h.distanceKm !== undefined && (
-                            <p className="text-xs text-gray-500 mt-1">{h.distanceKm.toFixed(1)} km away</p>
+                            <p className="text-xs theme-text-mut mt-1">{h.distanceKm.toFixed(1)} km away</p>
                         )}
                     </div>
 
                     {/* Participants */}
                     <div className="glass-card rounded-xl p-4">
                         <Users size={16} className="text-neon-blue mb-2" />
-                        <p className="text-xs text-gray-500 mb-1">Spots</p>
-                        <p className="text-sm font-bold text-white">
+                        <p className="text-xs theme-text-mut mb-1">Spots</p>
+                        <p className="text-sm font-bold theme-text">
                             {h.currentParticipants}
-                            <span className="text-gray-500 font-normal"> / {h.maxParticipants}</span>
+                            <span className="theme-text-mut font-normal"> / {h.maxParticipants}</span>
                         </p>
                         {isOpen && !isFull && (
                             <p className="text-xs text-neon-green mt-1">{slotsLeft} {slotsLeft === 1 ? 'spot' : 'spots'} left</p>
@@ -285,36 +329,36 @@ export const HuddleDetail: React.FC = () => {
                     {/* Gender filter */}
                     <div className="glass-card rounded-xl p-4">
                         <Shield size={16} className="text-orange-400 mb-2" />
-                        <p className="text-xs text-gray-500 mb-1">Open to</p>
-                        <p className="text-sm font-bold text-white">{genderFilterLabel[h.genderFilter]}</p>
+                        <p className="text-xs theme-text-mut mb-1">Open to</p>
+                        <p className="text-sm font-bold theme-text">{genderFilterLabel[h.genderFilter]}</p>
                     </div>
                 </div>
 
                 {/* ── Description ── */}
                 {h.description && (
                     <div className="glass-card rounded-xl p-5">
-                        <h3 className="text-xs font-bold uppercase tracking-widest text-gray-500 mb-2">About</h3>
-                        <p className="text-gray-200 text-sm leading-relaxed">{h.description}</p>
+                        <h3 className="text-xs font-bold uppercase tracking-widest theme-text-mut mb-2">About</h3>
+                        <p className="theme-text text-sm leading-relaxed">{h.description}</p>
                     </div>
                 )}
 
                 {/* ── Time Details ── */}
                 <div className="glass-card rounded-xl p-5">
-                    <h3 className="text-xs font-bold uppercase tracking-widest text-gray-500 mb-3">Schedule</h3>
+                    <h3 className="text-xs font-bold uppercase tracking-widest theme-text-mut mb-3">Schedule</h3>
                     <div className="space-y-2">
                         <div className="flex items-center justify-between text-sm">
-                            <span className="text-gray-400 flex items-center gap-2">
+                            <span className="theme-text-sec flex items-center gap-2">
                                 <Calendar size={14} /> Starts
                             </span>
-                            <span className="text-white font-medium">
+                            <span className="theme-text font-medium">
                                 {format(new Date(h.startTime), 'EEE, MMM d · h:mm a')}
                             </span>
                         </div>
                         <div className="flex items-center justify-between text-sm">
-                            <span className="text-gray-400 flex items-center gap-2">
+                            <span className="theme-text-sec flex items-center gap-2">
                                 <Calendar size={14} /> Ends
                             </span>
-                            <span className="text-white font-medium">
+                            <span className="theme-text font-medium">
                                 {format(new Date(h.endTime), 'EEE, MMM d · h:mm a')}
                             </span>
                         </div>

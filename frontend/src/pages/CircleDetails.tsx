@@ -5,8 +5,9 @@ import { useParams, useNavigate } from 'react-router-dom';
 import {
     ArrowLeft, Users, TrendingUp, Calendar, Plus,
     CheckCircle, Loader2, AlertCircle, Star, Lock, Globe, Crown, Image as ImageIcon,
-    Megaphone, Send, X, Shield
+    Megaphone, Send, X, Shield, Share2
 } from 'lucide-react';
+import { Share } from '@capacitor/share';
 import { circleService } from '@/services/circleService';
 import { useAuthStore } from '@/store/authStore';
 import { useToastStore } from '@/store/toastStore';
@@ -80,6 +81,24 @@ export const CircleDetails: React.FC = () => {
         },
     });
 
+    const handleShare = async () => {
+        if (!circle) return;
+        const shareData = {
+            title: circle.name,
+            url: window.location.href,
+            dialogTitle: 'Share Circle'
+        };
+        try {
+            if ((await Share.canShare()).value) {
+                await Share.share(shareData);
+            } else {
+                await navigator.share?.(shareData);
+            }
+        } catch (err) {
+            navigator.share?.(shareData).catch(() => { });
+        }
+    };
+
     if (isLoading) {
         return (
             <div className={`min-h-screen flex items-center justify-center ${isDark ? 'bg-dark-bg' : 'bg-[var(--bg-base)]'}`}>
@@ -142,15 +161,24 @@ export const CircleDetails: React.FC = () => {
                     backgroundColor: isDark ? 'rgba(249,115,22,0.1)' : 'rgba(249,115,22,0.06)',
                 }} />
 
-                <div className="relative z-10 p-4 pb-8 max-w-xl mx-auto">
-                    <button
-                        onClick={() => navigate(-1)}
-                        className="flex items-center gap-2 transition-colors mb-6"
-                        style={{ color: 'var(--text-muted)' }}
-                    >
-                        <ArrowLeft size={20} />
-                        <span className="text-sm font-medium">Back</span>
-                    </button>
+                <div className="relative z-10 p-4 pb-8 max-w-xl mx-auto pt-safe">
+                    <div className="flex items-center justify-between mb-6">
+                        <button
+                            onClick={() => navigate(-1)}
+                            className="flex items-center gap-2 transition-colors"
+                            style={{ color: 'var(--text-muted)' }}
+                        >
+                            <ArrowLeft size={20} />
+                            <span className="text-sm font-medium">Back</span>
+                        </button>
+                        <button
+                            onClick={handleShare}
+                            className="p-2 transition-colors ml-auto flex items-center hover:opacity-80"
+                            style={{ color: 'var(--text-muted)' }}
+                        >
+                            <Share2 size={20} />
+                        </button>
+                    </div>
 
                     {/* Circle type badge */}
                     <div className="flex items-center gap-2 mb-3">
