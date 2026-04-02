@@ -76,7 +76,7 @@ export const BottomNav: React.FC = () => {
                                 }
                             }}
                             className={clsx(
-                                'flex flex-col items-center gap-1 px-4 py-2 rounded-lg transition-all relative',
+                                'flex flex-col items-center gap-1 px-2 sm:px-4 py-2 rounded-lg transition-all relative flex-shrink min-w-[50px]',
                             )}
                             style={{
                                 color: isActive ? 'var(--nav-active)' : 'var(--nav-inactive)',

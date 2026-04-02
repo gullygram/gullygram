@@ -33,7 +33,7 @@ export const Settings: React.FC = () => {
         { icon: LayoutDashboard, label: 'Dashboard', description: 'View your circles and huddles', onClick: () => navigate('/dashboard') },
         { icon: User, label: 'Account', description: 'Manage your account settings', onClick: () => { } },
         { icon: Bell, label: 'Notifications', description: 'Configure notifications', onClick: () => { } },
-        { icon: Shield, label: 'Privacy', description: 'Privacy and security settings', onClick: () => { } },
+        { icon: Shield, label: 'Privacy Policy', description: 'Read our data & privacy policy', onClick: () => navigate('/privacy') },
         { icon: HelpCircle, label: 'Help & Support', description: 'Get help and contact support', onClick: () => { } },
     ];
 

@@ -11,17 +11,22 @@ export const ComingSoonView: React.FC<ComingSoonViewProps> = ({ onChangeLocation
     const { addressLabel } = useLocationStore();
     const navigate = useNavigate();
 
+    const rawLabel = addressLabel || '';
+    const displayLocation = rawLabel.includes('undefined')
+        ? rawLabel.replace('undefined, ', '').replace('undefined', '').trim() || 'your area'
+        : rawLabel || 'your area';
+
     return (
         <div className="flex flex-col items-center justify-center min-h-[60vh] px-4 text-center">
-            <div className="bg-purple-100 p-6 rounded-full mb-6 animate-bounce">
+            <div className="bg-primary-purple/10 p-6 rounded-full mb-6 animate-bounce">
                 <PartyPopper className="w-12 h-12 text-primary-purple" />
             </div>
 
-            <h2 className="text-2xl font-bold text-gray-900 mb-2">
-                We haven't reached {addressLabel} yet!
+            <h2 className="text-2xl font-bold theme-text mb-2">
+                We haven't reached {displayLocation} yet!
             </h2>
 
-            <p className="text-gray-600 mb-8 max-w-sm">
+            <p className="theme-text-sec mb-8 max-w-sm">
                 GullyGram is currently live exclusively in **Whitefield** and **Marathahalli**.
                 We are expanding street by street!
             </p>
@@ -35,7 +40,7 @@ export const ComingSoonView: React.FC<ComingSoonViewProps> = ({ onChangeLocation
                         navigate('/launch');
                     }}
                 >
-                    🚀 Vote for {addressLabel}
+                    🚀 Vote for {displayLocation}
                 </Button>
 
                 <Button
