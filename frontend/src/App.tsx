@@ -59,8 +59,22 @@ const AppRoutes: React.FC = () => {
         const setupStatusBar = async () => {
             try {
                 const isDark = theme === 'dark';
+                // Overlay so Android 15 edge-to-edge reports real insets to CSS
+                await StatusBar.setOverlaysWebView({ overlay: true });
                 await StatusBar.setStyle({ style: isDark ? Style.Dark : Style.Light });
                 await StatusBar.setBackgroundColor({ color: isDark ? '#0a0a12' : '#EFF4FF' });
+
+                // Measure the actual status bar height and push it into CSS
+                // so every page's pt-safe / --safe-area-top is pixel-accurate
+                setTimeout(() => {
+                    const probe = document.createElement('div');
+                    probe.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:env(safe-area-inset-top,0px);pointer-events:none;visibility:hidden;';
+                    document.body.appendChild(probe);
+                    const h = probe.getBoundingClientRect().height;
+                    document.body.removeChild(probe);
+                    document.documentElement.style.setProperty('--safe-area-top', `${h > 4 ? h : 28}px`);
+                }, 50);
+
                 await SplashScreen.hide();
             } catch (e) {
                 console.error('StatusBar/SplashScreen config error:', e);

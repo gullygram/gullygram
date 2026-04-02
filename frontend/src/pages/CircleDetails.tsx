@@ -8,6 +8,7 @@ import {
     Megaphone, Send, X, Shield, Share2
 } from 'lucide-react';
 import { Share } from '@capacitor/share';
+import { Capacitor } from '@capacitor/core';
 import { circleService } from '@/services/circleService';
 import { useAuthStore } from '@/store/authStore';
 import { useToastStore } from '@/store/toastStore';
@@ -83,19 +84,40 @@ export const CircleDetails: React.FC = () => {
 
     const handleShare = async () => {
         if (!circle) return;
+        const shareUrl = window.location.href;
         const shareData = {
             title: circle.name,
-            url: window.location.href,
-            dialogTitle: 'Share Circle'
+            text: `Join this circle on GullyGram: ${circle.name}`,
+            url: shareUrl,
+            dialogTitle: 'Share Circle',
         };
+
         try {
-            if ((await Share.canShare()).value) {
+            // Priority 1: Capacitor Native Share
+            if (Capacitor.isNativePlatform()) {
                 await Share.share(shareData);
-            } else {
-                await navigator.share?.(shareData);
+                return;
             }
+
+            // Priority 2: Web Share API (Mobile Browsers)
+            if (navigator.share) {
+                await navigator.share(shareData);
+                return;
+            }
+
+            // Priority 3: Clipboard Fallback
+            await navigator.clipboard.writeText(shareUrl);
+            addToast({ type: 'success', message: 'Link copied to clipboard!' });
         } catch (err) {
-            navigator.share?.(shareData).catch(() => { });
+            console.error('Share failed:', err);
+            // Don't toast on AbortError (user cancelled)
+            if (!(err instanceof Error) || err.name !== 'AbortError') {
+                // Final fallback just in case
+                try {
+                    await navigator.clipboard.writeText(shareUrl);
+                    addToast({ type: 'success', message: 'Link copied to clipboard!' });
+                } catch { }
+            }
         }
     };
 

@@ -125,32 +125,31 @@ export const HuddleDetail: React.FC = () => {
             dialogTitle: 'Share Huddle'
         };
 
-        // Use Capacitor Share on native platforms only (avoids consuming the user gesture on web)
-        if (Capacitor.isNativePlatform()) {
-            try {
+        try {
+            // Priority 1: Capacitor Native Share
+            if (Capacitor.isNativePlatform()) {
                 await Share.share(shareOptions);
                 return;
-            } catch {
-                // Fall through to web fallbacks
             }
-        }
 
-        // Try Web Share API (works on mobile browsers and some desktops over HTTPS)
-        if (navigator.share) {
-            try {
+            // Priority 2: Web Share API
+            if (navigator.share) {
                 await navigator.share(shareOptions);
                 return;
-            } catch (err: any) {
-                if (err?.name === 'AbortError') return; // User cancelled
             }
-        }
 
-        // Final fallback: copy to clipboard
-        try {
+            // Priority 3: Clipboard Fallback
             await navigator.clipboard.writeText(shareUrl);
             addToast({ type: 'success', message: 'Link copied to clipboard!' });
-        } catch {
-            addToast({ type: 'info', message: `Share link: ${shareUrl}` });
+        } catch (err: any) {
+            if (err?.name === 'AbortError') return;
+
+            try {
+                await navigator.clipboard.writeText(shareUrl);
+                addToast({ type: 'success', message: 'Link copied to clipboard!' });
+            } catch {
+                addToast({ type: 'info', message: `Share link: ${shareUrl}` });
+            }
         }
     };
 
