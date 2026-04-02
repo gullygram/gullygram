@@ -557,8 +557,19 @@ body {
 }
 
 /* ─── iOS/Android Safe Area Utilities ─── */
+:root {
+  --safe-area-top: env(safe-area-inset-top, 0px);
+}
+
+@media (max-width: 768px) {
+  :root {
+    /* On mobile, if env is 0, we still want to avoid the status bar (approx 38px) */
+    --safe-area-top: max(env(safe-area-inset-top), 38px);
+  }
+}
+
 .pt-safe {
-  padding-top: env(safe-area-inset-top, 0px);
+  padding-top: var(--safe-area-top);
 }
 
 .pb-safe {
