@@ -167,7 +167,7 @@ export const Profile: React.FC = () => {
             )}
 
             {/* Navigation Icons */}
-            <div className="absolute left-4 z-50 transition-all top-[calc(env(safe-area-inset-top,0)+1.5rem)]">
+            <div className="absolute left-4 z-50 transition-all top-[calc(var(--safe-area-top,0px)+0.5rem)]">
                 <button
                     onClick={() => navigate('/feed')}
                     className="p-2 text-white hover:bg-white/20 rounded-full transition-colors"
@@ -175,7 +175,7 @@ export const Profile: React.FC = () => {
                     <ArrowLeft size={24} />
                 </button>
             </div>
-            <div className="absolute right-4 z-50 flex gap-2 transition-all top-[calc(env(safe-area-inset-top,0)+1.5rem)]">
+            <div className="absolute right-4 z-50 flex gap-2 transition-all top-[calc(var(--safe-area-top,0px)+0.5rem)]">
                 <button
                     onClick={() => navigate('/dashboard')}
                     className="p-2 text-white hover:bg-white/20 rounded-full transition-colors"
@@ -193,7 +193,7 @@ export const Profile: React.FC = () => {
             </div>
 
             {/* Profile Header with Gradient */}
-            <div className="gradient-purple-blue pt-[calc(env(safe-area-inset-top,0)+2rem)] pb-24 px-6 relative">
+            <div className="gradient-purple-blue pt-[calc(var(--safe-area-top,0px)+1rem)] pb-24 px-6 relative">
                 <div className="max-w-md mx-auto">
                     <div className="text-center text-white mb-4">
                         <h1 className="text-2xl font-bold">GullyGram</h1>
