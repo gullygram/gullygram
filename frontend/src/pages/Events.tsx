@@ -39,7 +39,7 @@ export const Events: React.FC = () => {
     return (
         <div className="pb-20 min-h-screen bg-gray-50">
             {/* Header */}
-            <div className="bg-white sticky top-0 z-10 shadow-sm pt-[calc(var(--safe-area-top,0px)+2rem)]">
+            <div className="bg-white sticky top-0 z-10 shadow-sm">
                 <div className="px-4 py-3">
                     <h1 className="text-xl font-bold bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent">
                         Discover Events 🎉

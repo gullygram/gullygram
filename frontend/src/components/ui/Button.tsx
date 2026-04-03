@@ -23,7 +23,7 @@ export const Button: React.FC<ButtonProps> = ({
     const variants = {
         primary: 'gradient-primary text-white shadow-md hover:shadow-lg',
         secondary: 'bg-white text-primary-purple border-2 border-primary-purple hover:bg-purple-50',
-        outline: 'bg-transparent border-2 border-inherit text-inherit opacity-80 hover:opacity-100',
+        outline: 'bg-transparent border-2 border-white text-white hover:bg-white/10',
     };
 
     const sizes = {

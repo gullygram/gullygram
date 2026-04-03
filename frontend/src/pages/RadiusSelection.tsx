@@ -50,7 +50,7 @@ export const RadiusSelection: React.FC = () => {
     };
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 py-8 px-6 pt-[calc(var(--safe-area-top,0px)+0.5rem)]">
+        <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 py-8 px-6">
             <div className="max-w-2xl mx-auto animate-slide-up">
                 {/* Header */}
                 <div className="text-center mb-8">

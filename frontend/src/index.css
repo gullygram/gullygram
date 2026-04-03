@@ -199,11 +199,11 @@ body {
 }
 
 .glass-card {
-  background: var(--glass-bg);
+  background: rgba(26, 26, 46, 0.4);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  border: 1px solid var(--border-accent);
-  box-shadow: var(--shadow);
+  border: 1px solid rgba(168, 85, 247, 0.2);
+  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
 }
 
 /* Tactical Textures */
@@ -557,21 +557,7 @@ body {
 }
 
 /* ─── iOS/Android Safe Area Utilities ─── */
-:root {
-  --safe-area-top: env(safe-area-inset-top, 0px);
-}
-
-@media (max-width: 768px) {
-  :root {
-    /* Use real inset; small fallback only if env() reports 0 (non-edge-to-edge) */
-    --safe-area-top: max(env(safe-area-inset-top), 0px);
-  }
-}
-
-.pt-safe {
-  padding-top: var(--safe-area-top);
-}
-
+/* Used by Chat.tsx, NewChat.tsx, BottomNav.tsx for keyboard-safe sticky bars */
 .pb-safe {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }

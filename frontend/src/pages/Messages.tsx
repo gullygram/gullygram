@@ -63,7 +63,7 @@ export const Messages: React.FC = () => {
     return (
         <div className="min-h-screen theme-bg theme-text pb-20">
             {/* Main Content Area */}
-            <main className="pt-[calc(var(--safe-area-top,0px)+0.5rem)] max-w-2xl mx-auto px-4 pb-10">
+            <main className="pt-6 max-w-2xl mx-auto px-4 pb-10">
                 {/* Header */}
                 <div className="mb-6">
                     <h1 className="text-2xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-500 tracking-tight">Messages</h1>

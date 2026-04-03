@@ -33,7 +33,6 @@ const CreateCircle = React.lazy(() => import('@/pages/CreateCircle').then(module
 const ReputationProfile = React.lazy(() => import('@/pages/ReputationProfile').then(module => ({ default: module.ReputationProfile })));
 const DiscoverCircles = React.lazy(() => import('@/pages/DiscoverCircles').then(module => ({ default: module.DiscoverCircles })));
 const HuddleDetail = React.lazy(() => import('@/pages/HuddleDetail').then(module => ({ default: module.HuddleDetail })));
-const Privacy = React.lazy(() => import('@/pages/Privacy').then(module => ({ default: module.Privacy })));
 
 import { MainLayout } from '@/components/MainLayout';
 
@@ -59,25 +58,8 @@ const AppRoutes: React.FC = () => {
         const setupStatusBar = async () => {
             try {
                 const isDark = theme === 'dark';
-                // Overlay so Android 15 edge-to-edge reports real insets to CSS
-                await StatusBar.setOverlaysWebView({ overlay: true });
                 await StatusBar.setStyle({ style: isDark ? Style.Dark : Style.Light });
                 await StatusBar.setBackgroundColor({ color: isDark ? '#0a0a12' : '#EFF4FF' });
-
-                // Measure the actual status bar height and push it into CSS
-                // so every page's pt-safe / --safe-area-top is pixel-accurate
-                setTimeout(() => {
-                    const probe = document.createElement('div');
-                    probe.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:env(safe-area-inset-top,0px);pointer-events:none;visibility:hidden;';
-                    document.body.appendChild(probe);
-                    const h = probe.getBoundingClientRect().height;
-                    document.body.removeChild(probe);
-                    // Use measured value; CSS env() is now the source of truth via edge-to-edge
-                    if (h > 0) {
-                        document.documentElement.style.setProperty('--safe-area-top', `${h}px`);
-                    }
-                }, 50);
-
                 await SplashScreen.hide();
             } catch (e) {
                 console.error('StatusBar/SplashScreen config error:', e);
@@ -123,7 +105,7 @@ const AppRoutes: React.FC = () => {
                 {/* Public Routes */}
                 <Route
                     path="/"
-                    element={isAuthenticated ? <Navigate to="/feed" replace /> : <Landing />}
+                    element={isAuthenticated ? <Navigate to="/dashboard" replace /> : <Landing />}
                 />
                 <Route
                     path="/signup"
@@ -142,10 +124,6 @@ const AppRoutes: React.FC = () => {
                 <Route
                     path="/login"
                     element={isAuthenticated ? <Navigate to="/profile" replace /> : <Login />}
-                />
-                <Route
-                    path="/privacy"
-                    element={<Privacy />}
                 />
 
                 {/* Protected Onboarding Routes - No BottomNav */}
