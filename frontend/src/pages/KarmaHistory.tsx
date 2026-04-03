@@ -41,7 +41,7 @@ export const KarmaHistory: React.FC = () => {
     return (
         <div className="min-h-screen bg-[#1a1a2e] text-white font-sans">
             {/* Header */}
-            <div className="sticky top-0 z-10 bg-[#1a1a2e]/80 backdrop-blur-md p-4 flex items-center gap-4 border-b border-white/5">
+            <div className="sticky top-0 z-10 bg-[#1a1a2e]/80 backdrop-blur-md pt-[calc(var(--safe-area-top,0px)+0.75rem)] p-4 flex items-center gap-4 border-b border-white/5">
                 <button
                     onClick={() => navigate(-1)}
                     className="p-2 hover:bg-white/10 rounded-full transition-colors"
