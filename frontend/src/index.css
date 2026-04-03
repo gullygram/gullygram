@@ -563,8 +563,8 @@ body {
 
 @media (max-width: 768px) {
   :root {
-    /* On mobile, if env is 0, we still want to avoid the status bar (standard Android 15 height is ~44px-48px) */
-    --safe-area-top: max(env(safe-area-inset-top), 44px);
+    /* On mobile, if env is 0, we still want to avoid the status bar (extreme Android 15 height is ~48px-52px) */
+    --safe-area-top: max(env(safe-area-inset-top), 48px);
   }
 }
 
