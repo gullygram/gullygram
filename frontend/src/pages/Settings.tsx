@@ -33,7 +33,7 @@ export const Settings: React.FC = () => {
         { icon: LayoutDashboard, label: 'Dashboard', description: 'View your circles and huddles', onClick: () => navigate('/dashboard') },
         { icon: User, label: 'Account', description: 'Manage your account settings', onClick: () => { } },
         { icon: Bell, label: 'Notifications', description: 'Configure notifications', onClick: () => { } },
-        { icon: Shield, label: 'Privacy Policy', description: 'Read our data & privacy policy', onClick: () => navigate('/privacy') },
+        { icon: Shield, label: 'Privacy', description: 'Privacy and security settings', onClick: () => { } },
         { icon: HelpCircle, label: 'Help & Support', description: 'Get help and contact support', onClick: () => { } },
     ];
 
@@ -41,7 +41,7 @@ export const Settings: React.FC = () => {
         <div className="min-h-screen theme-bg">
             {/* Header */}
             <div
-                className="border-b sticky top-0 z-10 theme-surface theme-border pt-[calc(var(--safe-area-top,0px)+0.5rem)]"
+                className="border-b sticky top-0 z-10 theme-surface theme-border"
                 style={{ borderColor: 'var(--border-subtle)' }}
             >
                 <div className="max-w-2xl mx-auto px-4 py-4 flex items-center gap-4">
