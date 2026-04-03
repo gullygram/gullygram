@@ -341,7 +341,7 @@ export const Feed: React.FC = () => {
             <div className="scanline" />
 
             {/* ===== HEADER: GullyGram Branding ===== */}
-            <div className="theme-surface theme-shadow sticky top-0 z-20 pt-6 pb-4 border-b theme-border">
+            <div className="theme-surface theme-shadow sticky top-0 z-20 pt-safe pb-4 border-b theme-border" style={{ paddingTop: 'calc(var(--safe-area-top, 0px) + 0.5rem)' }}>
                 <div className="max-w-2xl mx-auto px-4">
                     {/* Brand + Refresh */}
                     <div className="flex items-center justify-between mb-2">

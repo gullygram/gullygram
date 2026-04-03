@@ -58,8 +58,21 @@ const AppRoutes: React.FC = () => {
         const setupStatusBar = async () => {
             try {
                 const isDark = theme === 'dark';
+                await StatusBar.setOverlaysWebView({ overlay: true });
                 await StatusBar.setStyle({ style: isDark ? Style.Dark : Style.Light });
                 await StatusBar.setBackgroundColor({ color: isDark ? '#0a0a12' : '#EFF4FF' });
+
+                setTimeout(() => {
+                    const probe = document.createElement('div');
+                    probe.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:env(safe-area-inset-top,0px);pointer-events:none;visibility:hidden;';
+                    document.body.appendChild(probe);
+                    const h = probe.getBoundingClientRect().height;
+                    document.body.removeChild(probe);
+                    if (h > 0) {
+                        document.documentElement.style.setProperty('--safe-area-top', `${h}px`);
+                    }
+                }, 50);
+
                 await SplashScreen.hide();
             } catch (e) {
                 console.error('StatusBar/SplashScreen config error:', e);
@@ -105,7 +118,7 @@ const AppRoutes: React.FC = () => {
                 {/* Public Routes */}
                 <Route
                     path="/"
-                    element={isAuthenticated ? <Navigate to="/dashboard" replace /> : <Landing />}
+                    element={isAuthenticated ? <Navigate to="/feed" replace /> : <Landing />}
                 />
                 <Route
                     path="/signup"
