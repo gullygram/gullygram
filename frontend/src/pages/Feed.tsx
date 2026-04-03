@@ -321,7 +321,7 @@ export const Feed: React.FC = () => {
     if (!isSupportedZone) {
         return (
             <div className="min-h-screen theme-bg pb-[calc(env(safe-area-inset-bottom,0)+5rem)]">
-                <div className="theme-surface theme-border border-b sticky top-0 z-10 px-4 pt-[calc(var(--safe-area-top,0px)+2.5rem)] pb-4 flex justify-between items-center shadow-sm">
+                <div className="theme-surface theme-border border-b sticky top-0 z-10 px-4 pt-[calc(var(--safe-area-top,0px)+0.5rem)] pb-4 flex justify-between items-center shadow-sm">
                     <h1 className="text-xl font-bold theme-text">GullyGram Beta</h1>
                     <button onClick={() => setShowSettings(true)} className="text-sm font-semibold truncate max-w-[150px]" style={{ color: 'var(--accent)' }}>
                         {shortLocation}
@@ -345,7 +345,7 @@ export const Feed: React.FC = () => {
             <div className="scanline" />
 
             {/* ===== HEADER: GullyGram Branding ===== */}
-            <div className="theme-surface theme-shadow sticky top-0 z-20 pt-[calc(var(--safe-area-top,0px)+2.5rem)] pb-4 border-b theme-border">
+            <div className="theme-surface theme-shadow sticky top-0 z-20 pt-[calc(var(--safe-area-top,0px)+0.5rem)] pb-4 border-b theme-border">
                 <div className="max-w-2xl mx-auto px-4">
                     {/* Brand + Refresh */}
                     <div className="flex items-center justify-between mb-2">

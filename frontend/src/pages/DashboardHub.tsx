@@ -26,7 +26,10 @@ export const DashboardHub: React.FC = () => {
                     ? 'linear-gradient(to bottom right, #1a0f04, #100a1e, var(--bg-base))'
                     : 'linear-gradient(to bottom right, #EFF4FF, #F0F9FF, var(--bg-base))',
                 borderBottom: '1px solid var(--border-subtle)',
-                padding: '24px 16px 20px',
+                paddingTop: 'calc(var(--safe-area-top, 0px) + 8px)',
+                paddingBottom: '20px',
+                paddingLeft: '16px',
+                paddingRight: '16px',
             }}>
                 <div className="max-w-2xl mx-auto">
                     <h1 className="text-2xl font-black tracking-tight mb-1" style={{ color: 'var(--text-primary)' }}>

@@ -72,8 +72,10 @@ const AppRoutes: React.FC = () => {
                     document.body.appendChild(probe);
                     const h = probe.getBoundingClientRect().height;
                     document.body.removeChild(probe);
-                    // Force a massive 60px fallback if inset is 0/small (common for punch-hole cameras)
-                    document.documentElement.style.setProperty('--safe-area-top', `${h > 4 ? h : 60}px`);
+                    // Use measured value; CSS env() is now the source of truth via edge-to-edge
+                    if (h > 0) {
+                        document.documentElement.style.setProperty('--safe-area-top', `${h}px`);
+                    }
                 }, 50);
 
                 await SplashScreen.hide();
@@ -121,7 +123,7 @@ const AppRoutes: React.FC = () => {
                 {/* Public Routes */}
                 <Route
                     path="/"
-                    element={isAuthenticated ? <Navigate to="/dashboard" replace /> : <Landing />}
+                    element={isAuthenticated ? <Navigate to="/feed" replace /> : <Landing />}
                 />
                 <Route
                     path="/signup"
