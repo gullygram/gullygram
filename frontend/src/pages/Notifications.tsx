@@ -116,7 +116,7 @@ const Notifications: React.FC = () => {
     return (
         <div className="min-h-screen theme-bg pb-24 relative overflow-x-hidden selection:bg-purple-500/30">
             {/* Main Content Area */}
-            <main className="pt-6 px-4 max-w-xl mx-auto pb-10">
+            <main className="px-4 max-w-xl mx-auto pb-10" style={{ paddingTop: 'calc(var(--safe-area-top, 0px) + 0.5rem)' }}>
                 {/* Header */}
                 <div className="flex items-center justify-between mb-8">
                     <h1 className="text-2xl font-black tracking-tight theme-text">🔔 Notifications</h1>

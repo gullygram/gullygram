@@ -44,7 +44,7 @@ export const Settings: React.FC = () => {
                 className="border-b sticky top-0 z-10 theme-surface theme-border"
                 style={{ borderColor: 'var(--border-subtle)' }}
             >
-                <div className="max-w-2xl mx-auto px-4 py-4 flex items-center gap-4">
+                <div className="max-w-2xl mx-auto px-4 pb-4 flex items-center gap-4" style={{ paddingTop: 'calc(var(--safe-area-top, 0px) + 1rem)' }}>
                     <button
                         onClick={() => navigate('/profile')}
                         className="p-2 rounded-full transition-colors theme-hover"

@@ -48,7 +48,7 @@ const Search: React.FC = () => {
 
     return (
         <div className="min-h-screen theme-bg theme-text pb-20">
-            <div className="pt-6 px-4 max-w-2xl mx-auto">
+            <div className="px-4 max-w-2xl mx-auto" style={{ paddingTop: 'calc(var(--safe-area-top, 0px) + 0.5rem)' }}>
                 {/* Header */}
                 <h1
                     className="text-3xl font-extrabold tracking-tight mb-6"
