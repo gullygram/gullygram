@@ -8,7 +8,6 @@ import {
 import { Share } from '@capacitor/share';
 import { Capacitor } from '@capacitor/core';
 import { format, formatDistanceToNow } from 'date-fns';
-import { useToastStore } from '@/store/toastStore';
 import { huddleService } from '@/services/huddleService';
 import { api } from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
@@ -56,7 +55,6 @@ export const HuddleDetail: React.FC = () => {
     const navigate = useNavigate();
     const queryClient = useQueryClient();
     const { userId: currentUserId } = useAuthStore();
-    const { addToast } = useToastStore();
     const [showVibeCheck, setShowVibeCheck] = useState(false);
     const [participants, setParticipants] = useState<any[]>([]);
 
@@ -117,11 +115,9 @@ export const HuddleDetail: React.FC = () => {
     const handleShare = async () => {
         if (!huddle) return;
 
-        const shareUrl = window.location.href;
         const shareOptions = {
             title: huddle.title,
-            text: `Check out this huddle: ${huddle.title}`,
-            url: shareUrl,
+            text: `Check out this huddle: ${huddle.title}\nhttps://gullygram.pages.dev/huddles/${huddle.id}`,
             dialogTitle: 'Share Huddle'
         };
 
@@ -138,18 +134,8 @@ export const HuddleDetail: React.FC = () => {
                 return;
             }
 
-            // Priority 3: Clipboard Fallback
-            await navigator.clipboard.writeText(shareUrl);
-            addToast({ type: 'success', message: 'Link copied to clipboard!' });
         } catch (err: any) {
             if (err?.name === 'AbortError') return;
-
-            try {
-                await navigator.clipboard.writeText(shareUrl);
-                addToast({ type: 'success', message: 'Link copied to clipboard!' });
-            } catch {
-                addToast({ type: 'info', message: `Share link: ${shareUrl}` });
-            }
         }
     };
 
