@@ -183,7 +183,7 @@ export const CircleDetails: React.FC = () => {
                     backgroundColor: isDark ? 'rgba(249,115,22,0.1)' : 'rgba(249,115,22,0.06)',
                 }} />
 
-                <div className="relative z-10 p-4 pb-8 max-w-xl mx-auto pt-[calc(var(--safe-area-top,0px)+2.5rem)]">
+                <div className="relative z-10 p-4 pb-8 max-w-xl mx-auto pt-[calc(var(--safe-area-top,0px)+0.5rem)]">
                     <div className="flex items-center justify-between mb-6">
                         <button
                             onClick={() => navigate(-1)}

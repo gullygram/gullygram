@@ -128,7 +128,7 @@ export const InterestSelection: React.FC = () => {
     }
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 py-8 px-6">
+        <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 py-8 px-6 pt-[calc(var(--safe-area-top,0px)+0.5rem)]">
             <div className="max-w-4xl mx-auto animate-slide-up">
                 {/* Header */}
                 <div className="text-center mb-8 relative">

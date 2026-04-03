@@ -227,7 +227,7 @@ export const HuddleDetail: React.FC = () => {
                 {/* Ambient glow orb */}
                 <div className="absolute top-0 right-0 w-64 h-64 bg-neon-purple/10 rounded-full blur-3xl pointer-events-none" />
 
-                <div className="relative z-10 p-4 pb-8 max-w-xl mx-auto pt-[calc(var(--safe-area-top,0px)+2.5rem)]">
+                <div className="relative z-10 p-4 pb-8 max-w-xl mx-auto pt-[calc(var(--safe-area-top,0px)+0.5rem)]">
                     {/* Back Button */}
                     <button
                         onClick={() => navigate(-1)}

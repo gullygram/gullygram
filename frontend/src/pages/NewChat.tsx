@@ -79,7 +79,7 @@ export const NewChat: React.FC = () => {
         <div className="min-h-screen flex flex-col" style={{ backgroundColor: 'var(--bg-base)' }}>
             {/* ── Header ── */}
             <div
-                className="sticky top-0 z-20"
+                className="sticky top-0 z-20 pt-[calc(var(--safe-area-top,0px)+0.5rem)]"
                 style={{ backgroundColor: 'var(--bg-surface)', borderBottom: '1px solid var(--border-subtle)' }}
             >
                 <div className="max-w-2xl mx-auto px-4 py-3 flex items-center gap-3">
