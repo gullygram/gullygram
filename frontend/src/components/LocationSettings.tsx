@@ -101,10 +101,10 @@ export const LocationSettings: React.FC<{ onClose: () => void }> = ({ onClose })
     };
 
     return (
-        <div className="bg-white p-6 rounded-t-xl sm:rounded-xl">
+        <div className="theme-surface p-6 rounded-t-xl sm:rounded-xl">
             <div className="flex justify-between items-center mb-4">
                 <h3
-                    className="text-lg font-bold select-none cursor-pointer active:scale-95 transition-transform"
+                    className="text-lg font-bold select-none cursor-pointer active:scale-95 transition-transform theme-text"
                     onClick={handleMagicClick}
                 >
                     Discovery Settings {magicClicks >= 3 && '✨'}
@@ -127,13 +127,13 @@ export const LocationSettings: React.FC<{ onClose: () => void }> = ({ onClose })
                 <button
                     onClick={handleGPSClick}
                     disabled={isLocating}
-                    className={`flex-1 p-3 rounded-lg border flex items-center justify-center gap-2 ${mode === 'GPS' ? 'bg-purple-50 border-primary-purple text-primary-purple' : 'border-gray-200'
+                    className={`flex-1 p-3 rounded-lg border flex items-center justify-center gap-2 ${mode === 'GPS' ? 'bg-purple-50 dark:bg-purple-900/20 border-primary-purple text-primary-purple' : 'border-gray-200 dark:border-white/10 theme-text-sec'
                         } ${isLocating ? 'opacity-50 cursor-wait' : ''}`}
                 >
                     <Navigation className={`w-5 h-5 ${isLocating ? 'animate-spin' : ''}`} />
                     <span className="font-medium">{isLocating ? 'Locating...' : 'Use GPS'}</span>
                 </button>
-                <div className={`flex-1 p-3 rounded-lg border flex items-center justify-center gap-2 ${mode === 'MANUAL' ? 'bg-purple-50 border-primary-purple text-primary-purple' : 'border-gray-200'
+                <div className={`flex-1 p-3 rounded-lg border flex items-center justify-center gap-2 ${mode === 'MANUAL' ? 'bg-purple-50 dark:bg-purple-900/20 border-primary-purple text-primary-purple' : 'border-gray-200 dark:border-white/10 theme-text-sec'
                     }`}>
                     <MapPin className="w-5 h-5" />
                     <span className="font-medium">Manual</span>
@@ -147,9 +147,9 @@ export const LocationSettings: React.FC<{ onClose: () => void }> = ({ onClose })
                     placeholder="Enter locality (e.g. Whitefield)"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full p-3 pl-10 border border-gray-300 rounded-lg focus:outline-none focus:border-primary-purple transition-colors"
+                    className="w-full p-3 pl-10 border border-gray-300 dark:border-white/10 rounded-lg focus:outline-none focus:border-primary-purple transition-colors theme-input"
                 />
-                <Search className="w-5 h-5 text-gray-400 absolute left-3 top-3.5" />
+                <Search className="w-5 h-5 theme-text-mut absolute left-3 top-3.5" />
                 <Button
                     size="sm"
                     className="absolute right-1.5 top-1.5"
@@ -163,7 +163,7 @@ export const LocationSettings: React.FC<{ onClose: () => void }> = ({ onClose })
             {/* Radius Slider */}
             <div className="mb-8">
                 <div className="flex justify-between mb-2">
-                    <span className="text-gray-700 font-medium">Radius</span>
+                    <span className="theme-text-sec font-medium">Radius</span>
                     <span className="text-primary-purple font-bold">{radius} km</span>
                 </div>
                 <input
@@ -172,9 +172,9 @@ export const LocationSettings: React.FC<{ onClose: () => void }> = ({ onClose })
                     max="50"
                     value={radius}
                     onChange={(e) => setRadius(parseInt(e.target.value))}
-                    className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-primary-purple"
+                    className="w-full h-2 bg-gray-200 dark:bg-white/10 rounded-lg appearance-none cursor-pointer accent-primary-purple"
                 />
-                <div className="flex justify-between text-xs text-gray-400 mt-1">
+                <div className="flex justify-between text-xs theme-text-mut mt-1">
                     <span>Street (1km)</span>
                     <span>Region (50km)</span>
                 </div>
