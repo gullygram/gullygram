@@ -321,7 +321,7 @@ export const Feed: React.FC = () => {
     if (!isSupportedZone) {
         return (
             <div className="min-h-screen theme-bg pb-[calc(env(safe-area-inset-bottom,0)+5rem)]">
-                <div className="theme-surface theme-border border-b sticky top-0 z-10 px-4 pt-[calc(env(safe-area-inset-top,0)+1rem)] pb-4 flex justify-between items-center shadow-sm">
+                <div className="theme-surface theme-border border-b sticky top-0 z-10 px-4 pt-[calc(var(--safe-area-top,0px)+1.25rem)] pb-4 flex justify-between items-center shadow-sm">
                     <h1 className="text-xl font-bold theme-text">GullyGram Beta</h1>
                     <button onClick={() => setShowSettings(true)} className="text-sm font-semibold truncate max-w-[150px]" style={{ color: 'var(--accent)' }}>
                         {shortLocation}
