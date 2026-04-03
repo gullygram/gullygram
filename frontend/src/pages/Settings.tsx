@@ -41,7 +41,7 @@ export const Settings: React.FC = () => {
         <div className="min-h-screen theme-bg">
             {/* Header */}
             <div
-                className="border-b sticky top-0 z-10 theme-surface theme-border pt-[calc(var(--safe-area-top,0px)+0.75rem)]"
+                className="border-b sticky top-0 z-10 theme-surface theme-border pt-[calc(var(--safe-area-top,0px)+2.5rem)]"
                 style={{ borderColor: 'var(--border-subtle)' }}
             >
                 <div className="max-w-2xl mx-auto px-4 py-4 flex items-center gap-4">

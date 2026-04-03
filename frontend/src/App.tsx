@@ -72,7 +72,8 @@ const AppRoutes: React.FC = () => {
                     document.body.appendChild(probe);
                     const h = probe.getBoundingClientRect().height;
                     document.body.removeChild(probe);
-                    document.documentElement.style.setProperty('--safe-area-top', `${h > 4 ? h : 48}px`);
+                    // Force a massive 60px fallback if inset is 0/small (common for punch-hole cameras)
+                    document.documentElement.style.setProperty('--safe-area-top', `${h > 4 ? h : 60}px`);
                 }, 50);
 
                 await SplashScreen.hide();
