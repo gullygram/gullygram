@@ -35,6 +35,22 @@ export const BottomNav: React.FC = () => {
         return () => clearInterval(interval);
     }, [isAuthenticated]);
 
+    useEffect(() => {
+        const handleRead = () => {
+            setUnreadCount(prev => Math.max(0, prev - 1));
+        };
+        const handleAllRead = () => {
+            setUnreadCount(0);
+        };
+        window.addEventListener('notification_read', handleRead);
+        window.addEventListener('notification_all_read', handleAllRead);
+
+        return () => {
+            window.removeEventListener('notification_read', handleRead);
+            window.removeEventListener('notification_all_read', handleAllRead);
+        };
+    }, []);
+
     const loadUnreadCount = async () => {
         try {
             const count = await notificationService.getUnreadCount();

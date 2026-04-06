@@ -26,10 +26,12 @@ public class Huddle {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "creator_id", nullable = false)
+    @com.fasterxml.jackson.annotation.JsonIgnore
     private User creator;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "circle_id")
+    @com.fasterxml.jackson.annotation.JsonIgnore
     private Circle circle;
 
     @Column(nullable = false, length = 100)
@@ -86,6 +88,7 @@ public class Huddle {
 
     @OneToMany(mappedBy = "huddle", cascade = CascadeType.ALL)
     @Builder.Default
+    @com.fasterxml.jackson.annotation.JsonIgnore
     private Set<HuddleParticipant> participants = new HashSet<>();
 
     public enum HuddleStatus {

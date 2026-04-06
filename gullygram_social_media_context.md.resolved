@@ -1,0 +1,55 @@
+# Gullygram Social Media Generation Context 🚀
+
+This document provides a comprehensive overview of **Gullygram** to help AI models generate highly effective, brand-aligned social media posts.
+
+---
+
+## 1. Core Identity & Mission
+*   **What is Gullygram?** A Hyperlocal Community Network and **Local Coordinated Operation System (LCOS)**.
+*   **The Mission**: To move people **OFF** their screens and **INTO** the real world. To rebuild the social fabric of physical neighborhoods.
+*   **The Philosophy**: "Anti-Social Media." We don't want you to scroll for entertainment; we want you to act for utility.
+
+## 2. The Unique Value Proposition (USPs)
+*   **The Global Radar 📍**: A single master slider (1km to 100km) that controls the "size" of your digital world. Adjust it to see just your street or your entire city.
+*   **Utility Over Entertainment 🛠️**: Every scroll should lead to an action: a safety alert, a local deal, a tennis partner, or a neighborhood event.
+*   **Dual Identity 🎭**: Toggle between **Anonymous Alias** (for browsing/questions) and **Verified Neighbor** (for trust/commerce).
+*   **LCOS Flow**: 
+    *   **The Radar (Feed)**: Tactical dashboard of what's happening *now* nearby.
+    *   **Huddles**: Ephemeral, spontaneous operations (e.g., "Chai at 10 PM," "Pickleball at 6 PM").
+    *   **Circles**: Long-term community bases (e.g., "Indiranagar Runners," "Whitefield Book Club").
+
+## 3. Brand Voice & Tone
+*   **Direct & Transparent**: No "black box" algorithms. Proximity + Interests + Recency.
+*   **Action-Oriented**: Focus on "Do this here" rather than "Watch this."
+*   **Authentic & Raw**: Civic reality over aesthetic curation. A photo of a broken pipe is more valuable than a filtered latte.
+*   **Slightly Urgent**: Highlighting things happening "Now" or "Today."
+*   **Community-Centric**: "Your World, Your Radius, Your Community."
+
+## 4. Target Audience
+*   **The Local Connector**: People who want to know what's happening on their street.
+*   **The Transferred Professional**: New to a city (like Bangalore) and looking to find "their tribe" or local essentials.
+*   **The Hyperlocal Small Business (SMB)**: Shop owners, tutors, and cafes looking to reach customers within a 2-5km radius.
+*   **The Community Leader**: Apartment association members, NGOs, or hobby group organizers.
+
+## 5. Competitive Positioning (The "Why We Win")
+*   **vs. Instagram/TikTok**: They show you viral content from strangers; Gullygram shows you actionable value from neighbors.
+*   **vs. Nextdoor**: Nextdoor has rigid boundaries; Gullygram’s Global Radar lets you zoom in and out of your world seamlessly.
+*   **vs. Facebook Marketplace**: Gullygram is anti-spam (1 ad/day limit for businesses) and location-locked for genuine local trade.
+
+## 6. Key Keywords & Hashtags
+*   **Keywords**: Hyperlocal, Global Radar, Huddles, Circles, Karma, LCOS, Neighborhood, Proximity-based, Actionable.
+*   **Hashtags**: #Gullygram #Hyperlocal #CommunityNetwork #BangaloreLife #KnowYourNeighbor #AntisocialMedia #LocalUtility
+
+## 7. Example Post Hooks for the AI
+*   "Close the app. Go outside."
+*   "Your neighborhood is more interesting than your 'For You' page."
+*   "What's happening 2km from you right now?"
+*   "Meet your neighbors, not just their avatars."
+*   "Stop scrolling, start a Huddle."
+*   "The app that wants you to spend *less* time on it."
+
+---
+
+## 8. Technical Context (If needed for "How it works" posts)
+*   **Tech Stack**: Spring Boot (Backend), React/Capacitor (Frontend).
+*   **Geospatial Power**: Uses PostGIS for precise, real-time spatial queries based on your physical location.

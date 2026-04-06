@@ -68,6 +68,24 @@ export const UserProfile: React.FC = () => {
         }
     });
 
+    // Accept request mutation
+    const acceptRequestMutation = useMutation({
+        mutationFn: () => relationshipService.acceptFriendRequestByUser(userId!),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['relationship-status', userId] });
+            queryClient.invalidateQueries({ queryKey: ['user-profile', userId] });
+            queryClient.invalidateQueries({ queryKey: ['friends'] });
+        }
+    });
+
+    // Decline request mutation
+    const declineRequestMutation = useMutation({
+        mutationFn: () => relationshipService.rejectFriendRequestByUser(userId!),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['relationship-status', userId] });
+        }
+    });
+
     const status = relationshipStatus?.status || 'NONE';
     const isFriend = status === 'ACCEPTED';
 
@@ -215,14 +233,18 @@ export const UserProfile: React.FC = () => {
                                 <p className="text-white/70 mb-3">Wants to connect with you</p>
                                 <div className="flex gap-3 justify-center">
                                     <button
+                                        onClick={() => acceptRequestMutation.mutate()}
+                                        disabled={acceptRequestMutation.isPending}
                                         className="px-6 py-3 bg-white text-green-600 rounded-full font-semibold hover:bg-gray-100 transition-colors"
                                     >
-                                        Accept
+                                        {acceptRequestMutation.isPending ? 'Accepting...' : 'Accept'}
                                     </button>
                                     <button
+                                        onClick={() => declineRequestMutation.mutate()}
+                                        disabled={declineRequestMutation.isPending}
                                         className="px-6 py-3 bg-white/20 rounded-full font-semibold hover:bg-white/30 transition-colors"
                                     >
-                                        Decline
+                                        {declineRequestMutation.isPending ? 'Declining...' : 'Decline'}
                                     </button>
                                 </div>
                             </div>

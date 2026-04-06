@@ -58,6 +58,27 @@ public class RelationshipController {
     }
 
     /**
+     * Accept a friend request by User ID
+     */
+    @PostMapping("/relationships/user/{friendId}/accept")
+    public ResponseEntity<ApiResponse<RelationshipResponse>> acceptFriendRequestByUser(
+            @PathVariable UUID friendId) {
+        UUID userId = currentUser.getUserId();
+        RelationshipResponse response = relationshipService.acceptFriendRequestByUser(userId, friendId);
+        return ResponseEntity.ok(ApiResponse.success("Friend request accepted", response));
+    }
+
+    /**
+     * Reject a friend request by User ID
+     */
+    @PostMapping("/relationships/user/{friendId}/reject")
+    public ResponseEntity<ApiResponse<Void>> rejectFriendRequestByUser(@PathVariable UUID friendId) {
+        UUID userId = currentUser.getUserId();
+        relationshipService.rejectFriendRequestByUser(userId, friendId);
+        return ResponseEntity.ok(ApiResponse.success("Friend request rejected", null));
+    }
+
+    /**
      * Cancel a sent friend request
      */
     @DeleteMapping("/relationships/{id}")

@@ -58,9 +58,20 @@ export const relationshipService = {
         return response.data.data;
     },
 
+    // Accept friend request by User ID
+    async acceptFriendRequestByUser(userId: string): Promise<RelationshipResponse> {
+        const response = await api.post<ApiResponse<RelationshipResponse>>(`/relationships/user/${userId}/accept`);
+        return response.data.data;
+    },
+
     // Reject friend request
     async rejectFriendRequest(requestId: string): Promise<void> {
         await api.post(`/relationships/${requestId}/reject`);
+    },
+
+    // Reject friend request by User ID
+    async rejectFriendRequestByUser(userId: string): Promise<void> {
+        await api.post(`/relationships/user/${userId}/reject`);
     },
 
     // Cancel sent friend request

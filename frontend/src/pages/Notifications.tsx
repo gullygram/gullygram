@@ -39,6 +39,7 @@ const Notifications: React.FC = () => {
                 setNotifications(prev =>
                     prev.map(n => n.id === notification.id ? { ...n, isRead: true } : n)
                 );
+                window.dispatchEvent(new Event('notification_read'));
             } catch (error) {
                 console.error('Error marking as read:', error);
             }
@@ -76,6 +77,7 @@ const Notifications: React.FC = () => {
         try {
             await notificationService.markAllAsRead();
             setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
+            window.dispatchEvent(new Event('notification_all_read'));
         } catch (error) {
             console.error('Error marking all as read:', error);
         }
@@ -99,7 +101,8 @@ const Notifications: React.FC = () => {
 
     const getTimeAgo = (timestamp: string) => {
         const now = new Date();
-        const time = new Date(timestamp);
+        const timeStr = timestamp.endsWith('Z') ? timestamp : timestamp + 'Z';
+        const time = new Date(timeStr);
         const seconds = Math.floor((now.getTime() - time.getTime()) / 1000);
 
         if (seconds < 60) return 'just now';
