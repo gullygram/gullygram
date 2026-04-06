@@ -100,8 +100,9 @@ interface ConversationCardProps {
 }
 
 const ConversationCard: React.FC<ConversationCardProps> = ({ conversation, onClick }) => {
+    const timeStr = conversation.lastMessageAt?.endsWith('Z') ? conversation.lastMessageAt : `${conversation.lastMessageAt}Z`;
     const timeAgo = conversation.lastMessageAt
-        ? formatDistanceToNow(new Date(conversation.lastMessageAt), { addSuffix: true })
+        ? formatDistanceToNow(new Date(timeStr), { addSuffix: true })
         : '';
 
     return (

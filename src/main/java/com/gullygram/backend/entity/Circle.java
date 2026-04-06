@@ -42,6 +42,7 @@ public class Circle {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "created_by", nullable = false)
+    @com.fasterxml.jackson.annotation.JsonIgnore
     private User createdBy;
 
     // Location (for discoverability)

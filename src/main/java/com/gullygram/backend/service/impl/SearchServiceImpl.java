@@ -61,19 +61,15 @@ public class SearchServiceImpl implements SearchService {
     @Override
     @Transactional(readOnly = true)
     public List<Circle> searchCircles(String query, UUID currentUserId) {
-        if (query == null || query.trim().length() < 2) {
-            return new ArrayList<>();
-        }
-        return circleRepository.searchCircles(query.trim());
+        String safeQuery = query == null ? "" : query.trim();
+        return circleRepository.searchCircles(safeQuery);
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<Huddle> searchHuddles(String query, UUID currentUserId) {
-        if (query == null || query.trim().length() < 2) {
-            return new ArrayList<>();
-        }
-        return huddleRepository.searchHuddles(query.trim());
+        String safeQuery = query == null ? "" : query.trim();
+        return huddleRepository.searchHuddles(safeQuery);
     }
 
     private UserSummary convertToUserSummary(UserProfile profile, UUID currentUserId) {

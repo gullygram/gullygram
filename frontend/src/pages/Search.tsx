@@ -17,10 +17,8 @@ const Search: React.FC = () => {
 
     useEffect(() => {
         const delayDebounceFn = setTimeout(async () => {
-            if (query.length < 2) {
+            if (activeTab === 'users' && query.length < 2) {
                 setUserResults([]);
-                setCircleResults([]);
-                setHuddleResults([]);
                 return;
             }
 
@@ -181,17 +179,8 @@ const Search: React.FC = () => {
                         {/* Circles Tab */}
                         {activeTab === 'circles' && (
                             <div className="space-y-3">
-                                {circleResults.length === 0 && query.length >= 2 && (
+                                {circleResults.length === 0 && (
                                     <p className="text-center theme-text-mut mt-10">No circles found.</p>
-                                )}
-                                {circleResults.length === 0 && query.length < 2 && (
-                                    <div
-                                        className="text-center py-12 px-4 border border-dashed rounded-xl"
-                                        style={{ borderColor: 'var(--border-subtle)' }}
-                                    >
-                                        <Disc className="w-8 h-8 mx-auto theme-text-mut mb-2" />
-                                        <p className="theme-text-sec text-sm">Find local communities and squads.</p>
-                                    </div>
                                 )}
                                 {circleResults.map((circle) => (
                                     <div
@@ -228,17 +217,8 @@ const Search: React.FC = () => {
                         {/* Huddles Tab */}
                         {activeTab === 'huddles' && (
                             <div className="space-y-3">
-                                {huddleResults.length === 0 && query.length >= 2 && (
+                                {huddleResults.length === 0 && (
                                     <p className="text-center theme-text-mut mt-10">No live huddles found.</p>
-                                )}
-                                {huddleResults.length === 0 && query.length < 2 && (
-                                    <div
-                                        className="text-center py-12 px-4 border border-dashed rounded-xl"
-                                        style={{ borderColor: 'var(--border-subtle)' }}
-                                    >
-                                        <Radio className="w-8 h-8 mx-auto theme-text-mut mb-2 animate-pulse" />
-                                        <p className="theme-text-sec text-sm">Discover live operations happening right now.</p>
-                                    </div>
                                 )}
                                 {huddleResults.map((huddle) => (
                                     <div

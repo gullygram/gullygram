@@ -7,11 +7,15 @@ import com.gullygram.backend.dto.response.HuddleParticipantResponse;
 import com.gullygram.backend.entity.Circle;
 import com.gullygram.backend.entity.Huddle;
 import com.gullygram.backend.entity.HuddleParticipant;
+import com.gullygram.backend.entity.HuddleParticipant;
 import com.gullygram.backend.entity.User;
+import com.gullygram.backend.entity.UserProfile;
+import com.gullygram.backend.entity.Notification;
 import com.gullygram.backend.repository.CircleRepository;
 import com.gullygram.backend.repository.HuddleParticipantRepository;
 import com.gullygram.backend.repository.HuddleRepository;
 import com.gullygram.backend.repository.UserRepository;
+import com.gullygram.backend.repository.UserProfileRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -35,6 +39,8 @@ public class HuddleService {
     private final AuthorViewService authorViewService;
     private final KarmaService karmaService;
     private final CircleRepository circleRepository;
+    private final NotificationService notificationService;
+    private final UserProfileRepository userProfileRepository;
 
     @Transactional
     public HuddleResponse createHuddle(UUID userId, CreateHuddleRequest request) {
@@ -71,6 +77,23 @@ public class HuddleService {
 
         // Creator automatically joins
         joinHuddle(huddle.getId(), userId);
+
+        // Broadcast to nearby users (within 10km)
+        List<UserProfile> nearbyUsers = userProfileRepository.findUsersNearLocation(request.getLat(), request.getLon(), 10.0);
+        for (UserProfile profile : nearbyUsers) {
+            if (!profile.getUserId().equals(userId)) {
+                String message = "New Huddle nearby: " + huddle.getTitle() + " is starting at " + 
+                        huddle.getStartTime().toLocalTime().toString();
+                notificationService.createNotification(
+                        profile.getUserId(),
+                        Notification.NotificationType.HUDDLE_NEARBY,
+                        userId,
+                        "Huddle",
+                        huddle.getId(),
+                        message
+                );
+            }
+        }
 
         return convertToResponse(huddle, userId, request.getLat(), request.getLon());
     }

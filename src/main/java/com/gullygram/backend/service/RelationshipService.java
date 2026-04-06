@@ -130,6 +130,23 @@ public class RelationshipService {
         return acceptFriendRequestInternal(userId, relationship);
     }
 
+    @Transactional
+    public RelationshipResponse acceptFriendRequestByUser(UUID userId, UUID friendId) {
+        Relationship relationship = relationshipRepository.findRelationshipBetweenUsers(userId, friendId)
+            .orElseThrow(() -> new ResourceNotFoundException("Friend request not found"));
+
+        // Verify the current user is the receiver of this request
+        if (!relationship.getReceiver().getId().equals(userId)) {
+            throw new BadRequestException("You can only accept requests sent to you");
+        }
+
+        if (relationship.getStatus() != RelationshipStatus.REQUESTED) {
+            throw new BadRequestException("This request is no longer pending");
+        }
+
+        return acceptFriendRequestInternal(userId, relationship);
+    }
+
     private RelationshipResponse acceptFriendRequestInternal(UUID userId, Relationship relationship) {
         relationship.setStatus(RelationshipStatus.ACCEPTED);
         Relationship saved = relationshipRepository.save(relationship);
@@ -159,6 +176,27 @@ public class RelationshipService {
     @Transactional
     public void rejectFriendRequest(UUID userId, UUID relationshipId) {
         Relationship relationship = relationshipRepository.findById(relationshipId)
+            .orElseThrow(() -> new ResourceNotFoundException("Friend request not found"));
+
+        // Verify the current user is the receiver of this request
+        if (!relationship.getReceiver().getId().equals(userId)) {
+            throw new BadRequestException("You can only reject requests sent to you");
+        }
+
+        if (relationship.getStatus() != RelationshipStatus.REQUESTED) {
+            throw new BadRequestException("This request is no longer pending");
+        }
+
+        relationship.setStatus(RelationshipStatus.REJECTED);
+        relationshipRepository.save(relationship);
+        
+        log.info("User {} rejected friend request from user {}", 
+                 userId, relationship.getRequester().getId());
+    }
+
+    @Transactional
+    public void rejectFriendRequestByUser(UUID userId, UUID friendId) {
+        Relationship relationship = relationshipRepository.findRelationshipBetweenUsers(userId, friendId)
             .orElseThrow(() -> new ResourceNotFoundException("Friend request not found"));
 
         // Verify the current user is the receiver of this request

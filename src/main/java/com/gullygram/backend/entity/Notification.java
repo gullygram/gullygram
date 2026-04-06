@@ -56,6 +56,7 @@ public class Notification {
         FRIEND_ACCEPT,
         POST_LIKE,
         POST_COMMENT,
-        NEW_MESSAGE
+        NEW_MESSAGE,
+        HUDDLE_NEARBY
     }
 }

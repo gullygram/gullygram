@@ -20,8 +20,12 @@ public interface UserProfileRepository extends JpaRepository<UserProfile, UUID> 
     boolean existsByAlias(String alias);
 
     @Query(value = "SELECT p.* FROM user_profile p " +
-           "JOIN users u ON p.user_id = u.id " +
            "WHERE p.alias ILIKE %:query% " +
            "LIMIT 20", nativeQuery = true)
     List<UserProfile> searchUsers(@Param("query") String query);
+
+    @Query(value = "SELECT p.* FROM user_profile p " +
+           "WHERE p.last_seen_lat IS NOT NULL AND p.last_seen_lon IS NOT NULL AND " +
+           "(6371 * acos(cos(radians(:lat)) * cos(radians(p.last_seen_lat)) * cos(radians(p.last_seen_lon) - radians(:lon)) + sin(radians(:lat)) * sin(radians(p.last_seen_lat)))) < :radius", nativeQuery = true)
+    List<UserProfile> findUsersNearLocation(@Param("lat") double lat, @Param("lon") double lon, @Param("radius") double radius);
 }
