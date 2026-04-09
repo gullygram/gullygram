@@ -283,9 +283,9 @@ export const HuddleDetail: React.FC = () => {
                             {getTimeUntil(h.startTime)}
                         </p>
                         <p className="text-xs theme-text-mut mt-1">
-                            {format(new Date(h.startTime.endsWith('Z') ? h.startTime : h.startTime + 'Z'), 'MMM d, h:mm a')}
+                            {format(new Date(h.startTime), 'MMM d, h:mm a')}
                             {h.endTime && (
-                                <span className="ml-1 text-red-400">– {format(new Date(h.endTime.endsWith('Z') ? h.endTime : h.endTime + 'Z'), 'h:mm a')}</span>
+                                <span className="ml-1 text-red-400">– {format(new Date(h.endTime), 'h:mm a')}</span>
                             )}
                         </p>
                     </div>
@@ -339,7 +339,7 @@ export const HuddleDetail: React.FC = () => {
                                 <Calendar size={14} /> Starts
                             </span>
                             <span className="theme-text font-medium">
-                                {format(new Date(h.startTime.endsWith('Z') ? h.startTime : h.startTime + 'Z'), 'EEE, MMM d · h:mm a')} - {format(new Date(h.endTime.endsWith('Z') ? h.endTime : h.endTime + 'Z'), 'h:mm a')}
+                                {format(new Date(h.startTime), 'EEE, MMM d · h:mm a')} – {format(new Date(h.endTime), 'h:mm a')}
                             </span>
                         </div>
                         <div className="flex items-center justify-between text-sm">

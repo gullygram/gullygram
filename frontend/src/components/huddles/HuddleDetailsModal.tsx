@@ -92,7 +92,7 @@ export const HuddleDetailsModal: React.FC<HuddleDetailsModalProps> = ({
                         <div className="flex flex-col">
                             <span className="text-gray-500">⏰ Time</span>
                             <span className="font-medium text-gray-800">
-                                {format(new Date(huddle.startTime.endsWith('Z') ? huddle.startTime : huddle.startTime + 'Z'), 'MMM d, h:mm a')} - {format(new Date(huddle.endTime?.endsWith('Z') ? huddle.endTime : (huddle.endTime ? huddle.endTime + 'Z' : new Date().toISOString())), 'h:mm a')}
+                                {format(new Date(huddle.startTime), 'MMM d, h:mm a')} - {huddle.endTime ? format(new Date(huddle.endTime), 'h:mm a') : '--'}
                             </span>
                             <span className="text-xs text-gray-500">
                                 until {format(new Date(huddle.endTime), 'h:mm a')}
