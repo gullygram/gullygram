@@ -14,6 +14,19 @@ const Notifications: React.FC = () => {
         loadNotifications();
     }, [page]);
 
+    // Auto-clear badge when page is opened
+    useEffect(() => {
+        const markAllSeen = async () => {
+            try {
+                await notificationService.markAllAsRead();
+                window.dispatchEvent(new Event('notification_all_read'));
+            } catch (e) {
+                console.error('Error auto-marking notifications as read', e);
+            }
+        };
+        markAllSeen();
+    }, []);
+
     const loadNotifications = async () => {
         try {
             setLoading(true);
