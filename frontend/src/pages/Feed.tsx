@@ -269,13 +269,18 @@ export const Feed: React.FC = () => {
 
     // --- Huddle Query (Map View) ---
     const {
-        data: huddlesData,
+        data: huddlesRaw,
         isLoading: isLoadingHuddles
     } = useQuery({
         queryKey: ['huddles', coords, radius],
         queryFn: () => huddleService.getNearbyHuddles(coords!.lat, coords!.lon, radius),
         enabled: !!coords && feedTab === 'huddle',
+        refetchInterval: 60 * 1000,
     });
+    // Client-side filter: remove huddles whose endTime has already passed
+    // new Date(h.endTime) interprets the naive datetime string as local IST time,
+    // which is correct since the frontend also saves time in local IST.
+    const huddlesData = huddlesRaw?.filter(h => !h.endTime || new Date(h.endTime) > new Date());
 
     // --- Circles Query ---
     const { data: myCircles, isLoading: isLoadingCircles } = useQuery({
@@ -510,6 +515,8 @@ export const Feed: React.FC = () => {
                             {feedResponse.items.map((item, index) => {
                                 if (item.type === 'HUDDLE') {
                                     const huddle = item.payload as Huddle;
+                                    // Skip expired huddles (timezone-safe client check)
+                                    if (huddle.endTime && new Date(huddle.endTime) <= new Date()) return null;
                                     const isHighlighted = item.score > 50;
                                     const matchesInterests = item.score > 30;
                                     return (
