@@ -60,8 +60,7 @@ export const PostCard: React.FC<PostCardProps> = ({ post }) => {
         return `${distanceKm.toFixed(1)}km away`;
     };
 
-    // Ensure we handle UTC correctly. If string lacks 'Z', we assume it's UTC.
-    const date = new Date(post.createdAt.endsWith('Z') ? post.createdAt : post.createdAt + 'Z');
+    const date = new Date(post.createdAt);
     const timeAgo = formatDistanceToNow(date, { addSuffix: true });
 
     // Determine what name to show

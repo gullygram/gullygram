@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import notificationService, { NotificationResponse } from '../services/notificationService';
-import { Bell, Clock, UserPlus, Heart, MessageCircle } from 'lucide-react';
+import { Bell, Clock, UserPlus, Heart, MessageCircle, Zap } from 'lucide-react';
 
 const Notifications: React.FC = () => {
     const [notifications, setNotifications] = useState<NotificationResponse[]>([]);
@@ -68,6 +68,11 @@ const Notifications: React.FC = () => {
                     navigate('/messages');
                 }
                 break;
+            case 'HUDDLE_NEARBY':
+                if (notification.entityId) {
+                    navigate(`/huddles/${notification.entityId}`);
+                }
+                break;
             default:
                 break;
         }
@@ -94,6 +99,8 @@ const Notifications: React.FC = () => {
                 return <MessageCircle className="w-6 h-6 text-green-500" />;
             case 'NEW_MESSAGE':
                 return <Bell className="w-6 h-6 text-purple-500" />;
+            case 'HUDDLE_NEARBY':
+                return <Zap className="w-6 h-6 text-yellow-500 fill-yellow-500" />;
             default:
                 return <Bell className="w-6 h-6 text-gray-500" />;
         }
@@ -101,8 +108,7 @@ const Notifications: React.FC = () => {
 
     const getTimeAgo = (timestamp: string) => {
         const now = new Date();
-        const timeStr = timestamp.endsWith('Z') ? timestamp : timestamp + 'Z';
-        const time = new Date(timeStr);
+        const time = new Date(timestamp);
         const seconds = Math.floor((now.getTime() - time.getTime()) / 1000);
 
         if (seconds < 60) return 'just now';

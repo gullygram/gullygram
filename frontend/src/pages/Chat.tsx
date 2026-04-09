@@ -198,7 +198,7 @@ export const Chat: React.FC = () => {
 
 // ── Date Separator ────────────────────────────────────────────────────────────
 const DateSeparator: React.FC<{ date: string }> = ({ date }) => {
-    const d = new Date(date.endsWith('Z') ? date : date + 'Z');
+    const d = new Date(date);
     const label = isToday(d) ? 'Today' : isYesterday(d) ? 'Yesterday' : format(d, 'MMM d, yyyy');
     return (
         <div className="flex items-center gap-3 py-3">
@@ -213,7 +213,7 @@ const DateSeparator: React.FC<{ date: string }> = ({ date }) => {
 
 // ── Message Bubble ────────────────────────────────────────────────────────────
 const MessageBubble: React.FC<{ message: any; isDark: boolean }> = ({ message, isDark }) => {
-    const dateObj = new Date(message.createdAt.endsWith('Z') ? message.createdAt : message.createdAt + 'Z');
+    const dateObj = new Date(message.createdAt);
     const time = format(dateObj, 'h:mm a');
 
     return (
