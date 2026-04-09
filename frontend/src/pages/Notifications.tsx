@@ -34,14 +34,17 @@ const Notifications: React.FC = () => {
     const handleNotificationClick = async (notification: NotificationResponse) => {
         // Mark as read
         if (!notification.isRead) {
+            // Optimistically update local state
+            setNotifications(prev =>
+                prev.map(n => n.id === notification.id ? { ...n, isRead: true } : n)
+            );
+            window.dispatchEvent(new Event('notification_read'));
+
             try {
                 await notificationService.markAsRead(notification.id);
-                setNotifications(prev =>
-                    prev.map(n => n.id === notification.id ? { ...n, isRead: true } : n)
-                );
-                window.dispatchEvent(new Event('notification_read'));
             } catch (error) {
                 console.error('Error marking as read:', error);
+                // Rollback if needed (optional, usually silent is better for UX)
             }
         }
 
