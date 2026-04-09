@@ -44,6 +44,9 @@ export const BottomNav: React.FC = () => {
         };
         window.addEventListener('notification_read', handleRead);
         window.addEventListener('notification_all_read', handleAllRead);
+        
+        // Refresh count whenever user navigates (covers case of landing on notifications)
+        loadUnreadCount();
 
         return () => {
             window.removeEventListener('notification_read', handleRead);
