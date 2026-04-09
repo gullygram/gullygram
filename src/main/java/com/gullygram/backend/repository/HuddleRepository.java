@@ -23,6 +23,6 @@ public interface HuddleRepository extends JpaRepository<Huddle, UUID> {
     @Query("SELECT h FROM Huddle h WHERE h.endTime < :now AND h.status = 'OPEN'")
     List<Huddle> findExpiredHuddles(@Param("now") LocalDateTime now);
 
-    @Query("SELECT h FROM Huddle h WHERE h.status = 'OPEN' AND (LOWER(h.title) LIKE LOWER(CONCAT('%', :query, '%')) OR LOWER(h.description) LIKE LOWER(CONCAT('%', :query, '%'))) ORDER BY h.startTime ASC")
+    @Query("SELECT h FROM Huddle h WHERE h.status = 'OPEN' AND h.endTime > CURRENT_TIMESTAMP AND (LOWER(h.title) LIKE LOWER(CONCAT('%', :query, '%')) OR LOWER(h.description) LIKE LOWER(CONCAT('%', :query, '%'))) ORDER BY h.startTime ASC")
     List<Huddle> searchHuddles(@Param("query") String query);
 }

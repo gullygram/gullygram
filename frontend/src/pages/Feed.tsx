@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { RefreshCw, Loader, MapPin, Clock, Users, ChevronDown, Star } from 'lucide-react';
 import { feedService, FeedResponse, Huddle, Circle, ProofStats } from '@/services/feedService';
+import { format } from 'date-fns';
 import { huddleService } from '@/services/huddleService';
 import { circleService } from '@/services/circleService';
 import { interestService } from '@/services/interestService';
@@ -79,20 +80,26 @@ const HuddleCard: React.FC<{
             </h3>
 
             {/* Meta row */}
-            <div className="flex items-center gap-3 text-sm theme-text-sec mb-2">
-                <div className="flex items-center gap-1">
-                    <Clock size={13} className={isUrgent ? 'text-red-400' : 'theme-text-mut'} />
-                    <span className={isUrgent ? 'text-red-400 font-semibold' : ''}>
-                        {getTimeUntil(huddle.startTime)}
-                    </span>
+            <div className="flex flex-col gap-1 mb-3">
+                <div className="flex flex-wrap items-center gap-2 text-sm theme-text-sec">
+                    <div className="flex items-center gap-1">
+                        <Clock size={13} className={isUrgent ? 'text-red-400' : 'theme-text-mut'} />
+                        <span className={isUrgent ? 'text-red-400 font-semibold' : ''}>
+                            {getTimeUntil(huddle.startTime)}
+                        </span>
+                    </div>
+                    <span className="theme-text-mut">·</span>
+                    <div className="flex items-center gap-1">
+                        <MapPin size={13} className="theme-text-mut" />
+                        <span>{huddle.distanceKm ? huddle.distanceKm.toFixed(1) : '?'}km away</span>
+                    </div>
                 </div>
-                <span className="theme-text-mut">·</span>
-                <div className="flex items-center gap-1">
-                    <MapPin size={13} className="theme-text-mut" />
-                    <span>{huddle.distanceKm ? huddle.distanceKm.toFixed(1) : '?'}km away</span>
+                {/* End time */}
+                <div className="flex items-center gap-1 mt-0.5 text-[10px] sm:text-xs font-semibold theme-text-mut whitespace-nowrap overflow-hidden text-ellipsis">
+                    <Clock className="w-3 h-3 flex-shrink-0" />
+                    <span>Ends {format(new Date(huddle.endTime && huddle.endTime.endsWith('Z') ? huddle.endTime : (huddle.endTime ? huddle.endTime + 'Z' : new Date().toISOString())), 'h:mm a')}</span>
                 </div>
             </div>
-
             {/* Spots + Host */}
             <div className="flex items-center gap-3 text-sm theme-text-sec mb-4">
                 <div className="flex items-center gap-1">
@@ -133,7 +140,7 @@ const HuddleCard: React.FC<{
                     </button>
                 )}
             </div>
-        </div>
+        </div >
     );
 };
 
