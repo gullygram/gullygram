@@ -187,7 +187,7 @@ const Search: React.FC = () => {
                                         key={circle.id}
                                         className="p-4 text-left rounded-xl transition-colors cursor-pointer group"
                                         style={{ backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-subtle)' }}
-                                        onClick={() => navigate(`/circle/${circle.id}`)}
+                                        onClick={() => navigate(`/circles/${circle.id}`)}
                                     >
                                         <div className="flex items-start justify-between">
                                             <div>
@@ -225,7 +225,7 @@ const Search: React.FC = () => {
                                         key={huddle.id}
                                         className="p-4 text-left rounded-xl transition-all cursor-pointer group relative overflow-hidden"
                                         style={{ backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-subtle)' }}
-                                        onClick={() => navigate(`/huddle/${huddle.id}`)}
+                                        onClick={() => navigate(`/huddles/${huddle.id}`)}
                                     >
                                         <h3 className="text-xl font-bold theme-text transition-colors mb-2 pr-4">{huddle.title}</h3>
 
