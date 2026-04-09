@@ -83,6 +83,9 @@ export const PushNotificationListener: React.FC = () => {
                         case 'POST_COMMENT':
                             navigate(entityId ? `/post/${entityId}` : '/notifications');
                             break;
+                        case 'HUDDLE_NEARBY':
+                            navigate(entityId ? `/huddles/${entityId}` : '/notifications');
+                            break;
                         default:
                             navigate('/notifications');
                             break;

@@ -95,7 +95,7 @@ export const Chat: React.FC = () => {
                 className="sticky top-0 z-20"
                 style={{ backgroundColor: 'var(--bg-surface)', borderBottom: '1px solid var(--border-subtle)' }}
             >
-                <div className="max-w-2xl mx-auto px-4 py-3 flex items-center gap-3">
+                <div className="max-w-2xl mx-auto px-4 pb-3 flex items-center gap-3" style={{ paddingTop: 'calc(var(--safe-area-top, 0px) + 0.75rem)' }}>
                     <button
                         onClick={() => navigate('/messages')}
                         className="hover:opacity-70 transition-opacity shrink-0"
