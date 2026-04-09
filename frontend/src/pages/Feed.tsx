@@ -97,7 +97,7 @@ const HuddleCard: React.FC<{
                 {/* End time */}
                 <div className="flex items-center gap-1 mt-0.5 text-[10px] sm:text-xs font-semibold theme-text-mut whitespace-nowrap overflow-hidden text-ellipsis">
                     <Clock className="w-3 h-3 flex-shrink-0" />
-                    <span>Ends {format(new Date(huddle.endTime && huddle.endTime.endsWith('Z') ? huddle.endTime : (huddle.endTime ? huddle.endTime + 'Z' : new Date().toISOString())), 'h:mm a')}</span>
+                    <span>Ends {huddle.endTime ? format(new Date(huddle.endTime), 'h:mm a') : '--'}</span>
                 </div>
             </div>
             {/* Spots + Host */}
