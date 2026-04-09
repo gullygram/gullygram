@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X, MapPin, Users, Clock, Zap } from 'lucide-react';
-import { format, addHours, addMinutes } from 'date-fns';
 import { useLocationStore } from '@/store/locationStore';
 import { huddleService } from '@/services/huddleService';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -14,14 +13,20 @@ interface CreateHuddleModalProps {
     circleName?: string;
 }
 
-type TimeOption = 'NOW' | '1H' | 'TONIGHT' | 'TOMORROW';
 
 export const CreateHuddleModal: React.FC<CreateHuddleModalProps> = ({ isOpen, onClose, circleId, circleName }) => {
     const { coords, addressLabel } = useLocationStore();
     const queryClient = useQueryClient();
 
     const [title, setTitle] = useState('');
-    const [selectedTime, setSelectedTime] = useState<TimeOption>('NOW');
+    const getLocalDatetimePattern = (d: Date) => {
+        const date = new Date(d);
+        const offset = date.getTimezoneOffset() * 60000;
+        return new Date(date.getTime() - offset).toISOString().slice(0, 16);
+    };
+
+    const [startTimeState, setStartTimeState] = useState<string>(getLocalDatetimePattern(new Date()));
+    const [endTimeState, setEndTimeState] = useState<string>(getLocalDatetimePattern(new Date(Date.now() + 2 * 60 * 60 * 1000)));
     const [squadSize, setSquadSize] = useState(5);
     const [womenOnly, setWomenOnly] = useState(false);
     const [friendsOfFriends, setFriendsOfFriends] = useState(true);
@@ -31,37 +36,8 @@ export const CreateHuddleModal: React.FC<CreateHuddleModalProps> = ({ isOpen, on
         mutationFn: async () => {
             if (!coords) throw new Error("Location not found");
 
-            const now = new Date();
-            let startTime = new Date(now);
-            let endTime = new Date(now);
-
-            switch (selectedTime) {
-                case 'NOW':
-                    startTime = new Date(now.getTime() + 2 * 60000);
-                    endTime.setHours(startTime.getHours() + 2);
-                    break;
-                case '1H':
-                    startTime.setHours(now.getHours() + 1);
-                    endTime.setHours(startTime.getHours() + 2);
-                    break;
-                case 'TONIGHT':
-                    startTime.setHours(20, 0, 0, 0);
-                    if (now.getHours() >= 20) startTime.setDate(now.getDate() + 1);
-                    endTime = new Date(startTime);
-                    endTime.setHours(startTime.getHours() + 3);
-                    break;
-                case 'TOMORROW':
-                    startTime.setDate(now.getDate() + 1);
-                    startTime.setHours(10, 0, 0, 0);
-                    endTime = new Date(startTime);
-                    endTime.setHours(startTime.getHours() + 2);
-                    break;
-            }
-
-            const toLocalISOString = (date: Date) => {
-                const offset = date.getTimezoneOffset() * 60000;
-                return new Date(date.getTime() - offset).toISOString().split('.')[0];
-            };
+            const finalStart = startTimeState.length === 16 ? startTimeState + ':00' : startTimeState;
+            const finalEnd = endTimeState.length === 16 ? endTimeState + ':00' : endTimeState;
 
             return huddleService.createHuddle({
                 title,
@@ -69,8 +45,8 @@ export const CreateHuddleModal: React.FC<CreateHuddleModalProps> = ({ isOpen, on
                 lat: coords.lat,
                 lon: coords.lon,
                 locationName: addressLabel || 'Current Location',
-                startTime: toLocalISOString(startTime),
-                endTime: toLocalISOString(endTime),
+                startTime: finalStart,
+                endTime: finalEnd,
                 maxParticipants: squadSize,
                 genderFilter: womenOnly ? 'WOMEN_ONLY' : 'EVERYONE',
                 ...(circleId ? { circleId } : {}),
@@ -98,32 +74,7 @@ export const CreateHuddleModal: React.FC<CreateHuddleModalProps> = ({ isOpen, on
 
     if (!isOpen) return null;
 
-    const _now = new Date();
-    const _tonightStart = new Date(_now);
-    _tonightStart.setHours(20, 0, 0, 0);
-    if (_now.getHours() >= 20) _tonightStart.setDate(_now.getDate() + 1);
-    const _tomorrowStart = new Date(_now);
-    _tomorrowStart.setDate(_now.getDate() + 1);
-    _tomorrowStart.setHours(10, 0, 0, 0);
 
-    const timeLabels: Record<TimeOption, { label: string; sub: string }> = {
-        NOW: {
-            label: '⚡ Now',
-            sub: `${format(addMinutes(_now, 2), 'h:mm')} – ${format(addHours(addMinutes(_now, 2), 2), 'h:mm a')} · 2 hrs`,
-        },
-        '1H': {
-            label: '🕐 In 1 Hour',
-            sub: `${format(addHours(_now, 1), 'h:mm')} – ${format(addHours(_now, 3), 'h:mm a')} · 2 hrs`,
-        },
-        TONIGHT: {
-            label: '🌙 Tonight',
-            sub: `${format(_tonightStart, 'h:mm a')} – ${format(addHours(_tonightStart, 3), 'h:mm a')} · 3 hrs`,
-        },
-        TOMORROW: {
-            label: '☀️ Tomorrow',
-            sub: `${format(_tomorrowStart, 'h:mm a')} – ${format(addHours(_tomorrowStart, 2), 'h:mm a')} · 2 hrs`,
-        },
-    };
 
     return createPortal(
         <>
@@ -201,22 +152,29 @@ export const CreateHuddleModal: React.FC<CreateHuddleModalProps> = ({ isOpen, on
                                 <label className="block text-sm font-semibold theme-text-sec mb-3 uppercase tracking-wider flex items-center gap-2">
                                     <Clock className="w-4 h-4" /> When
                                 </label>
-                                <div className="space-y-2">
-                                    {(['NOW', '1H', 'TONIGHT', 'TOMORROW'] as TimeOption[]).map((opt) => (
-                                        <button
-                                            key={opt}
-                                            onClick={() => setSelectedTime(opt)}
-                                            className="w-full flex items-center justify-between px-4 py-3 rounded-xl text-sm font-medium transition-all text-left"
-                                            style={{
-                                                backgroundColor: selectedTime === opt ? 'var(--badge-bg)' : 'var(--bg-input)',
-                                                border: selectedTime === opt ? '2px solid var(--accent)' : '1px solid var(--border-subtle)',
-                                                color: selectedTime === opt ? 'var(--accent)' : 'var(--text-primary)',
-                                            }}
-                                        >
-                                            <span className="font-bold">{timeLabels[opt].label}</span>
-                                            <span className="theme-text-mut text-xs">{timeLabels[opt].sub}</span>
-                                        </button>
-                                    ))}
+                                <div className="space-y-4">
+                                    {/* Start Time Input */}
+                                    <div>
+                                        <label className="block text-xs font-semibold theme-text-mut mb-1">Start Time</label>
+                                        <input
+                                            type="datetime-local"
+                                            className="w-full px-4 py-3 rounded-xl text-sm font-medium transition-all"
+                                            style={{ backgroundColor: 'var(--bg-input)', border: '1px solid var(--border-subtle)', color: 'var(--text-primary)' }}
+                                            value={startTimeState}
+                                            onChange={(e) => setStartTimeState(e.target.value)}
+                                        />
+                                    </div>
+                                    {/* End Time Input */}
+                                    <div>
+                                        <label className="block text-xs font-semibold theme-text-mut mb-1">End Time</label>
+                                        <input
+                                            type="datetime-local"
+                                            className="w-full px-4 py-3 rounded-xl text-sm font-medium transition-all"
+                                            style={{ backgroundColor: 'var(--bg-input)', border: '1px solid var(--border-subtle)', color: 'var(--text-primary)' }}
+                                            value={endTimeState}
+                                            onChange={(e) => setEndTimeState(e.target.value)}
+                                        />
+                                    </div>
                                 </div>
                             </div>
 
