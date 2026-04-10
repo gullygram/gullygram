@@ -9,6 +9,21 @@ import { useMessageStore } from '@/store/messageStore';
 import { useThemeStore } from '@/store/themeStore';
 import { useAuthStore } from '@/store/authStore';
 
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function toUTC(raw: string): Date {
+    return new Date(raw.includes('Z') || raw.includes('+') ? raw : raw + 'Z');
+}
+
+function presenceLabel(lastActiveAt: string | undefined): { isOnline: boolean; label: string } {
+    if (!lastActiveAt) return { isOnline: false, label: '' };
+    const diffMin = Math.floor((Date.now() - toUTC(lastActiveAt).getTime()) / 60000);
+    if (diffMin < 2)    return { isOnline: true,  label: 'Online' };
+    if (diffMin < 60)   return { isOnline: false, label: `Active ${diffMin}m ago` };
+    if (diffMin < 1440) return { isOnline: false, label: `Active ${Math.floor(diffMin / 60)}h ago` };
+    return { isOnline: false, label: `Active ${Math.floor(diffMin / 1440)}d ago` };
+}
+
+// ── Chat page ─────────────────────────────────────────────────────────────────
 export const Chat: React.FC = () => {
     const { conversationId } = useParams<{ conversationId: string }>();
     const navigate = useNavigate();
@@ -19,29 +34,22 @@ export const Chat: React.FC = () => {
 
     const [messageText, setMessageText] = useState('');
     const { sendMessage } = useWebSocket();
-    const {
-        activeMessages,
-        setActiveMessages,
-        setActiveConversation,
-        markConversationAsRead,
-    } = useMessageStore();
+    const { activeMessages, setActiveMessages, setActiveConversation, markConversationAsRead } = useMessageStore();
 
     const { data: conversation, isLoading } = useQuery({
         queryKey: ['conversation', conversationId],
         queryFn: async () => {
             const data = await messageService.getConversationDetails(conversationId!);
-            const mappedMessages = data.messages.map(m => ({
+            const mapped = data.messages.map(m => ({
                 id: m.id,
                 conversationId: m.conversationId,
                 senderId: m.senderId,
                 content: m.content,
                 readAt: m.readAt,
                 createdAt: m.createdAt,
-                // Use backend flag if present; fallback to senderId comparison
                 isMine: m.isMine != null ? m.isMine : String(m.senderId) === String(currentUserId),
             }));
-            // Reverse: backend returns newest-first (DESC), chat needs oldest-first
-            setActiveMessages([...mappedMessages].reverse());
+            setActiveMessages([...mapped].reverse());
             return data;
         },
         enabled: !!conversationId,
@@ -63,11 +71,8 @@ export const Chat: React.FC = () => {
         const content = messageText.trim();
         if (content && !isSending && conversation) {
             setIsSending(true);
-            const success = sendMessage('/app/chat.send', {
-                recipientId: conversation.otherUser.userId,
-                content,
-            });
-            if (success) setMessageText('');
+            const ok = sendMessage('/app/chat.send', { recipientId: conversation.otherUser.userId, content });
+            if (ok) setMessageText('');
             setIsSending(false);
         }
     };
@@ -75,6 +80,10 @@ export const Chat: React.FC = () => {
     useEffect(() => {
         messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }, [activeMessages]);
+
+    // ── presence ──
+    const otherUser = conversation?.otherUser as any;
+    const { isOnline, label: presenceTxt } = presenceLabel(otherUser?.lastActiveAt);
 
     if (isLoading) {
         return (
@@ -92,125 +101,180 @@ export const Chat: React.FC = () => {
         );
     }
 
+    // Glass tints per theme
+    const glassBg  = isDark ? 'rgba(10, 10, 18, 0.72)' : 'rgba(255, 255, 255, 0.82)';
+    const inputBg  = isDark ? 'rgba(255,255,255,0.06)'  : 'rgba(59, 130, 246, 0.06)';
+    const inputBorder = isDark ? '1px solid rgba(255,255,255,0.10)' : '1px solid rgba(59,130,246,0.18)';
+
     return (
         <div className="min-h-screen flex flex-col" style={{ backgroundColor: 'var(--bg-base)' }}>
-            {/* ── Header ── */}
+
+            {/* ── Glassmorphism Header ── */}
             <div
-                className="sticky top-0 z-20 backdrop-blur-md"
-                style={{ backgroundColor: 'var(--bg-surface)', borderBottom: '1px solid var(--border-subtle)', opacity: 0.98 }}
+                className="sticky top-0 z-20"
+                style={{
+                    backdropFilter: 'blur(20px) saturate(180%)',
+                    WebkitBackdropFilter: 'blur(20px) saturate(180%)',
+                    backgroundColor: glassBg,
+                    borderBottom: isDark
+                        ? '1px solid rgba(255,255,255,0.07)'
+                        : '1px solid rgba(59,130,246,0.12)',
+                    boxShadow: isDark
+                        ? '0 4px 24px rgba(0,0,0,0.45)'
+                        : '0 2px 16px rgba(59,130,246,0.08)',
+                }}
             >
-                <div className="max-w-2xl mx-auto px-4 pb-3 flex items-center gap-3" style={{ paddingTop: 'calc(var(--safe-area-top, 0px) + 0.75rem)' }}>
+                <div
+                    className="max-w-2xl mx-auto px-4 pb-3 flex items-center gap-3"
+                    style={{ paddingTop: 'calc(var(--safe-area-top, 0px) + 0.75rem)' }}
+                >
+                    {/* Back button */}
                     <button
                         onClick={() => navigate('/messages')}
-                        className="hover:opacity-70 transition-opacity shrink-0 w-10 h-10 flex items-center justify-center rounded-full"
-                        style={{ color: 'var(--text-muted)', backgroundColor: 'var(--bg-input)' }}
+                        className="shrink-0 w-9 h-9 flex items-center justify-center rounded-full transition-all active:scale-90"
+                        style={{
+                            backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(59,130,246,0.08)',
+                            color: 'var(--text-secondary)',
+                        }}
                     >
-                        <ArrowLeft className="w-5 h-5" />
+                        <ArrowLeft className="w-[18px] h-[18px]" />
                     </button>
 
+                    {/* Avatar + name row */}
                     <div
-                        className="flex items-center gap-3 cursor-pointer flex-1"
+                        className="flex items-center gap-3 cursor-pointer flex-1 min-w-0"
                         onClick={() => navigate(`/user/${conversation.otherUser.userId}`)}
                     >
-                        <div className="relative">
-                            {conversation.otherUser.avatarUrl ? (
-                                <img
-                                    src={conversation.otherUser.avatarUrl}
-                                    alt={conversation.otherUser.alias}
-                                    className="w-10 h-10 rounded-full object-cover border border-white/10"
-                                />
-                            ) : (
-                                <div
-                                    className="w-10 h-10 rounded-full flex items-center justify-center font-bold text-base"
-                                    style={{ backgroundColor: 'var(--badge-bg)', color: 'var(--accent)' }}
-                                >
-                                    {conversation.otherUser.alias[0]?.toUpperCase()}
-                                </div>
-                            )}
-                            {(() => {
-                                const lastActive = (conversation.otherUser as any).lastActiveAt;
-                                if (!lastActive) return null;
-                                const t = new Date(lastActive.includes('Z') || lastActive.includes('+') ? lastActive : lastActive + 'Z');
-                                const isOnline = (Date.now() - t.getTime()) < 120000;
-                                if (isOnline) return <div className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-green-500 rounded-full border-2" style={{ borderColor: 'var(--bg-surface)' }} />;
-                                return null;
-                            })()}
+                        {/* Avatar with online ring */}
+                        <div className="relative shrink-0">
+                            <div
+                                className="rounded-full p-[2px]"
+                                style={{
+                                    background: isOnline
+                                        ? 'linear-gradient(135deg, #22c55e, #16a34a)'
+                                        : isDark ? 'rgba(255,255,255,0.12)' : 'rgba(59,130,246,0.15)',
+                                }}
+                            >
+                                {conversation.otherUser.avatarUrl ? (
+                                    <img
+                                        src={conversation.otherUser.avatarUrl}
+                                        alt={conversation.otherUser.alias}
+                                        className="w-9 h-9 rounded-full object-cover block"
+                                        style={{ border: `2px solid ${isDark ? '#0a0a12' : '#fff'}` }}
+                                    />
+                                ) : (
+                                    <div
+                                        className="w-9 h-9 rounded-full flex items-center justify-center font-bold text-sm"
+                                        style={{
+                                            backgroundColor: 'var(--badge-bg)',
+                                            color: 'var(--accent)',
+                                            border: `2px solid ${isDark ? '#0a0a12' : '#fff'}`,
+                                        }}
+                                    >
+                                        {conversation.otherUser.alias[0]?.toUpperCase()}
+                                    </div>
+                                )}
+                            </div>
                         </div>
-                        <div>
-                            <h1 className="text-base font-bold leading-tight" style={{ color: 'var(--text-primary)' }}>
+
+                        {/* Name + presence */}
+                        <div className="min-w-0">
+                            <h1 className="text-[15px] font-bold leading-tight truncate" style={{ color: 'var(--text-primary)' }}>
                                 {conversation.otherUser.alias}
                             </h1>
-                            {(() => {
-                                const lastActive = (conversation.otherUser as any).lastActiveAt;
-                                if (!lastActive) return (
-                                    <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>tap to view profile</span>
-                                );
-                                const t = new Date(lastActive.includes('Z') || lastActive.includes('+') ? lastActive : lastActive + 'Z');
-                                const diffMs = Date.now() - t.getTime();
-                                const diffMin = Math.floor(diffMs / 60000);
-                                if (diffMin < 2) return <span className="text-[10px] font-bold text-green-500">Online</span>;
-                                const label = diffMin < 60 ? `${diffMin}m ago` : diffMin < 1440 ? `${Math.floor(diffMin / 60)}h ago` : `${Math.floor(diffMin / 1440)}d ago`;
-                                return <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>Active {label}</span>;
-                            })()}
+                            <div className="flex items-center gap-1 mt-[1px]">
+                                {isOnline && (
+                                    <span className="w-1.5 h-1.5 rounded-full bg-green-500 inline-block" />
+                                )}
+                                <span
+                                    className="text-[11px] font-medium"
+                                    style={{ color: isOnline ? '#22c55e' : 'var(--text-muted)' }}
+                                >
+                                    {presenceTxt || 'tap to view profile'}
+                                </span>
+                            </div>
                         </div>
                     </div>
                 </div>
             </div>
 
-            {/* ── Messages ── */}
-            <div className="flex-1 overflow-y-auto max-w-2xl mx-auto w-full px-4 py-6 scroll-smooth">
+            {/* ── Messages area ── */}
+            <div className="flex-1 overflow-y-auto max-w-2xl mx-auto w-full px-4 py-4 scroll-smooth">
                 {activeMessages.length > 0 ? (
                     activeMessages.map((message, index) => {
                         const prev = activeMessages[index - 1];
-                        const showDateSep =
-                            !prev || !isSameDay(new Date(message.createdAt.includes('Z') || message.createdAt.includes('+') ? message.createdAt : message.createdAt + 'Z'), 
-                                              new Date(prev.createdAt.includes('Z') || prev.createdAt.includes('+') ? prev.createdAt : prev.createdAt + 'Z'));
+                        const showDateSep = !prev || !isSameDay(toUTC(message.createdAt), toUTC(prev.createdAt));
                         return (
                             <React.Fragment key={message.id}>
-                                {showDateSep && <DateSeparator date={message.createdAt} />}
+                                {showDateSep && <DateSeparator date={message.createdAt} isDark={isDark} />}
                                 <MessageBubble message={message} isDark={isDark} />
                             </React.Fragment>
                         );
                     })
                 ) : (
                     <div
-                        className="text-center py-12 rounded-xl mt-6 backdrop-blur-sm"
-                        style={{ border: '1px dashed var(--border-subtle)', backgroundColor: 'var(--bg-input)' }}
+                        className="flex flex-col items-center justify-center gap-2 py-16 mt-6 rounded-2xl"
+                        style={{
+                            border: `1px dashed ${isDark ? 'rgba(255,255,255,0.1)' : 'rgba(59,130,246,0.2)'}`,
+                            backgroundColor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(59,130,246,0.03)',
+                        }}
                     >
+                        <span className="text-3xl">👋</span>
                         <p className="text-sm font-medium" style={{ color: 'var(--text-muted)' }}>
-                            No messages yet. Send a wave! 👋
+                            No messages yet. Say hello!
                         </p>
                     </div>
                 )}
-                <div ref={messagesEndRef} className="h-4" />
+                <div ref={messagesEndRef} className="h-2" />
             </div>
 
-            {/* ── Input ── */}
+            {/* ── Glassmorphism Input bar ── */}
             <div
-                className="sticky bottom-0 z-20 pb-safe shadow-2xl"
-                style={{ backgroundColor: 'var(--bg-surface)', borderTop: '1px solid var(--border-subtle)' }}
+                className="sticky bottom-0 z-20"
+                style={{
+                    backdropFilter: 'blur(20px) saturate(180%)',
+                    WebkitBackdropFilter: 'blur(20px) saturate(180%)',
+                    backgroundColor: glassBg,
+                    borderTop: isDark
+                        ? '1px solid rgba(255,255,255,0.07)'
+                        : '1px solid rgba(59,130,246,0.12)',
+                }}
             >
-                <form onSubmit={handleSend} className="max-w-2xl mx-auto px-4 py-4">
-                    <div className="flex gap-2 items-center bg-input p-1 rounded-3xl" style={{ backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'var(--bg-input)' }}>
+                <form onSubmit={handleSend} className="max-w-2xl mx-auto px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]">
+                    <div
+                        className="flex items-center gap-2 rounded-3xl px-2 py-1.5 transition-all"
+                        style={{
+                            backgroundColor: inputBg,
+                            border: inputBorder,
+                            boxShadow: isDark
+                                ? '0 2px 12px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.04)'
+                                : '0 2px 12px rgba(59,130,246,0.08), inset 0 1px 0 rgba(255,255,255,0.8)',
+                        }}
+                    >
                         <input
                             type="text"
                             value={messageText}
                             onChange={(e) => setMessageText(e.target.value)}
-                            placeholder="Type a message..."
+                            placeholder="Type a message…"
                             maxLength={2000}
-                            className="flex-1 px-4 py-2.5 bg-transparent text-sm focus:outline-none"
+                            className="flex-1 px-3 py-2 bg-transparent text-[14px] focus:outline-none placeholder:opacity-50"
                             style={{ color: 'var(--text-primary)' }}
                         />
                         <button
                             type="submit"
                             disabled={!messageText.trim() || isSending}
-                            className="w-10 h-10 rounded-full flex items-center justify-center transition-all button-press shrink-0 shadow-lg"
-                            style={{ 
-                                backgroundColor: messageText.trim() ? 'var(--accent)' : 'var(--bg-hover)', 
-                                color: messageText.trim() ? 'white' : 'var(--text-muted)' 
+                            className="shrink-0 w-9 h-9 rounded-full flex items-center justify-center transition-all active:scale-90 disabled:opacity-40"
+                            style={{
+                                background: messageText.trim()
+                                    ? `linear-gradient(135deg, var(--accent), var(--accent-hover))`
+                                    : isDark ? 'rgba(255,255,255,0.07)' : 'rgba(59,130,246,0.08)',
+                                color: messageText.trim() ? '#fff' : 'var(--text-muted)',
+                                boxShadow: messageText.trim()
+                                    ? '0 4px 12px rgba(var(--accent-rgb, 139,92,246), 0.4)'
+                                    : 'none',
                             }}
                         >
-                            <Send className="w-4 h-4" />
+                            <Send className="w-[15px] h-[15px]" />
                         </button>
                     </div>
                 </form>
@@ -220,61 +284,82 @@ export const Chat: React.FC = () => {
 };
 
 // ── Date Separator ────────────────────────────────────────────────────────────
-const DateSeparator: React.FC<{ date: string }> = ({ date }) => {
-    const d = new Date(date);
+const DateSeparator: React.FC<{ date: string; isDark: boolean }> = ({ date, isDark }) => {
+    const d = toUTC(date);
     const label = isToday(d) ? 'Today' : isYesterday(d) ? 'Yesterday' : format(d, 'MMM d, yyyy');
     return (
-        <div className="flex items-center gap-3 py-3">
-            <div className="flex-1 h-px" style={{ backgroundColor: 'var(--border-subtle)' }} />
-            <span className="text-[11px] font-semibold" style={{ color: 'var(--text-muted)' }}>
+        <div className="flex items-center gap-3 py-4">
+            <div className="flex-1 h-px" style={{ backgroundColor: isDark ? 'rgba(255,255,255,0.07)' : 'rgba(59,130,246,0.12)' }} />
+            <span
+                className="text-[10px] font-semibold tracking-wider uppercase px-2 py-0.5 rounded-full"
+                style={{
+                    color: 'var(--text-muted)',
+                    backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(59,130,246,0.07)',
+                }}
+            >
                 {label}
             </span>
-            <div className="flex-1 h-px" style={{ backgroundColor: 'var(--border-subtle)' }} />
+            <div className="flex-1 h-px" style={{ backgroundColor: isDark ? 'rgba(255,255,255,0.07)' : 'rgba(59,130,246,0.12)' }} />
         </div>
     );
 };
 
 // ── Message Bubble ────────────────────────────────────────────────────────────
 const MessageBubble: React.FC<{ message: any; isDark: boolean }> = ({ message, isDark }) => {
-    // Backend returns naive LocalDateTime (UTC). Append 'Z' so browser treats as UTC → displays in local IST.
-    const raw = message.createdAt as string;
-    const dateObj = new Date(raw.includes('Z') || raw.includes('+') ? raw : raw + 'Z');
-    const time = format(dateObj, 'h:mm a');
-
-    const isMine = message.isMine === true;
+    const dateObj = toUTC(message.createdAt as string);
+    const time    = format(dateObj, 'h:mm a');
+    const isMine  = message.isMine === true;
 
     return (
-        <div className={`flex w-full mb-1 ${isMine ? 'justify-end' : 'justify-start'}`}>
+        <div className={`flex w-full mb-1.5 ${isMine ? 'justify-end' : 'justify-start'}`}>
             <div
-                className="max-w-[75%] rounded-2xl px-3.5 py-2 shadow-sm"
+                className="max-w-[78%] min-w-[60px] rounded-2xl px-3.5 py-2.5"
                 style={
                     isMine
                         ? {
-                            backgroundColor: 'var(--accent)',
-                            color: 'white',
-                            borderBottomRightRadius: '4px',
+                            background: `linear-gradient(135deg, var(--accent) 0%, var(--accent-hover) 100%)`,
+                            color: '#fff',
+                            borderBottomRightRadius: '5px',
+                            boxShadow: isDark
+                                ? '0 2px 12px rgba(139,92,246,0.35)'
+                                : '0 2px 12px rgba(59,130,246,0.30)',
                         }
                         : {
-                            backgroundColor: isDark ? 'rgba(255,255,255,0.1)' : 'var(--bg-surface)',
+                            backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : '#fff',
                             color: 'var(--text-primary)',
-                            border: '1px solid var(--border-subtle)',
-                            borderBottomLeftRadius: '4px',
+                            border: isDark
+                                ? '1px solid rgba(255,255,255,0.09)'
+                                : '1px solid rgba(59,130,246,0.13)',
+                            borderBottomLeftRadius: '5px',
+                            boxShadow: isDark
+                                ? '0 1px 6px rgba(0,0,0,0.3)'
+                                : '0 1px 6px rgba(59,130,246,0.07)',
                         }
                 }
             >
+                {/* Message text */}
                 <p className="text-[15px] leading-snug break-words whitespace-pre-wrap">{message.content}</p>
-                {/* Timestamp sits naturally below the text — never clipped */}
-                <div className={`flex items-center gap-1 mt-0.5 ${isMine ? 'justify-end' : 'justify-start'}`}>
+
+                {/* Timestamp + read receipt — flows below text, never clips */}
+                <div className={`flex items-center gap-1 mt-1 ${isMine ? 'justify-end' : 'justify-start'}`}>
                     <span
-                        className="text-[10px]"
-                        style={{ color: isMine ? 'rgba(255,255,255,0.75)' : (isDark ? 'rgba(255,255,255,0.45)' : 'rgba(0,0,0,0.4)') }}
+                        className="text-[10px] leading-none"
+                        style={{
+                            color: isMine
+                                ? 'rgba(255,255,255,0.65)'
+                                : isDark ? 'rgba(255,255,255,0.35)' : 'rgba(0,0,0,0.35)',
+                        }}
                     >
                         {time}
                     </span>
                     {isMine && (
                         <span
-                            className="text-[10px]"
-                            style={{ color: message.readAt ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.55)' }}
+                            className="text-[11px] leading-none font-bold"
+                            style={{
+                                color: message.readAt
+                                    ? (isDark ? '#a78bfa' : '#3b82f6')
+                                    : 'rgba(255,255,255,0.5)',
+                            }}
                         >
                             {message.readAt ? '✓✓' : '✓'}
                         </span>
