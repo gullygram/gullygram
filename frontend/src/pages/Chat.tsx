@@ -37,7 +37,8 @@ export const Chat: React.FC = () => {
                 createdAt: m.createdAt,
                 isMine: m.isMine,
             }));
-            setActiveMessages(mappedMessages);
+            // Reverse: backend returns newest-first (DESC), chat needs oldest-first
+            setActiveMessages([...mappedMessages].reverse());
             return data;
         },
         enabled: !!conversationId,
@@ -126,9 +127,24 @@ export const Chat: React.FC = () => {
                             <h1 className="text-base font-bold leading-tight" style={{ color: 'var(--text-primary)' }}>
                                 {conversation.otherUser.alias}
                             </h1>
-                            <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
-                                tap to view profile
-                            </span>
+                            {(() => {
+                                const lastActive = (conversation.otherUser as any).lastActiveAt;
+                                if (!lastActive) return (
+                                    <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>tap to view profile</span>
+                                );
+                                const raw = lastActive as string;
+                                const t = new Date(raw.includes('Z') || raw.includes('+') ? raw : raw + 'Z');
+                                const diffMs = Date.now() - t.getTime();
+                                const diffMin = Math.floor(diffMs / 60000);
+                                const isOnline = diffMin < 2;
+                                const label = isOnline ? 'Online' : diffMin < 60 ? `Active ${diffMin}m ago` : diffMin < 1440 ? `Active ${Math.floor(diffMin / 60)}h ago` : `Active ${Math.floor(diffMin / 1440)}d ago`;
+                                return (
+                                    <span className="text-[10px] font-semibold flex items-center gap-1" style={{ color: isOnline ? '#22c55e' : 'var(--text-muted)' }}>
+                                        {isOnline && <span className="w-1.5 h-1.5 rounded-full bg-green-500 inline-block" />}
+                                        {label}
+                                    </span>
+                                );
+                            })()}
                         </div>
                     </div>
                 </div>
@@ -213,7 +229,10 @@ const DateSeparator: React.FC<{ date: string }> = ({ date }) => {
 
 // ── Message Bubble ────────────────────────────────────────────────────────────
 const MessageBubble: React.FC<{ message: any; isDark: boolean }> = ({ message, isDark }) => {
-    const dateObj = new Date(message.createdAt);
+    // Backend returns naive LocalDateTime (no timezone) stored in UTC on Render.com server
+    // Append 'Z' so browser treats it as UTC, then date-fns formats in local IST
+    const raw = message.createdAt as string;
+    const dateObj = new Date(raw.includes('Z') || raw.includes('+') ? raw : raw + 'Z');
     const time = format(dateObj, 'h:mm a');
 
     return (

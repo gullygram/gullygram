@@ -115,6 +115,13 @@ public class ProfileService {
         return buildProfileResponse(user, profile);
     }
 
+    public void updateHeartbeat(UUID userId) {
+        userProfileRepository.findByUserId(userId).ifPresent(profile -> {
+            profile.setLastActiveAt(java.time.LocalDateTime.now());
+            userProfileRepository.save(profile);
+        });
+    }
+
     private final UserRepository userRepository;
     private final UserProfileRepository userProfileRepository;
     private final RelationshipRepository relationshipRepository;

@@ -39,6 +39,12 @@ public class ProfileController {
         return ResponseEntity.ok(ApiResponse.success("Profile updated successfully", response));
     }
 
+    @PostMapping("/me/heartbeat")
+    public ResponseEntity<ApiResponse<Void>> heartbeat() {
+        profileService.updateHeartbeat(currentUser.getUserId());
+        return ResponseEntity.ok(ApiResponse.success("ok", null));
+    }
+
     @PostMapping("/me/location")
     public ResponseEntity<ApiResponse<Void>> updateLocation(
             @Valid @RequestBody UpdateLocationRequest request) {

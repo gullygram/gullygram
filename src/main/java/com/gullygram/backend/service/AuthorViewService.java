@@ -64,6 +64,7 @@ public class AuthorViewService {
             .realAvatarUrl(revealIdentity ? profile.getAvatarUrlReal() : null)
             .isFriend(isFriend)
             .trustLevel(profile.getTrustLevel())
+            .lastActiveAt(profile.getLastActiveAt())
             .build();
     }
 

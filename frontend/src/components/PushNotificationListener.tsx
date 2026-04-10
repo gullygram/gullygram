@@ -5,10 +5,12 @@ import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/store/authStore';
 import notificationService from '@/services/notificationService';
 import { useToastStore } from '@/store/toastStore';
+import { useMessageStore } from '@/store/messageStore';
 
 export const PushNotificationListener: React.FC = () => {
     const { isAuthenticated, setFcmToken } = useAuthStore();
     const { addToast } = useToastStore();
+    const { activeConversationId } = useMessageStore();
     const navigate = useNavigate();
 
     useEffect(() => {
@@ -54,12 +56,16 @@ export const PushNotificationListener: React.FC = () => {
                 await PushNotifications.addListener('pushNotificationReceived', (notification) => {
                     console.info('Push notification received in foreground:', notification);
 
+                    // Suppress message push if user is already in an active chat
+                    const isMessageNotif = notification.data?.type === 'NEW_MESSAGE' || notification.data?.entityType === 'MESSAGE';
+                    if (isMessageNotif && activeConversationId) return;
+
                     addToast({
                         type: 'message',
                         title: notification.title || 'Notification',
                         message: notification.body || '',
                         duration: 5000,
-                        actionPath: notification.data?.entityType === 'MESSAGE' ? '/messages' : '/notifications'
+                        actionPath: isMessageNotif ? '/messages' : '/notifications'
                     });
                 });
 
