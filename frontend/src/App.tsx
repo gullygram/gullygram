@@ -1,4 +1,5 @@
 import React, { Suspense, useEffect } from 'react';
+import { api } from '@/services/api';
 import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
@@ -80,6 +81,15 @@ const AppRoutes: React.FC = () => {
         };
         setupStatusBar();
     }, [theme]);
+
+    // Heartbeat: update lastActiveAt every 60s while authenticated
+    useEffect(() => {
+        if (!isAuthenticated) return;
+        const sendHeartbeat = () => api.post('/me/heartbeat').catch(() => {});
+        sendHeartbeat();
+        const interval = setInterval(sendHeartbeat, 60000);
+        return () => clearInterval(interval);
+    }, [isAuthenticated]);
 
     useEffect(() => {
         if (!Capacitor.isNativePlatform()) return;

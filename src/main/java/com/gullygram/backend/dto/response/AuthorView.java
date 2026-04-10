@@ -5,6 +5,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.time.LocalDateTime;
 import java.util.UUID;
 
 /**
@@ -32,4 +33,7 @@ public class AuthorView {
     
     // Trust level (1-5) for badge display
     private Integer trustLevel;
+
+    // Presence tracking
+    private LocalDateTime lastActiveAt;
 }
