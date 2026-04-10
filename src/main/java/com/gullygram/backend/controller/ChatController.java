@@ -68,7 +68,7 @@ public class ChatController {
                 .conversationId(savedMessage.getConversationId())
                 .senderId(savedMessage.getSenderId())
                 .content(savedMessage.getContent())
-                .isRead(savedMessage.isRead())
+                .isRead(savedMessage.getIsRead())
                 .readAt(savedMessage.getReadAt())
                 .createdAt(savedMessage.getCreatedAt())
                 .isMine(false)

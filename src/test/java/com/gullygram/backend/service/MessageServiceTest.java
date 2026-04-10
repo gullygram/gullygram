@@ -116,7 +116,7 @@ public class MessageServiceTest {
 
         assertNotNull(response);
         assertEquals("Hello World", response.getContent());
-        assertTrue(response.isMine());
+        assertTrue(response.getIsMine());
         assertEquals(savedMessage.getId(), response.getId());
 
         verify(messageRepository, times(1)).save(any(Message.class));
@@ -260,5 +260,90 @@ public class MessageServiceTest {
         });
 
         assertEquals(403, exception.getStatusCode().value());
+    }
+
+    // ── isMine flag tests ─────────────────────────────────────────────────────
+
+    /**
+     * Messages sent by the requesting user must have isMine=true so the frontend
+     * aligns them to the right side of the chat bubble.
+     */
+    @Test
+    public void testGetConversationDetails_isMine_trueForSenderMessages() {
+        Conversation conv = new Conversation();
+        conv.setId(UUID.randomUUID());
+        conv.setUser1(sender);
+        conv.setUser2(recipient);
+
+        when(conversationRepository.findById(conv.getId())).thenReturn(Optional.of(conv));
+
+        Message myMsg = Message.builder().id(UUID.randomUUID()).sender(sender).conversation(conv).content("I sent this").build();
+        Page<Message> page = new PageImpl<>(List.of(myMsg));
+        when(messageRepository.findByConversationId(eq(conv.getId()), any(Pageable.class))).thenReturn(page);
+
+        AuthorView authorView = AuthorView.builder().alias("RecipientAlias").build();
+        when(authorViewService.buildAuthorView(senderId, recipient)).thenReturn(authorView);
+
+        ConversationDetailResponse response = messageService.getConversationDetails(senderId, conv.getId(), 0);
+
+        assertTrue(response.getMessages().get(0).getIsMine(),
+                "Message sent by the viewing user must have isMine=true");
+    }
+
+    /**
+     * Messages sent by the other user must have isMine=false so the frontend
+     * aligns them to the left side of the chat bubble.
+     */
+    @Test
+    public void testGetConversationDetails_isMine_falseForRecipientMessages() {
+        Conversation conv = new Conversation();
+        conv.setId(UUID.randomUUID());
+        conv.setUser1(sender);
+        conv.setUser2(recipient);
+
+        when(conversationRepository.findById(conv.getId())).thenReturn(Optional.of(conv));
+
+        Message theirMsg = Message.builder().id(UUID.randomUUID()).sender(recipient).conversation(conv).content("They sent this").build();
+        Page<Message> page = new PageImpl<>(List.of(theirMsg));
+        when(messageRepository.findByConversationId(eq(conv.getId()), any(Pageable.class))).thenReturn(page);
+
+        AuthorView authorView = AuthorView.builder().alias("RecipientAlias").build();
+        when(authorViewService.buildAuthorView(senderId, recipient)).thenReturn(authorView);
+
+        ConversationDetailResponse response = messageService.getConversationDetails(senderId, conv.getId(), 0);
+
+        assertFalse(response.getMessages().get(0).getIsMine(),
+                "Message sent by the other user must have isMine=false");
+    }
+
+    /**
+     * A conversation with mixed messages from both users must have each message
+     * correctly flagged — critical for chat bubble alignment to work both ways.
+     */
+    @Test
+    public void testGetConversationDetails_isMine_mixedConversation() {
+        Conversation conv = new Conversation();
+        conv.setId(UUID.randomUUID());
+        conv.setUser1(sender);
+        conv.setUser2(recipient);
+
+        when(conversationRepository.findById(conv.getId())).thenReturn(Optional.of(conv));
+
+        Message myMsg    = Message.builder().id(UUID.randomUUID()).sender(sender).conversation(conv).content("Hi").build();
+        Message theirMsg = Message.builder().id(UUID.randomUUID()).sender(recipient).conversation(conv).content("Hey").build();
+        Message myReply  = Message.builder().id(UUID.randomUUID()).sender(sender).conversation(conv).content("How are you?").build();
+
+        Page<Message> page = new PageImpl<>(List.of(myMsg, theirMsg, myReply));
+        when(messageRepository.findByConversationId(eq(conv.getId()), any(Pageable.class))).thenReturn(page);
+
+        AuthorView authorView = AuthorView.builder().alias("RecipientAlias").build();
+        when(authorViewService.buildAuthorView(senderId, recipient)).thenReturn(authorView);
+
+        ConversationDetailResponse response = messageService.getConversationDetails(senderId, conv.getId(), 0);
+
+        List<MessageResponse> msgs = response.getMessages();
+        assertTrue(msgs.get(0).getIsMine(),  "First message (mine) → isMine=true");
+        assertFalse(msgs.get(1).getIsMine(), "Second message (theirs) → isMine=false");
+        assertTrue(msgs.get(2).getIsMine(),  "Third message (mine) → isMine=true");
     }
 }
