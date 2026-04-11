@@ -37,7 +37,8 @@ export const Chat: React.FC = () => {
     const { activeMessages, setActiveMessages, setActiveConversation, markConversationAsRead } = useMessageStore();
 
     const { data: conversation, isLoading } = useQuery({
-        queryKey: ['conversation', conversationId],
+        // Include currentUserId in key — if auth loads after mount, this re-runs with correct userId
+        queryKey: ['conversation', conversationId, currentUserId],
         queryFn: async () => {
             const data = await messageService.getConversationDetails(conversationId!);
             const mapped = data.messages.map(m => ({
@@ -47,12 +48,13 @@ export const Chat: React.FC = () => {
                 content: m.content,
                 readAt: m.readAt,
                 createdAt: m.createdAt,
+                // Store both the backend flag AND senderId so render-time can recompute if needed
                 isMine: m.isMine != null ? m.isMine : String(m.senderId) === String(currentUserId),
             }));
             setActiveMessages([...mapped].reverse());
             return data;
         },
-        enabled: !!conversationId,
+        enabled: !!conversationId && !!currentUserId,
         refetchOnWindowFocus: false,
     });
 
@@ -207,7 +209,7 @@ export const Chat: React.FC = () => {
                         return (
                             <React.Fragment key={message.id}>
                                 {showDateSep && <DateSeparator date={message.createdAt} isDark={isDark} />}
-                                <MessageBubble message={message} isDark={isDark} />
+                                <MessageBubble message={message} isDark={isDark} currentUserId={currentUserId} />
                             </React.Fragment>
                         );
                     })
@@ -305,10 +307,13 @@ const DateSeparator: React.FC<{ date: string; isDark: boolean }> = ({ date, isDa
 };
 
 // ── Message Bubble ────────────────────────────────────────────────────────────
-const MessageBubble: React.FC<{ message: any; isDark: boolean }> = ({ message, isDark }) => {
+const MessageBubble: React.FC<{ message: any; isDark: boolean; currentUserId: string | null }> = ({ message, isDark, currentUserId }) => {
     const dateObj = toUTC(message.createdAt as string);
     const time    = format(dateObj, 'h:mm a');
-    const isMine  = message.isMine === true;
+    // Triple-guard: backend flag → senderId comparison → stored isMine
+    // This ensures old cached messages never mis-align even if isMine was stored as null
+    const isMine  = message.isMine === true
+        || (currentUserId != null && String(message.senderId) === String(currentUserId));
 
     return (
         <div className={`flex w-full mb-1.5 ${isMine ? 'justify-end' : 'justify-start'}`}>
