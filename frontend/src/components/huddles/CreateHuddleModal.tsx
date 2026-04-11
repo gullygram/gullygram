@@ -27,6 +27,17 @@ export const CreateHuddleModal: React.FC<CreateHuddleModalProps> = ({ isOpen, on
 
     const [startTimeState, setStartTimeState] = useState<string>(getLocalDatetimePattern(new Date()));
     const [endTimeState, setEndTimeState] = useState<string>(getLocalDatetimePattern(new Date(Date.now() + 2 * 60 * 60 * 1000)));
+
+    // When start time changes, push end time to start + 2h if end is now before start
+    const handleStartChange = (value: string) => {
+        setStartTimeState(value);
+        const startMs = new Date(value).getTime();
+        const endMs   = new Date(endTimeState).getTime();
+        if (isNaN(startMs)) return;
+        if (isNaN(endMs) || endMs <= startMs) {
+            setEndTimeState(getLocalDatetimePattern(new Date(startMs + 2 * 60 * 60 * 1000)));
+        }
+    };
     const [squadSize, setSquadSize] = useState(5);
     const [womenOnly, setWomenOnly] = useState(false);
     const [friendsOfFriends, setFriendsOfFriends] = useState(true);
@@ -161,7 +172,8 @@ export const CreateHuddleModal: React.FC<CreateHuddleModalProps> = ({ isOpen, on
                                             className="w-full px-4 py-3 rounded-xl text-sm font-medium transition-all"
                                             style={{ backgroundColor: 'var(--bg-input)', border: '1px solid var(--border-subtle)', color: 'var(--text-primary)' }}
                                             value={startTimeState}
-                                            onChange={(e) => setStartTimeState(e.target.value)}
+                                            min={getLocalDatetimePattern(new Date())}
+                                            onChange={(e) => handleStartChange(e.target.value)}
                                         />
                                     </div>
                                     {/* End Time Input */}
@@ -172,6 +184,7 @@ export const CreateHuddleModal: React.FC<CreateHuddleModalProps> = ({ isOpen, on
                                             className="w-full px-4 py-3 rounded-xl text-sm font-medium transition-all"
                                             style={{ backgroundColor: 'var(--bg-input)', border: '1px solid var(--border-subtle)', color: 'var(--text-primary)' }}
                                             value={endTimeState}
+                                            min={startTimeState}
                                             onChange={(e) => setEndTimeState(e.target.value)}
                                         />
                                     </div>
