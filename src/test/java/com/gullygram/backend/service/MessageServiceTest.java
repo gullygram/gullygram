@@ -116,7 +116,7 @@ public class MessageServiceTest {
 
         assertNotNull(response);
         assertEquals("Hello World", response.getContent());
-        assertTrue(response.getIsMine());
+        assertTrue(response.getMine());
         assertEquals(savedMessage.getId(), response.getId());
 
         verify(messageRepository, times(1)).save(any(Message.class));
@@ -286,7 +286,7 @@ public class MessageServiceTest {
 
         ConversationDetailResponse response = messageService.getConversationDetails(senderId, conv.getId(), 0);
 
-        assertTrue(response.getMessages().get(0).getIsMine(),
+        assertTrue(response.getMessages().get(0).getMine(),
                 "Message sent by the viewing user must have isMine=true");
     }
 
@@ -312,7 +312,7 @@ public class MessageServiceTest {
 
         ConversationDetailResponse response = messageService.getConversationDetails(senderId, conv.getId(), 0);
 
-        assertFalse(response.getMessages().get(0).getIsMine(),
+        assertFalse(response.getMessages().get(0).getMine(),
                 "Message sent by the other user must have isMine=false");
     }
 
@@ -342,8 +342,8 @@ public class MessageServiceTest {
         ConversationDetailResponse response = messageService.getConversationDetails(senderId, conv.getId(), 0);
 
         List<MessageResponse> msgs = response.getMessages();
-        assertTrue(msgs.get(0).getIsMine(),  "First message (mine) → isMine=true");
-        assertFalse(msgs.get(1).getIsMine(), "Second message (theirs) → isMine=false");
-        assertTrue(msgs.get(2).getIsMine(),  "Third message (mine) → isMine=true");
+        assertTrue(msgs.get(0).getMine(),  "First message (mine) → isMine=true");
+        assertFalse(msgs.get(1).getMine(), "Second message (theirs) → isMine=false");
+        assertTrue(msgs.get(2).getMine(),  "Third message (mine) → isMine=true");
     }
 }

@@ -144,7 +144,7 @@ public class ChatSmokeIntegrationTest {
             mockMvc.perform(get("/api/messages/conversations/" + convId)
                             .with(authentication(authFor(alice))))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.data.messages[*].isMine", everyItem(is(true))));
+                    .andExpect(jsonPath("$.data.messages[*].mine", everyItem(is(true))));
         }
 
         @Test
@@ -158,7 +158,7 @@ public class ChatSmokeIntegrationTest {
                             .with(authentication(authFor(alice))))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath(
-                            "$.data.messages[?(@.senderId=='" + bob.getId() + "')].isMine",
+                            "$.data.messages[?(@.senderId=='" + bob.getId() + "')].mine",
                             everyItem(is(false))
                     ));
         }
@@ -172,14 +172,14 @@ public class ChatSmokeIntegrationTest {
             String convId = getConvId(alice);
             String aliceBody = getConvDetail(alice, convId);
             boolean aliceIsMine = objectMapper.readTree(aliceBody)
-                    .path("data").path("messages").get(0).path("isMine").asBoolean();
+                    .path("data").path("messages").get(0).path("mine").asBoolean();
             assertTrue(aliceIsMine, "Sender (Alice) should see isMine=true");
 
             // Bob's view of the same message
             String bobConvId = getConvId(bob);
             String bobBody = getConvDetail(bob, bobConvId);
             boolean bobIsMine = objectMapper.readTree(bobBody)
-                    .path("data").path("messages").get(0).path("isMine").asBoolean();
+                    .path("data").path("messages").get(0).path("mine").asBoolean();
             assertFalse(bobIsMine, "Recipient (Bob) should see isMine=false for Alice's message");
         }
 
@@ -196,7 +196,7 @@ public class ChatSmokeIntegrationTest {
 
             for (var msg : messages) {
                 boolean senderIsAlice = msg.path("senderId").asText().equals(alice.getId().toString());
-                boolean isMine        = msg.path("isMine").asBoolean();
+                boolean isMine        = msg.path("mine").asBoolean();
                 assertEquals(senderIsAlice, isMine,
                         "senderId=" + msg.path("senderId").asText()
                         + " expected isMine=" + senderIsAlice + " got " + isMine);

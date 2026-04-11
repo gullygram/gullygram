@@ -49,7 +49,8 @@ export const Chat: React.FC = () => {
                 readAt: m.readAt,
                 createdAt: m.createdAt,
                 // Store both the backend flag AND senderId so render-time can recompute if needed
-                isMine: m.isMine != null ? m.isMine : String(m.senderId) === String(currentUserId),
+                isMine: (m.isMine != null ? m.isMine : (m as any).mine != null ? (m as any).mine : false)
+                    || String(m.senderId) === String(currentUserId),
             }));
             setActiveMessages([...mapped].reverse());
             return data;
