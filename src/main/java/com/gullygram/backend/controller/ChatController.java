@@ -68,7 +68,7 @@ public class ChatController {
                 .conversationId(savedMessage.getConversationId())
                 .senderId(savedMessage.getSenderId())
                 .content(savedMessage.getContent())
-                .isRead(savedMessage.getIsRead())
+                .isRead(false) // newly sent message is always unread for recipient
                 .readAt(savedMessage.getReadAt())
                 .createdAt(savedMessage.getCreatedAt())
                 .isMine(false)
