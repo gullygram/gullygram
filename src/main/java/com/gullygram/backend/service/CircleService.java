@@ -1,10 +1,13 @@
 package com.gullygram.backend.service;
 
 import com.gullygram.backend.dto.request.CreateCircleRequest;
+import com.gullygram.backend.dto.response.CircleBroadcastResponse;
 import com.gullygram.backend.dto.response.CircleResponse;
 import com.gullygram.backend.entity.Circle;
+import com.gullygram.backend.entity.CircleBroadcast;
 import com.gullygram.backend.entity.CircleMember;
 import com.gullygram.backend.entity.User;
+import com.gullygram.backend.repository.CircleBroadcastRepository;
 import com.gullygram.backend.repository.CircleMemberRepository;
 import com.gullygram.backend.repository.CircleRepository;
 import com.gullygram.backend.util.GeoUtil;
@@ -12,6 +15,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -24,6 +28,7 @@ public class CircleService {
     private final CircleRepository circleRepository;
     private final CircleMemberRepository circleMemberRepository;
     private final MessageService messageService;
+    private final CircleBroadcastRepository circleBroadcastRepository;
 
     @Transactional
     public CircleResponse createCircle(User user, CreateCircleRequest request) {
@@ -112,6 +117,14 @@ public class CircleService {
             throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN, "Only Owner or Admin can broadcast");
         }
 
+        // Persist the broadcast for the Circle Detail page
+        CircleBroadcast broadcast = CircleBroadcast.builder()
+                .circle(circle)
+                .sender(sender)
+                .content(content)
+                .build();
+        circleBroadcastRepository.save(broadcast);
+
         List<CircleMember> members = circleMemberRepository.findByCircleId(circleId);
         int count = 0;
         for (CircleMember member : members) {
@@ -121,6 +134,18 @@ public class CircleService {
             }
         }
         return count;
+    }
+
+    @Transactional(readOnly = true)
+    public List<CircleBroadcastResponse> getBroadcastHistory(UUID circleId) {
+        return circleBroadcastRepository.findByCircleIdOrderByCreatedAtDesc(circleId).stream()
+                .map(b -> CircleBroadcastResponse.builder()
+                        .id(b.getId())
+                        .content(b.getContent())
+                        .senderAlias(b.getSender().getProfile() != null ? b.getSender().getProfile().getAlias() : b.getSender().getEmail())
+                        .createdAt(b.getCreatedAt())
+                        .build())
+                .collect(Collectors.toList());
     }
     
     @Transactional(readOnly = true)
