@@ -68,10 +68,10 @@ public class ChatController {
                 .conversationId(savedMessage.getConversationId())
                 .senderId(savedMessage.getSenderId())
                 .content(savedMessage.getContent())
-                .isRead(false) // newly sent message is always unread for recipient
+                .read(false)
                 .readAt(savedMessage.getReadAt())
                 .createdAt(savedMessage.getCreatedAt())
-                .isMine(false)
+                .mine(false)
                 .build();
 
         log.info("Broadcasting message {} to recipient queue: /user/{}/queue/messages", savedMessage.getId(), request.getRecipientId());

@@ -291,10 +291,10 @@ public class MessageService {
                 .conversationId(message.getConversation().getId())
                 .senderId(message.getSender().getId())
                 .content(message.getContent())
-                .isRead(message.isRead())
+                .read(message.isRead())
                 .readAt(message.getReadAt())
                 .createdAt(message.getCreatedAt())
-                .isMine(message.getSender().getId().equals(currentUserId))
+                .mine(message.getSender().getId().equals(currentUserId))
                 .build();
     }
 
