@@ -30,4 +30,8 @@ public class HuddleResponse {
     private boolean isJoined;
     
     private LocalDateTime createdAt;
+    
+    private String photoUrl;
+    private UUID circleId;
+    private String circleName;
 }

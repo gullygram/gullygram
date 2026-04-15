@@ -33,6 +33,12 @@ public class CircleServiceBroadcastTest {
     @Mock
     private MessageService messageService;
 
+    @Mock
+    private com.gullygram.backend.repository.CircleBroadcastRepository circleBroadcastRepository;
+
+    @Mock
+    private com.gullygram.backend.repository.CircleMomentRepository circleMomentRepository;
+
     @InjectMocks
     private CircleService circleService;
 

@@ -6,9 +6,11 @@ import com.gullygram.backend.dto.response.CircleResponse;
 import com.gullygram.backend.entity.Circle;
 import com.gullygram.backend.entity.CircleBroadcast;
 import com.gullygram.backend.entity.CircleMember;
+import com.gullygram.backend.entity.CircleMoment;
 import com.gullygram.backend.entity.User;
 import com.gullygram.backend.repository.CircleBroadcastRepository;
 import com.gullygram.backend.repository.CircleMemberRepository;
+import com.gullygram.backend.repository.CircleMomentRepository;
 import com.gullygram.backend.repository.CircleRepository;
 import com.gullygram.backend.util.GeoUtil;
 import lombok.RequiredArgsConstructor;
@@ -29,6 +31,7 @@ public class CircleService {
     private final CircleMemberRepository circleMemberRepository;
     private final MessageService messageService;
     private final CircleBroadcastRepository circleBroadcastRepository;
+    private final CircleMomentRepository circleMomentRepository;
 
     @Transactional
     public CircleResponse createCircle(User user, CreateCircleRequest request) {
@@ -259,6 +262,48 @@ public class CircleService {
         return mapToResponse(circle, user);
     }
 
+    // ── Circle Moments ──
+
+    @Transactional
+    public CircleMomentResponse addMoment(User user, UUID circleId, String imageUrl, String caption) {
+        Circle circle = circleRepository.findById(circleId)
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.NOT_FOUND, "Circle not found"));
+
+        // Only members can upload
+        circleMemberRepository.findByCircleIdAndUserId(circleId, user.getId())
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.FORBIDDEN, "You must be a member to upload moments"));
+
+        CircleMoment moment = CircleMoment.builder()
+                .circle(circle)
+                .uploader(user)
+                .imageUrl(imageUrl)
+                .caption(caption)
+                .build();
+        moment = circleMomentRepository.save(moment);
+        return mapMomentToResponse(moment);
+    }
+
+    @Transactional(readOnly = true)
+    public List<CircleMomentResponse> getMoments(UUID circleId) {
+        return circleMomentRepository.findByCircleIdOrderByCreatedAtDesc(circleId).stream()
+                .map(this::mapMomentToResponse)
+                .collect(Collectors.toList());
+    }
+
+    private CircleMomentResponse mapMomentToResponse(CircleMoment moment) {
+        var profile = moment.getUploader().getProfile();
+        return CircleMomentResponse.builder()
+                .id(moment.getId())
+                .imageUrl(moment.getImageUrl())
+                .caption(moment.getCaption())
+                .uploaderAlias(profile != null ? profile.getAlias() : "Anonymous")
+                .uploaderId(moment.getUploader().getId())
+                .createdAt(moment.getCreatedAt())
+                .build();
+    }
+
     /**
      * Simple DTO for member list responses.
      */
@@ -272,5 +317,18 @@ public class CircleService {
         private String realName;
         private String role;
         private java.time.LocalDateTime joinedAt;
+    }
+
+    @lombok.Data
+    @lombok.Builder
+    @lombok.NoArgsConstructor
+    @lombok.AllArgsConstructor
+    public static class CircleMomentResponse {
+        private UUID id;
+        private String imageUrl;
+        private String caption;
+        private String uploaderAlias;
+        private UUID uploaderId;
+        private java.time.LocalDateTime createdAt;
     }
 }

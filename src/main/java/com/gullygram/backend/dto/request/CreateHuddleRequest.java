@@ -28,4 +28,5 @@ public class CreateHuddleRequest {
     @NotNull
     private Huddle.GenderFilter genderFilter;
     private java.util.UUID circleId;
+    private String photoUrl;
 }

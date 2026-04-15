@@ -5,7 +5,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import {
     ArrowLeft, Users, TrendingUp, Calendar, Plus,
     CheckCircle, Loader2, AlertCircle, Star, Lock, Globe, Crown, Image as ImageIcon,
-    Megaphone, Send, X, Shield, Share2
+    Megaphone, Send, X, Shield, Share2, Camera
 } from 'lucide-react';
 import { Share } from '@capacitor/share';
 import { Capacitor } from '@capacitor/core';
@@ -27,6 +27,8 @@ export const CircleDetails: React.FC = () => {
     const [showBroadcastModal, setShowBroadcastModal] = useState(false);
     const [broadcastContent, setBroadcastContent] = useState('');
     const [activeTab, setActiveTab] = useState<'announcements' | 'moments' | 'members'>('announcements');
+    const [momentCaption, setMomentCaption] = useState('');
+    const [isMomentUploading, setIsMomentUploading] = useState(false);
 
     const { data: circle, isLoading, isError } = useQuery({
         queryKey: ['circle', id],
@@ -54,6 +56,43 @@ export const CircleDetails: React.FC = () => {
         enabled: !!id,
     });
 
+    // Fetch broadcast history
+    const { data: broadcasts = [], isLoading: isLoadingBroadcasts } = useQuery({
+        queryKey: ['circleBroadcasts', id],
+        queryFn: () => circleService.getBroadcasts(id!),
+        enabled: !!id,
+    });
+
+    // Fetch moments
+    const { data: moments = [], isLoading: isLoadingMoments } = useQuery({
+        queryKey: ['circleMoments', id],
+        queryFn: () => circleService.getMoments(id!),
+        enabled: !!id,
+    });
+
+    const handleMomentUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        setIsMomentUploading(true);
+        try {
+            const formData = new FormData();
+            formData.append('file', file);
+            formData.append('folder', 'circles');
+            const res = await api.post('/media/upload', formData, {
+                headers: { 'Content-Type': 'multipart/form-data' },
+            });
+            const imageUrl = res.data?.data?.url || res.data?.url;
+            await circleService.addMoment(id!, imageUrl, momentCaption);
+            setMomentCaption('');
+            addToast({ type: 'success', message: 'Moment uploaded!' });
+            queryClient.invalidateQueries({ queryKey: ['circleMoments', id] });
+        } catch (err: any) {
+            addToast({ type: 'error', message: err.response?.data?.message || 'Upload failed' });
+        } finally {
+            setIsMomentUploading(false);
+        }
+    };
+
     const joinMutation = useMutation({
         mutationFn: () => circleService.joinCircle(id!),
         onSuccess: () => {
@@ -76,9 +115,10 @@ export const CircleDetails: React.FC = () => {
             addToast({ type: 'success', message: `Broadcast sent to ${data.messagesSent} members!` });
             setShowBroadcastModal(false);
             setBroadcastContent('');
+            queryClient.invalidateQueries({ queryKey: ['circleBroadcasts', id] });
         },
         onError: (error: any) => {
-            addToast({ type: 'error', message: error.response?.data?.message || 'Failed to send broadcast' });
+            addToast({ type: 'error', message: error.response?.data?.message || 'Failed to join circle' });
         },
     });
 
@@ -360,10 +400,51 @@ export const CircleDetails: React.FC = () => {
                             )}
                         </div>
 
-                        <div className="text-center py-8 rounded-xl" style={{ border: `1px dashed ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(59,130,246,0.15)'}` }}>
-                            <p className="font-mono text-sm mb-1" style={{ color: 'var(--text-muted)' }}>NO ACTIVE BROADCASTS</p>
-                            <p className="text-xs" style={{ color: isDark ? '#374151' : '#9CA3AF' }}>The host hasn't transmitted any updates yet.</p>
-                        </div>
+                        {isLoadingBroadcasts ? (
+                            <div className="flex justify-center py-8">
+                                <Loader2 className="w-6 h-6 animate-spin theme-text-mut" />
+                            </div>
+                        ) : broadcasts.length > 0 ? (
+                            <div className="space-y-4">
+                                {broadcasts.map((broadcast: any) => (
+                                    <div 
+                                        key={broadcast.id} 
+                                        className="p-4 rounded-xl relative overflow-hidden transition-all hover:scale-[1.01]"
+                                        style={{ 
+                                            backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'var(--bg-input)',
+                                            border: '1px solid var(--border-subtle)'
+                                        }}
+                                    >
+                                        <div className="flex justify-between items-start mb-2">
+                                            <span className="text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded"
+                                                style={{ backgroundColor: 'var(--badge-bg)', color: 'var(--accent)' }}>
+                                                Transmission
+                                            </span>
+                                            <span className="text-[10px] theme-text-mut">
+                                                {new Date(broadcast.createdAt).toLocaleDateString()}
+                                            </span>
+                                        </div>
+                                        <p className="text-sm leading-relaxed mb-3" style={{ color: 'var(--text-primary)' }}>
+                                            {broadcast.content}
+                                        </p>
+                                        <div className="flex items-center gap-2">
+                                            <div className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold"
+                                                style={{ backgroundColor: 'var(--accent)', color: 'white' }}>
+                                                {broadcast.senderAlias?.[0]?.toUpperCase()}
+                                            </div>
+                                            <span className="text-[11px] font-semibold" style={{ color: 'var(--text-muted)' }}>
+                                                {broadcast.senderAlias}
+                                            </span>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        ) : (
+                            <div className="text-center py-8 rounded-xl" style={{ border: `1px dashed ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(59,130,246,0.15)'}` }}>
+                                <p className="font-mono text-sm mb-1" style={{ color: 'var(--text-muted)' }}>NO ACTIVE BROADCASTS</p>
+                                <p className="text-xs" style={{ color: isDark ? '#374151' : '#9CA3AF' }}>The host hasn't transmitted any updates yet.</p>
+                            </div>
+                        )}
                     </div>
                 )}
 
@@ -374,28 +455,71 @@ export const CircleDetails: React.FC = () => {
                                 <ImageIcon size={18} style={{ color: '#8B5CF6' }} />
                                 Moments
                             </h3>
-                            <span className="text-xs font-semibold px-2 py-1 rounded-md" style={{
-                                color: '#8B5CF6',
-                                backgroundColor: 'rgba(139,92,246,0.1)',
-                                border: '1px solid rgba(139,92,246,0.2)',
-                            }}>Coming Soon</span>
+                            {isMember && (
+                                <label
+                                    className="text-[11px] font-bold px-3 py-1.5 rounded-full flex items-center gap-1 transition-all cursor-pointer hover:opacity-80"
+                                    style={{
+                                        color: '#8B5CF6',
+                                        backgroundColor: 'rgba(139,92,246,0.1)',
+                                        border: '1px solid rgba(139,92,246,0.2)',
+                                    }}
+                                >
+                                    {isMomentUploading ? (
+                                        <><Loader2 size={12} className="animate-spin" /> Uploading...</>
+                                    ) : (
+                                        <><Camera size={12} /> Add Photo</>
+                                    )}
+                                    <input
+                                        type="file"
+                                        accept="image/*"
+                                        className="hidden"
+                                        onChange={handleMomentUpload}
+                                        disabled={isMomentUploading}
+                                    />
+                                </label>
+                            )}
                         </div>
 
-                        <div className="grid grid-cols-3 gap-2 mt-4">
-                            {['📷 Capture', '📸 Huddle', '✨ Vibes'].map(item => (
-                                <div key={item} className="aspect-square rounded-lg flex flex-col items-center justify-center transition-colors"
-                                    style={{
+                        {isLoadingMoments ? (
+                            <div className="flex justify-center py-8">
+                                <Loader2 className="w-6 h-6 animate-spin" style={{ color: 'var(--text-muted)' }} />
+                            </div>
+                        ) : moments.length > 0 ? (
+                            <div className="grid grid-cols-2 gap-3 mt-4">
+                                {moments.map((moment: any) => (
+                                    <div key={moment.id} className="rounded-xl overflow-hidden transition-all hover:scale-[1.02]" style={{
                                         backgroundColor: isDark ? 'rgba(10,10,18,0.5)' : 'rgba(239,246,255,0.5)',
                                         border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(59,130,246,0.1)'}`,
                                     }}>
-                                    <div className="w-8 h-8 rounded-full flex items-center justify-center mb-1" style={{ backgroundColor: 'var(--bg-surface)' }}>{item.split(' ')[0]}</div>
-                                    <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>{item.split(' ')[1]}</span>
-                                </div>
-                            ))}
-                        </div>
-                        <p className="text-xs text-center mt-4" style={{ color: 'var(--text-muted)' }}>
-                            Photos from completed huddles will appear here to showcase your circle's vibe.
-                        </p>
+                                        <img
+                                            src={moment.imageUrl}
+                                            alt={moment.caption || 'Circle moment'}
+                                            className="w-full h-32 object-cover"
+                                        />
+                                        <div className="p-2">
+                                            {moment.caption && (
+                                                <p className="text-xs mb-1 line-clamp-2" style={{ color: 'var(--text-primary)' }}>{moment.caption}</p>
+                                            )}
+                                            <div className="flex items-center gap-1">
+                                                <div className="w-4 h-4 rounded-full flex items-center justify-center text-[8px] font-bold"
+                                                    style={{ backgroundColor: 'var(--accent)', color: 'white' }}>
+                                                    {moment.uploaderAlias?.[0]?.toUpperCase()}
+                                                </div>
+                                                <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>{moment.uploaderAlias}</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        ) : (
+                            <div className="text-center py-8 rounded-xl" style={{ border: `1px dashed ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(59,130,246,0.15)'}` }}>
+                                <Camera size={32} className="mx-auto mb-2" style={{ color: 'var(--text-muted)', opacity: 0.5 }} />
+                                <p className="text-sm mb-1" style={{ color: 'var(--text-muted)' }}>No moments yet</p>
+                                <p className="text-xs" style={{ color: isDark ? '#374151' : '#9CA3AF' }}>
+                                    {isMember ? 'Be the first to share a vibe! Tap "Add Photo" above.' : 'Join this circle to share moments.'}
+                                </p>
+                            </div>
+                        )}
                     </div>
                 )}
 

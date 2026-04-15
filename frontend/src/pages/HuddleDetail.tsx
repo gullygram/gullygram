@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
     ArrowLeft, MapPin, Clock, Users, Calendar, Star,
-    CheckCircle, AlertCircle, Loader2, Share2, Shield
+    CheckCircle, AlertCircle, Loader2, Share2, Shield, Image as ImageIcon, Link as LinkIcon
 } from 'lucide-react';
 import { Share } from '@capacitor/share';
 import { Capacitor } from '@capacitor/core';
@@ -12,6 +12,7 @@ import { huddleService } from '@/services/huddleService';
 import { api } from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
 import { VibeCheckModal } from '@/components/huddles/VibeCheckModal';
+import { EditHuddleModal } from '@/components/huddles/EditHuddleModal';
 
 // Status badge colors
 const statusConfig: Record<string, { label: string; color: string; bg: string }> = {
@@ -56,6 +57,7 @@ export const HuddleDetail: React.FC = () => {
     const queryClient = useQueryClient();
     const { userId: currentUserId } = useAuthStore();
     const [showVibeCheck, setShowVibeCheck] = useState(false);
+    const [isEditModalOpen, setIsEditModalOpen] = useState(false);
     const [participants, setParticipants] = useState<any[]>([]);
 
     // Fetch huddle
@@ -88,6 +90,13 @@ export const HuddleDetail: React.FC = () => {
             refetch();
             queryClient.invalidateQueries({ queryKey: ['feed'] });
             queryClient.invalidateQueries({ queryKey: ['huddles'] });
+        },
+        onError: (error: any) => {
+            const msg = error?.response?.data?.message
+                || error?.response?.data?.error
+                || error?.message
+                || 'Failed to join huddle';
+            alert(msg);
         },
     });
 
@@ -228,12 +237,22 @@ export const HuddleDetail: React.FC = () => {
                         <span className={`text-xs font-bold uppercase tracking-widest px-3 py-1 rounded-full ${statusCfg.bg} ${statusCfg.color}`}>
                             {statusCfg.label}
                         </span>
-                        <button
-                            onClick={handleShare}
-                            className="p-2 theme-text-sec hover:opacity-75 transition-colors"
-                        >
-                            <Share2 size={18} />
-                        </button>
+                        <div className="flex gap-2 items-center">
+                            {isCreator && isOpen && (
+                                <button
+                                    onClick={() => setIsEditModalOpen(true)}
+                                    className="px-3 py-1 text-xs font-bold rounded-lg text-neon-purple border border-neon-purple/30 hover:bg-neon-purple/10 transition-colors"
+                                >
+                                    Edit
+                                </button>
+                            )}
+                            <button
+                                onClick={handleShare}
+                                className="p-2 theme-text-sec hover:opacity-75 transition-colors"
+                            >
+                                <Share2 size={18} />
+                            </button>
+                        </div>
                     </div>
 
                     {/* Title */}
@@ -272,6 +291,46 @@ export const HuddleDetail: React.FC = () => {
 
             {/* ── Main Content ── */}
             <div className="max-w-xl mx-auto px-4 py-6 space-y-5">
+
+                {/* ── Proof Photo ── */}
+                {h.photoUrl && (
+                    <div className="glass-card rounded-xl overflow-hidden">
+                        <div className="relative">
+                            <img src={h.photoUrl} alt="Proof of Place / Work" className="w-full h-48 object-cover" />
+                            <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 to-transparent p-4">
+                                <div className="flex items-center gap-2 text-white">
+                                    <ImageIcon size={14} />
+                                    <span className="text-xs font-bold uppercase tracking-widest">Proof of Place / Work</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                {/* ── Circle Event Badge ── */}
+                {h.circleId && (
+                    <div
+                        className="flex items-center gap-3 p-4 rounded-xl cursor-pointer transition-all hover:opacity-90"
+                        style={{
+                            backgroundColor: 'rgba(59,130,246,0.08)',
+                            border: '1px solid rgba(59,130,246,0.2)',
+                        }}
+                        onClick={() => navigate(`/circles/${h.circleId}`)}
+                    >
+                        <div className="w-9 h-9 rounded-full flex items-center justify-center text-lg" style={{ backgroundColor: 'rgba(59,130,246,0.15)' }}>
+                            🔵
+                        </div>
+                        <div className="flex-1">
+                            <p className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
+                                Circle Event — {h.circleName}
+                            </p>
+                            <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                                Only circle members can join this huddle
+                            </p>
+                        </div>
+                        <LinkIcon size={14} style={{ color: 'rgba(59,130,246,0.7)' }} />
+                    </div>
+                )}
 
                 {/* ── Stats Grid ── */}
                 <div className="grid grid-cols-2 gap-3">
@@ -322,13 +381,29 @@ export const HuddleDetail: React.FC = () => {
                     </div>
                 </div>
 
-                {/* ── Description ── */}
-                {h.description && (
-                    <div className="glass-card rounded-xl p-5">
-                        <h3 className="text-xs font-bold uppercase tracking-widest theme-text-mut mb-2">About</h3>
-                        <p className="theme-text text-sm leading-relaxed">{h.description}</p>
+                {/* ── About / Origin ── */}
+                <div className="glass-card rounded-xl p-5">
+                    <h3 className="text-xs font-bold uppercase tracking-widest theme-text-mut mb-2">About</h3>
+                    {h.description && (
+                        <p className="theme-text text-sm leading-relaxed mb-3">{h.description}</p>
+                    )}
+                    <div className="flex items-center gap-2 text-xs font-semibold px-3 py-2 rounded-lg" style={{
+                        backgroundColor: h.circleId ? 'rgba(59,130,246,0.08)' : 'rgba(139,92,246,0.08)',
+                        color: h.circleId ? '#3B82F6' : '#8B5CF6',
+                        border: `1px solid ${h.circleId ? 'rgba(59,130,246,0.15)' : 'rgba(139,92,246,0.15)'}`,
+                    }}>
+                        {h.circleId ? (
+                            <>
+                                🔵 Created as a Circle Event for <span
+                                    className="underline cursor-pointer"
+                                    onClick={() => navigate(`/circles/${h.circleId}`)}
+                                >{h.circleName}</span>
+                            </>
+                        ) : (
+                            <>⚡ Created via Quick Start</>
+                        )}
                     </div>
-                )}
+                </div>
 
                 {/* ── Time Details ── */}
                 <div className="glass-card rounded-xl p-5">
@@ -416,8 +491,19 @@ export const HuddleDetail: React.FC = () => {
                                     color: isFull ? 'var(--text-muted)' : 'white'
                                 }}
                             >
-                                {joinMutation.isPending ? '⏳ Joining...' : isFull ? 'HUDDLE FULL' : '🚀 JOIN HUDDLE'}
+                                {joinMutation.isPending ? '⏳ Joining...' : isFull ? 'HUDDLE FULL' : h.circleId ? '🔵 JOIN CIRCLE HUDDLE' : '🚀 JOIN HUDDLE'}
                             </button>
+                        )}
+                        {/* Circle join error hint */}
+                        {!h.isJoined && isOpen && h.circleId && (
+                            <p className="text-center text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
+                                You must be a member of <span className="font-bold" style={{ color: '#3B82F6' }}>{h.circleName}</span> to join.
+                                <span
+                                    className="underline cursor-pointer ml-1"
+                                    style={{ color: '#3B82F6' }}
+                                    onClick={() => navigate(`/circles/${h.circleId}`)}
+                                >Join Circle</span>
+                            </p>
                         )}
 
                         {/* Joined: Leave */}
@@ -453,15 +539,24 @@ export const HuddleDetail: React.FC = () => {
                 </div>
             )}
 
-            {/* Vibe Check Modal */}
-            <VibeCheckModal
-                isOpen={showVibeCheck}
-                onClose={() => setShowVibeCheck(false)}
-                huddleId={h.id}
-                huddleTitle={h.title}
-                participants={participants}
-                title={isCreator ? '⭐ Rate Your Participants' : '⭐ Rate Your Host'}
-            />
+            {showVibeCheck && (
+                <VibeCheckModal
+                    isOpen={showVibeCheck}
+                    onClose={() => setShowVibeCheck(false)}
+                    huddleId={h.id}
+                    huddleTitle={h.title}
+                    participants={participants}
+                    title={isCreator ? '⭐ Rate Your Participants' : '⭐ Rate Your Host'}
+                />
+            )}
+
+            {isEditModalOpen && (
+                <EditHuddleModal
+                    isOpen={isEditModalOpen}
+                    onClose={() => setIsEditModalOpen(false)}
+                    huddle={h}
+                />
+            )}
         </div>
     );
 };

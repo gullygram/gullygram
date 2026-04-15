@@ -72,6 +72,11 @@ const HuddleCard: React.FC<{
                         🎯 Matches your interests
                     </span>
                 )}
+                {huddle.circleName && (
+                    <span className="text-[10px] font-bold text-blue-400 bg-blue-500/10 px-2 py-0.5 rounded flex items-center gap-1">
+                        🔵 {huddle.circleName}
+                    </span>
+                )}
             </div>
 
             {/* Title */}

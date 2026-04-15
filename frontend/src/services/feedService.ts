@@ -50,6 +50,9 @@ export interface Huddle {
         alias: string;
         avatarUrl?: string; // Optional
     };
+    photoUrl?: string;
+    circleId?: string;
+    circleName?: string;
 }
 
 export interface Circle {

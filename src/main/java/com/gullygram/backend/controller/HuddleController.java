@@ -40,6 +40,14 @@ public class HuddleController {
         return ResponseEntity.ok(huddleService.createHuddle(userId, request));
     }
 
+    @PutMapping("/{id}")
+    public ResponseEntity<HuddleResponse> updateHuddle(
+            @AuthenticationPrincipal UUID userId,
+            @PathVariable UUID id,
+            @Valid @RequestBody com.gullygram.backend.dto.request.UpdateHuddleRequest request) {
+        return ResponseEntity.ok(huddleService.updateHuddle(id, userId, request));
+    }
+
     @GetMapping
     public ResponseEntity<List<HuddleResponse>> getNearbyHuddles(
             @AuthenticationPrincipal UUID userId,
