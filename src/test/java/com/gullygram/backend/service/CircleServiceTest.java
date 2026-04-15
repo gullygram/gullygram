@@ -638,4 +638,96 @@ public class CircleServiceTest {
             assertTrue(ex.getMessage().contains("Circle not found"));
         }
     }
+
+    // ═══════════════════════════════════════════════════════════
+    //  CIRCLE MOMENTS — photo upload (feature verification)
+    // ═══════════════════════════════════════════════════════════
+
+    @Nested
+    @DisplayName("Circle Moments — member-only photo upload")
+    class CircleMomentsTests {
+
+        @Test
+        @DisplayName("Member uploads moment → persisted with correct uploader, circle, imageUrl")
+        void addMoment_member_persistsCorrectly() {
+            CircleMember membership = CircleMember.builder()
+                    .circle(publicCircle).user(memberUser).role(CircleMember.CircleRole.MEMBER).build();
+
+            when(circleRepository.findById(publicCircleId)).thenReturn(Optional.of(publicCircle));
+            when(circleMemberRepository.findByCircleIdAndUserId(publicCircleId, memberUser.getId()))
+                    .thenReturn(Optional.of(membership));
+            when(circleMomentRepository.save(any(com.gullygram.backend.entity.CircleMoment.class)))
+                    .thenAnswer(inv -> {
+                        var m = (com.gullygram.backend.entity.CircleMoment) inv.getArgument(0);
+                        m.setId(UUID.randomUUID());
+                        return m;
+                    });
+
+            var response = circleService.addMoment(memberUser, publicCircleId,
+                    "https://cdn.example.com/grid.jpg", "Sunset run");
+
+            assertNotNull(response, "Response must be returned");
+            assertEquals("https://cdn.example.com/grid.jpg", response.getImageUrl());
+            assertEquals("Sunset run", response.getCaption());
+            assertEquals(memberUser.getId(), response.getUploaderId());
+
+            ArgumentCaptor<com.gullygram.backend.entity.CircleMoment> captor =
+                    ArgumentCaptor.forClass(com.gullygram.backend.entity.CircleMoment.class);
+            verify(circleMomentRepository).save(captor.capture());
+            var saved = captor.getValue();
+            assertEquals(publicCircle, saved.getCircle());
+            assertEquals(memberUser, saved.getUploader());
+        }
+
+        @Test
+        @DisplayName("Non-member uploading moment → 403 FORBIDDEN, nothing persisted")
+        void addMoment_nonMember_returns403() {
+            when(circleRepository.findById(publicCircleId)).thenReturn(Optional.of(publicCircle));
+            when(circleMemberRepository.findByCircleIdAndUserId(publicCircleId, nonMember.getId()))
+                    .thenReturn(Optional.empty());
+
+            ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                    () -> circleService.addMoment(nonMember, publicCircleId,
+                            "https://cdn.example.com/grid.jpg", "Hijacked!"));
+
+            assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
+            assertTrue(ex.getReason().contains("must be a member"));
+            verify(circleMomentRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("Upload to non-existent circle → 404 NOT_FOUND")
+        void addMoment_circleNotFound_returns404() {
+            UUID fakeId = UUID.randomUUID();
+            when(circleRepository.findById(fakeId)).thenReturn(Optional.empty());
+
+            ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                    () -> circleService.addMoment(memberUser, fakeId,
+                            "https://cdn.example.com/grid.jpg", null));
+
+            assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
+            verify(circleMomentRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("getMoments returns moments DESC by createdAt")
+        void getMoments_returnsAllForCircle() {
+            var moment1 = com.gullygram.backend.entity.CircleMoment.builder()
+                    .id(UUID.randomUUID()).circle(publicCircle).uploader(memberUser)
+                    .imageUrl("https://cdn.example.com/1.jpg").caption("first").build();
+            var moment2 = com.gullygram.backend.entity.CircleMoment.builder()
+                    .id(UUID.randomUUID()).circle(publicCircle).uploader(owner)
+                    .imageUrl("https://cdn.example.com/2.jpg").caption("second").build();
+
+            when(circleMomentRepository.findByCircleIdOrderByCreatedAtDesc(publicCircleId))
+                    .thenReturn(List.of(moment2, moment1));
+
+            var moments = circleService.getMoments(publicCircleId);
+
+            assertEquals(2, moments.size());
+            assertEquals("https://cdn.example.com/2.jpg", moments.get(0).getImageUrl(),
+                    "Newest moment first (DESC)");
+            assertEquals("https://cdn.example.com/1.jpg", moments.get(1).getImageUrl());
+        }
+    }
 }
