@@ -21,10 +21,12 @@ export const CreateHuddleModal: React.FC<CreateHuddleModalProps> = ({ isOpen, on
 
     const [title, setTitle] = useState('');
     const [customLocationName, setCustomLocationName] = useState('');
+    const [locationNameEdited, setLocationNameEdited] = useState(false);
 
     React.useEffect(() => {
-        if (addressLabel) setCustomLocationName(addressLabel);
-    }, [addressLabel]);
+        // Only auto-fill from GPS if the user hasn't manually typed anything
+        if (addressLabel && !locationNameEdited) setCustomLocationName(addressLabel);
+    }, [addressLabel, locationNameEdited]);
 
     const getLocalDatetimePattern = (d: Date) => {
         const date = new Date(d);
@@ -306,7 +308,7 @@ export const CreateHuddleModal: React.FC<CreateHuddleModalProps> = ({ isOpen, on
                                             <input
                                                 type="text"
                                                 value={customLocationName}
-                                                onChange={(e) => setCustomLocationName(e.target.value)}
+                                                onChange={(e) => { setCustomLocationName(e.target.value); setLocationNameEdited(true); }}
                                                 placeholder={addressLabel || 'Current Location'}
                                                 className="w-full bg-transparent border-none focus:outline-none text-sm font-semibold theme-text truncate cursor-text"
                                             />
