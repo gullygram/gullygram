@@ -22,6 +22,9 @@ export interface Huddle {
     genderFilter: 'EVERYONE' | 'WOMEN_ONLY' | 'MEN_ONLY';
     isJoined: boolean;
     createdAt: string;
+    photoUrl?: string;
+    circleId?: string;
+    circleName?: string;
 }
 
 export interface CreateHuddleRequest {
@@ -34,6 +37,8 @@ export interface CreateHuddleRequest {
     endTime: string;
     maxParticipants: number;
     genderFilter: 'EVERYONE' | 'WOMEN_ONLY' | 'MEN_ONLY';
+    circleId?: string;
+    photoUrl?: string;
 }
 
 export const huddleService = {
@@ -48,6 +53,12 @@ export const huddleService = {
     // Create a new huddle
     createHuddle: async (data: CreateHuddleRequest): Promise<Huddle> => {
         const response = await api.post('/huddles', data);
+        return response.data;
+    },
+
+    // Update an existing huddle
+    updateHuddle: async (huddleId: string, data: CreateHuddleRequest): Promise<Huddle> => {
+        const response = await api.put(`/huddles/${huddleId}`, data);
         return response.data;
     },
 

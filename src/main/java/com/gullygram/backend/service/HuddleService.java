@@ -11,6 +11,7 @@ import com.gullygram.backend.entity.HuddleParticipant;
 import com.gullygram.backend.entity.User;
 import com.gullygram.backend.entity.UserProfile;
 import com.gullygram.backend.entity.Notification;
+import com.gullygram.backend.repository.CircleMemberRepository;
 import com.gullygram.backend.repository.CircleRepository;
 import com.gullygram.backend.repository.HuddleParticipantRepository;
 import com.gullygram.backend.repository.HuddleRepository;
@@ -39,6 +40,7 @@ public class HuddleService {
     private final AuthorViewService authorViewService;
     private final KarmaService karmaService;
     private final CircleRepository circleRepository;
+    private final CircleMemberRepository circleMemberRepository;
     private final NotificationService notificationService;
     private final UserProfileRepository userProfileRepository;
 
@@ -47,8 +49,12 @@ public class HuddleService {
         User creator = userRepository.findById(userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
 
-        if (request.getStartTime().isBefore(LocalDateTime.now())) {
+        if (request.getStartTime().isBefore(LocalDateTime.now().minusMinutes(1))) { // 1 min grace for clock drift
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Start time must be in the future");
+        }
+
+        if (request.getEndTime().isBefore(request.getStartTime()) || request.getEndTime().isEqual(request.getStartTime())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "End time must be after the start time");
         }
 
         Circle circle = null;
@@ -66,6 +72,7 @@ public class HuddleService {
                 .lon(request.getLon())
                 // .geohash() // TODO: Add GeoHash util if needed
                 .locationName(request.getLocationName())
+                .photoUrl(request.getPhotoUrl())
                 .startTime(request.getStartTime())
                 .endTime(request.getEndTime())
                 .maxParticipants(request.getMaxParticipants())
@@ -106,12 +113,80 @@ public class HuddleService {
     }
 
     @Transactional
+    public HuddleResponse updateHuddle(UUID huddleId, UUID userId, com.gullygram.backend.dto.request.UpdateHuddleRequest request) {
+        Huddle huddle = huddleRepository.findById(huddleId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Huddle not found"));
+
+        if (!huddle.getCreator().getId().equals(userId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the creator can edit this huddle");
+        }
+
+        if (huddle.getStatus() != Huddle.HuddleStatus.OPEN) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only open huddles can be edited");
+        }
+
+        if (request.getStartTime().isBefore(LocalDateTime.now().minusMinutes(1))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Start time cannot be in the past");
+        }
+
+        if (request.getEndTime().isBefore(request.getStartTime()) || request.getEndTime().isEqual(request.getStartTime())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "End time must be after the start time");
+        }
+
+        boolean timeOrLocationChanged = !huddle.getStartTime().equals(request.getStartTime()) 
+                                     || (request.getLocationName() != null && !request.getLocationName().equals(huddle.getLocationName()));
+
+        huddle.setTitle(request.getTitle());
+        huddle.setDescription(request.getDescription());
+        huddle.setStartTime(request.getStartTime());
+        huddle.setEndTime(request.getEndTime());
+        huddle.setLocationName(request.getLocationName());
+        huddle.setMaxParticipants(request.getMaxParticipants());
+        huddle.setGenderFilter(request.getGenderFilter());
+
+        if (request.getPhotoUrl() != null) {
+            huddle.setPhotoUrl(request.getPhotoUrl());
+        }
+
+        huddle = huddleRepository.save(huddle);
+
+        if (timeOrLocationChanged) {
+            List<HuddleParticipant> participants = huddleParticipantRepository.findByHuddleId(huddleId);
+            for (HuddleParticipant hp : participants) {
+                if (!hp.getUser().getId().equals(userId) && hp.getStatus() == HuddleParticipant.ParticipantStatus.JOINED) {
+                    notificationService.createNotification(
+                            hp.getUser().getId(),
+                            Notification.NotificationType.HUDDLE_UPDATE,
+                            userId,
+                            "Huddle",
+                            huddle.getId(),
+                            "Huddle '" + huddle.getTitle() + "' was updated (Time/Location changed)"
+                    );
+                }
+            }
+        }
+
+        // Keep lat/lon same as before. If editing location implies pinning, we could update lat/lon but we leave it out for simplicity unless user requests.
+        return convertToResponse(huddle, userId, huddle.getLat(), huddle.getLon());
+    }
+
+    @Transactional
     public void joinHuddle(UUID huddleId, UUID userId) {
         Huddle huddle = huddleRepository.findById(huddleId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Huddle not found"));
         
         if (huddle.getStatus() != Huddle.HuddleStatus.OPEN) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Huddle is not open");
+        }
+
+        // Circle membership gate: non-members cannot join a circle's huddle
+        if (huddle.getCircle() != null) {
+            boolean isMember = circleMemberRepository.existsByCircleIdAndUserId(
+                    huddle.getCircle().getId(), userId);
+            if (!isMember) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                        "You must be a member of the circle to join this huddle");
+            }
         }
 
         long participantCount = huddleParticipantRepository.countByHuddleIdAndStatus(huddleId, HuddleParticipant.ParticipantStatus.JOINED);
@@ -254,6 +329,7 @@ public class HuddleService {
                 .lat(huddle.getLat())
                 .lon(huddle.getLon())
                 .locationName(huddle.getLocationName())
+                .photoUrl(huddle.getPhotoUrl())
                 .startTime(huddle.getStartTime())
                 .endTime(huddle.getEndTime())
                 .status(huddle.getStatus())
@@ -263,6 +339,8 @@ public class HuddleService {
                 .genderFilter(huddle.getGenderFilter())
                 .isJoined(isJoined)
                 .createdAt(huddle.getCreatedAt())
+                .circleId(huddle.getCircle() != null ? huddle.getCircle().getId() : null)
+                .circleName(huddle.getCircle() != null ? huddle.getCircle().getName() : null)
                 .build();
     }
     

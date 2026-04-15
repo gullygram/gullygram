@@ -624,5 +624,226 @@ public class HuddleIntegrationTest {
                 .andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].title", is("Active Huddle")));
     }
+
+    // ============================================================
+    // CIRCLE MEMBERSHIP GATE TESTS (Bug #2 Fix)
+    // ============================================================
+
+    @Test
+    public void testJoinCircleHuddle_NonMember_ShouldReturn403() throws Exception {
+        // Create a circle
+        com.gullygram.backend.entity.Circle circle = circleRepository.save(
+                com.gullygram.backend.entity.Circle.builder()
+                        .name("Test Circle " + UUID.randomUUID())
+                        .description("Test circle")
+                        .isPublic(true)
+                        .pricePerMonth(java.math.BigDecimal.ZERO)
+                        .lat(12.9716).lon(77.5946)
+                        .createdBy(creator)
+                        .build());
+
+        // Add creator as circle member (OWNER)
+        circleMemberRepository.save(
+                com.gullygram.backend.entity.CircleMember.builder()
+                        .circle(circle).user(creator)
+                        .role(com.gullygram.backend.entity.CircleMember.CircleRole.OWNER)
+                        .subscriptionStatus(com.gullygram.backend.entity.CircleMember.SubscriptionStatus.ACTIVE)
+                        .build());
+
+        // Create a huddle linked to the circle
+        Huddle huddle = huddleRepository.save(Huddle.builder()
+                .creator(creator).title("Circle Exclusive Huddle").circle(circle)
+                .lat(12.9716).lon(77.5946)
+                .startTime(LocalDateTime.now().plusHours(1)).endTime(LocalDateTime.now().plusHours(2))
+                .status(Huddle.HuddleStatus.OPEN).maxParticipants(10).genderFilter(Huddle.GenderFilter.EVERYONE)
+                .build());
+        huddleParticipantRepository.save(HuddleParticipant.builder()
+                .huddle(huddle).user(creator).status(HuddleParticipant.ParticipantStatus.JOINED).build());
+
+        // outsider is NOT a member of the circle → should get 403
+        mockUser(outsider);
+
+        mockMvc.perform(post("/api/huddles/" + huddle.getId() + "/join"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    public void testJoinCircleHuddle_Member_ShouldSucceed() throws Exception {
+        // Create a circle
+        com.gullygram.backend.entity.Circle circle = circleRepository.save(
+                com.gullygram.backend.entity.Circle.builder()
+                        .name("Member Circle " + UUID.randomUUID())
+                        .description("For members")
+                        .isPublic(true)
+                        .pricePerMonth(java.math.BigDecimal.ZERO)
+                        .lat(12.9716).lon(77.5946)
+                        .createdBy(creator)
+                        .build());
+
+        // Add creator as OWNER + joiner as MEMBER
+        circleMemberRepository.save(
+                com.gullygram.backend.entity.CircleMember.builder()
+                        .circle(circle).user(creator)
+                        .role(com.gullygram.backend.entity.CircleMember.CircleRole.OWNER)
+                        .subscriptionStatus(com.gullygram.backend.entity.CircleMember.SubscriptionStatus.ACTIVE)
+                        .build());
+        circleMemberRepository.save(
+                com.gullygram.backend.entity.CircleMember.builder()
+                        .circle(circle).user(joiner)
+                        .role(com.gullygram.backend.entity.CircleMember.CircleRole.MEMBER)
+                        .subscriptionStatus(com.gullygram.backend.entity.CircleMember.SubscriptionStatus.FREE)
+                        .build());
+
+        // Create a circle-linked huddle
+        Huddle huddle = huddleRepository.save(Huddle.builder()
+                .creator(creator).title("Member Huddle").circle(circle)
+                .lat(12.9716).lon(77.5946)
+                .startTime(LocalDateTime.now().plusHours(1)).endTime(LocalDateTime.now().plusHours(2))
+                .status(Huddle.HuddleStatus.OPEN).maxParticipants(10).genderFilter(Huddle.GenderFilter.EVERYONE)
+                .build());
+        huddleParticipantRepository.save(HuddleParticipant.builder()
+                .huddle(huddle).user(creator).status(HuddleParticipant.ParticipantStatus.JOINED).build());
+
+        // joiner IS a circle member → should succeed
+        mockUser(joiner);
+
+        mockMvc.perform(post("/api/huddles/" + huddle.getId() + "/join"))
+                .andExpect(status().isOk());
+
+        assertEquals(2, huddleParticipantRepository.countByHuddleIdAndStatus(
+                huddle.getId(), HuddleParticipant.ParticipantStatus.JOINED));
+    }
+
+    @Test
+    public void testCircleHuddleResponse_ContainsCircleFields() throws Exception {
+        // Create a circle
+        com.gullygram.backend.entity.Circle circle = circleRepository.save(
+                com.gullygram.backend.entity.Circle.builder()
+                        .name("Response Check Circle " + UUID.randomUUID())
+                        .description("Testing response fields")
+                        .isPublic(true)
+                        .pricePerMonth(java.math.BigDecimal.ZERO)
+                        .lat(12.9716).lon(77.5946)
+                        .createdBy(creator)
+                        .build());
+
+        circleMemberRepository.save(
+                com.gullygram.backend.entity.CircleMember.builder()
+                        .circle(circle).user(creator)
+                        .role(com.gullygram.backend.entity.CircleMember.CircleRole.OWNER)
+                        .subscriptionStatus(com.gullygram.backend.entity.CircleMember.SubscriptionStatus.ACTIVE)
+                        .build());
+
+        mockUser(creator);
+
+        CreateHuddleRequest request = new CreateHuddleRequest();
+        request.setTitle("Circle Event Test");
+        request.setDescription("Created from a circle");
+        request.setLat(12.9716);
+        request.setLon(77.5946);
+        request.setLocationName("Test Location");
+        request.setStartTime(LocalDateTime.now().plusHours(2));
+        request.setEndTime(LocalDateTime.now().plusHours(4));
+        request.setMaxParticipants(10);
+        request.setGenderFilter(Huddle.GenderFilter.EVERYONE);
+        request.setCircleId(circle.getId());
+        request.setPhotoUrl("https://example.com/proof.jpg");
+
+        mockMvc.perform(post("/api/huddles")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.circleId", is(circle.getId().toString())))
+                .andExpect(jsonPath("$.circleName", is(circle.getName())))
+                .andExpect(jsonPath("$.photoUrl", is("https://example.com/proof.jpg")));
+    }
+
+    @Test
+    public void testQuickStartHuddle_CircleFieldsAreNull() throws Exception {
+        mockUser(creator);
+
+        CreateHuddleRequest request = new CreateHuddleRequest();
+        request.setTitle("Quick Start Huddle");
+        request.setDescription("No circle linked");
+        request.setLat(12.9716);
+        request.setLon(77.5946);
+        request.setLocationName("Park");
+        request.setStartTime(LocalDateTime.now().plusHours(2));
+        request.setEndTime(LocalDateTime.now().plusHours(4));
+        request.setMaxParticipants(5);
+        request.setGenderFilter(Huddle.GenderFilter.EVERYONE);
+
+        mockMvc.perform(post("/api/huddles")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.circleId").doesNotExist())
+                .andExpect(jsonPath("$.circleName").doesNotExist())
+                .andExpect(jsonPath("$.photoUrl").doesNotExist());
+    }
+
+    // ============================================================
+    // EDIT HUDDLE TESTS (Bug #3 Fix)
+    // ============================================================
+
+    @Test
+    public void testUpdateHuddle_Success() throws Exception {
+        mockUser(creator);
+
+        Huddle huddle = huddleRepository.save(Huddle.builder()
+                .creator(creator).title("Original Title")
+                .lat(12.9716).lon(77.5946)
+                .locationName("Generic Park")
+                .startTime(LocalDateTime.now().plusHours(1)).endTime(LocalDateTime.now().plusHours(2))
+                .status(Huddle.HuddleStatus.OPEN).maxParticipants(10).genderFilter(Huddle.GenderFilter.EVERYONE)
+                .build());
+
+        com.gullygram.backend.dto.request.UpdateHuddleRequest request = new com.gullygram.backend.dto.request.UpdateHuddleRequest();
+        request.setTitle("Updated Title");
+        request.setDescription("Updated Description");
+        request.setLocationName("Kadugodi Tree Park");
+        request.setStartTime(LocalDateTime.now().plusHours(3));
+        request.setEndTime(LocalDateTime.now().plusHours(4));
+        request.setMaxParticipants(20);
+        request.setGenderFilter(Huddle.GenderFilter.EVERYONE);
+
+        mockMvc.perform(put("/api/huddles/" + huddle.getId())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title", is("Updated Title")))
+                .andExpect(jsonPath("$.locationName", is("Kadugodi Tree Park")))
+                .andExpect(jsonPath("$.maxParticipants", is(20)));
+
+        Huddle updated = huddleRepository.findById(huddle.getId()).get();
+        assertEquals("Kadugodi Tree Park", updated.getLocationName());
+        assertEquals("Updated Title", updated.getTitle());
+    }
+
+    @Test
+    public void testUpdateHuddle_NotCreator_ShouldFail() throws Exception {
+        Huddle huddle = huddleRepository.save(Huddle.builder()
+                .creator(creator).title("Creator's Huddle")
+                .lat(12.9716).lon(77.5946)
+                .locationName("Generic Park")
+                .startTime(LocalDateTime.now().plusHours(1)).endTime(LocalDateTime.now().plusHours(2))
+                .status(Huddle.HuddleStatus.OPEN).maxParticipants(10).genderFilter(Huddle.GenderFilter.EVERYONE)
+                .build());
+
+        mockUser(outsider); // Not the creator
+
+        com.gullygram.backend.dto.request.UpdateHuddleRequest request = new com.gullygram.backend.dto.request.UpdateHuddleRequest();
+        request.setTitle("Hacked Title");
+        request.setLocationName("Hacked Location");
+        request.setStartTime(LocalDateTime.now().plusHours(2));
+        request.setEndTime(LocalDateTime.now().plusHours(3));
+        request.setMaxParticipants(5);
+        request.setGenderFilter(Huddle.GenderFilter.EVERYONE);
+
+        mockMvc.perform(put("/api/huddles/" + huddle.getId())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isForbidden());
+    }
 }
 

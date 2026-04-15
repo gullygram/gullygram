@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X, MapPin, Users, Clock, Zap } from 'lucide-react';
+import { X, MapPin, Users, Clock, Zap, Camera, Loader2 } from 'lucide-react';
 import { useLocationStore } from '@/store/locationStore';
 import { huddleService } from '@/services/huddleService';
+import { api } from '@/services/api';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { LocationSettings } from '@/components/LocationSettings';
 
@@ -19,6 +20,12 @@ export const CreateHuddleModal: React.FC<CreateHuddleModalProps> = ({ isOpen, on
     const queryClient = useQueryClient();
 
     const [title, setTitle] = useState('');
+    const [customLocationName, setCustomLocationName] = useState('');
+
+    React.useEffect(() => {
+        if (addressLabel) setCustomLocationName(addressLabel);
+    }, [addressLabel]);
+
     const getLocalDatetimePattern = (d: Date) => {
         const date = new Date(d);
         const offset = date.getTimezoneOffset() * 60000;
@@ -42,6 +49,37 @@ export const CreateHuddleModal: React.FC<CreateHuddleModalProps> = ({ isOpen, on
     const [womenOnly, setWomenOnly] = useState(false);
     const [friendsOfFriends, setFriendsOfFriends] = useState(true);
     const [isLocationSettingsOpen, setIsLocationSettingsOpen] = useState(false);
+    const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+    const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+    const [isUploading, setIsUploading] = useState(false);
+
+    const handlePhotoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        
+        // Show preview immediately
+        const reader = new FileReader();
+        reader.onload = () => setPhotoPreview(reader.result as string);
+        reader.readAsDataURL(file);
+
+        // Upload to server
+        setIsUploading(true);
+        try {
+            const formData = new FormData();
+            formData.append('file', file);
+            formData.append('folder', 'huddles');
+            const res = await api.post('/media/upload', formData, {
+                headers: { 'Content-Type': 'multipart/form-data' },
+            });
+            setPhotoUrl(res.data?.data?.url || res.data?.url);
+        } catch (err) {
+            console.error('Photo upload failed', err);
+            alert('Failed to upload photo. Please try again.');
+            setPhotoPreview(null);
+        } finally {
+            setIsUploading(false);
+        }
+    };
 
     const createMutation = useMutation({
         mutationFn: async () => {
@@ -55,12 +93,13 @@ export const CreateHuddleModal: React.FC<CreateHuddleModalProps> = ({ isOpen, on
                 description: `Huddle created via Quick Start`,
                 lat: coords.lat,
                 lon: coords.lon,
-                locationName: addressLabel || 'Current Location',
+                locationName: customLocationName.trim() || addressLabel || 'Current Location',
                 startTime: finalStart,
                 endTime: finalEnd,
                 maxParticipants: squadSize,
                 genderFilter: womenOnly ? 'WOMEN_ONLY' : 'EVERYONE',
                 ...(circleId ? { circleId } : {}),
+                ...(photoUrl ? { photoUrl } : {}),
             });
         },
         onSuccess: () => {
@@ -80,6 +119,20 @@ export const CreateHuddleModal: React.FC<CreateHuddleModalProps> = ({ isOpen, on
             alert('Please tell us what we are doing!');
             return;
         }
+
+        const start = new Date(startTimeState).getTime();
+        const end = new Date(endTimeState).getTime();
+
+        if (isNaN(start) || isNaN(end)) {
+            alert('Please select valid start and end times.');
+            return;
+        }
+
+        if (end <= start) {
+            alert('Huddle end time must be after the start time!');
+            return;
+        }
+
         createMutation.mutate();
     };
 
@@ -155,6 +208,47 @@ export const CreateHuddleModal: React.FC<CreateHuddleModalProps> = ({ isOpen, on
                             />
                         </div>
 
+                        {/* Photo Upload — Proof of Place / Work / Skill */}
+                        <div>
+                            <label className="block text-sm font-semibold theme-text-sec mb-2 uppercase tracking-wider flex items-center gap-2">
+                                <Camera className="w-4 h-4" /> Proof Photo
+                                <span className="text-xs font-normal normal-case theme-text-mut">(optional)</span>
+                            </label>
+                            <p className="text-xs theme-text-mut mb-3">
+                                Show where it's happening, your work, or your skill level.
+                            </p>
+                            {photoPreview ? (
+                                <div className="relative rounded-xl overflow-hidden" style={{ border: '1px solid var(--border-subtle)' }}>
+                                    <img src={photoPreview} alt="Proof" className="w-full h-40 object-cover" />
+                                    {isUploading && (
+                                        <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
+                                            <Loader2 className="w-6 h-6 animate-spin text-white" />
+                                        </div>
+                                    )}
+                                    <button
+                                        onClick={() => { setPhotoPreview(null); setPhotoUrl(null); }}
+                                        className="absolute top-2 right-2 p-1 rounded-full bg-black/60 text-white hover:bg-black/80 transition-colors"
+                                    >
+                                        <X className="w-4 h-4" />
+                                    </button>
+                                </div>
+                            ) : (
+                                <label
+                                    className="flex flex-col items-center justify-center gap-2 py-6 rounded-xl cursor-pointer transition-all hover:opacity-80"
+                                    style={{ backgroundColor: 'var(--bg-input)', border: '2px dashed var(--border-subtle)' }}
+                                >
+                                    <Camera className="w-8 h-8" style={{ color: 'var(--accent)' }} />
+                                    <span className="text-xs font-semibold" style={{ color: 'var(--accent)' }}>Tap to add photo</span>
+                                    <input
+                                        type="file"
+                                        accept="image/*"
+                                        className="hidden"
+                                        onChange={handlePhotoSelect}
+                                    />
+                                </label>
+                            )}
+                        </div>
+
                         {/* ─── Two-column grid for Time + Location ─── */}
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
 
@@ -209,9 +303,13 @@ export const CreateHuddleModal: React.FC<CreateHuddleModalProps> = ({ isOpen, on
                                             >
                                                 <MapPin className="w-4 h-4" />
                                             </div>
-                                            <span className="text-sm font-semibold theme-text truncate">
-                                                {addressLabel || 'Current Location'}
-                                            </span>
+                                            <input
+                                                type="text"
+                                                value={customLocationName}
+                                                onChange={(e) => setCustomLocationName(e.target.value)}
+                                                placeholder={addressLabel || 'Current Location'}
+                                                className="w-full bg-transparent border-none focus:outline-none text-sm font-semibold theme-text truncate cursor-text"
+                                            />
                                         </div>
                                         <button
                                             onClick={() => setIsLocationSettingsOpen(true)}

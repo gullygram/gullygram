@@ -3,6 +3,7 @@ package com.gullygram.backend.controller;
 import com.gullygram.backend.dto.request.CircleBroadcastRequest;
 import com.gullygram.backend.dto.request.CreateCircleRequest;
 import com.gullygram.backend.dto.response.CircleResponse;
+import com.gullygram.backend.dto.response.CircleBroadcastResponse;
 import com.gullygram.backend.security.CurrentUser;
 import com.gullygram.backend.service.CircleService;
 import jakarta.validation.Valid;
@@ -62,6 +63,11 @@ public class CircleController {
         ));
     }
 
+    @GetMapping("/{id}/broadcasts")
+    public ResponseEntity<List<CircleBroadcastResponse>> getCircleBroadcasts(@PathVariable UUID id) {
+        return ResponseEntity.ok(circleService.getBroadcastHistory(id));
+    }
+
     @GetMapping("/{id}/members")
     public ResponseEntity<List<CircleService.CircleMemberResponse>> getCircleMembers(@PathVariable UUID id) {
         return ResponseEntity.ok(circleService.getCircleMembers(id));
@@ -72,5 +78,19 @@ public class CircleController {
             @PathVariable UUID id,
             @RequestParam boolean isPublic) {
         return ResponseEntity.ok(circleService.toggleVisibility(currentUser.getCurrentUserEntity(), id, isPublic));
+    }
+
+    @PostMapping("/{id}/moments")
+    public ResponseEntity<CircleService.CircleMomentResponse> addMoment(
+            @PathVariable UUID id,
+            @RequestBody Map<String, String> body) {
+        String imageUrl = body.get("imageUrl");
+        String caption = body.getOrDefault("caption", "");
+        return ResponseEntity.ok(circleService.addMoment(currentUser.getCurrentUserEntity(), id, imageUrl, caption));
+    }
+
+    @GetMapping("/{id}/moments")
+    public ResponseEntity<List<CircleService.CircleMomentResponse>> getMoments(@PathVariable UUID id) {
+        return ResponseEntity.ok(circleService.getMoments(id));
     }
 }

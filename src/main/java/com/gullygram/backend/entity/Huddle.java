@@ -53,6 +53,9 @@ public class Huddle {
     @Column(name = "location_name")
     private String locationName;
 
+    @Column(name = "photo_url")
+    private String photoUrl;
+
     // Time
     @Column(name = "start_time", nullable = false)
     private LocalDateTime startTime;

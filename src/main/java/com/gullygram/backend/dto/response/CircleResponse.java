@@ -30,4 +30,6 @@ public class CircleResponse {
     private int memberCount = 0;
     private Boolean isMember;    // null = not checked, true/false = known
     private String userRole;     // OWNER, ADMIN, MEMBER or null
+    private String lastBroadcastContent;
+    private LocalDateTime lastBroadcastAt;
 }

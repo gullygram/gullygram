@@ -36,4 +36,22 @@ export const circleService = {
         });
         return response.data;
     },
+
+    // Get broadcast history for a circle
+    async getBroadcasts(id: string): Promise<any[]> {
+        const response = await api.get(`/circles/${id}/broadcasts`);
+        return response.data;
+    },
+
+    // Get moments (photos) for a circle
+    async getMoments(id: string): Promise<any[]> {
+        const response = await api.get(`/circles/${id}/moments`);
+        return response.data;
+    },
+
+    // Add a moment to a circle
+    async addMoment(id: string, imageUrl: string, caption: string): Promise<any> {
+        const response = await api.post(`/circles/${id}/moments`, { imageUrl, caption });
+        return response.data;
+    },
 };
