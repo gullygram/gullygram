@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X, MapPin, Users, Clock, Zap, Camera, Loader2, Link as LinkIcon, Search } from 'lucide-react';
 import { useLocationStore } from '@/store/locationStore';
@@ -57,32 +57,55 @@ export const CreateHuddleModal: React.FC<CreateHuddleModalProps> = ({ isOpen, on
     const [isUploading, setIsUploading] = useState(false);
     const [description, setDescription] = useState('');
     const [externalLink, setExternalLink] = useState('');
+    const [locationSuggestions, setLocationSuggestions] = useState<{ label: string; sublabel: string; lat: number; lon: number }[]>([]);
     const [isSearchingLocation, setIsSearchingLocation] = useState(false);
-    const [locationSearchStatus, setLocationSearchStatus] = useState<'idle' | 'found' | 'error'>('idle');
+    const [showSuggestions, setShowSuggestions] = useState(false);
+    const locationSearchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const suggestionBoxRef = useRef<HTMLDivElement>(null);
 
     const { setLocation } = useLocationStore();
 
-    const handleLocationSearch = async () => {
-        if (!customLocationName.trim()) return;
-        setIsSearchingLocation(true);
-        setLocationSearchStatus('idle');
-        try {
-            const result = await geocodingService.searchAddress(customLocationName.trim());
-            if (result) {
-                const label = result.display_name.split(',')[0].trim();
-                setLocation({ lat: result.lat, lon: result.lon }, label, 'MANUAL');
-                setCustomLocationName(label);
-                setLocationNameEdited(true);
-                setLocationSearchStatus('found');
-            } else {
-                setLocationSearchStatus('error');
-            }
-        } catch {
-            setLocationSearchStatus('error');
-        } finally {
-            setIsSearchingLocation(false);
-        }
+    // Debounced search — fires 400ms after user stops typing
+    const handleLocationInput = (value: string) => {
+        setCustomLocationName(value);
+        setLocationNameEdited(true);
+        setShowSuggestions(false);
+        if (locationSearchTimer.current) clearTimeout(locationSearchTimer.current);
+        if (value.trim().length < 3) { setLocationSuggestions([]); return; }
+        locationSearchTimer.current = setTimeout(async () => {
+            setIsSearchingLocation(true);
+            try {
+                const results = await geocodingService.searchAddresses(value.trim());
+                setLocationSuggestions(results.map(r => ({
+                    label: r.display_name.split(',')[0].trim(),
+                    sublabel: r.display_name.split(',').slice(1, 3).join(',').trim(),
+                    lat: r.lat,
+                    lon: r.lon,
+                })));
+                setShowSuggestions(true);
+            } catch { setLocationSuggestions([]); }
+            finally { setIsSearchingLocation(false); }
+        }, 400);
     };
+
+    const selectSuggestion = (s: { label: string; sublabel: string; lat: number; lon: number }) => {
+        setLocation({ lat: s.lat, lon: s.lon }, s.label, 'MANUAL');
+        setCustomLocationName(s.label);
+        setLocationNameEdited(true);
+        setLocationSuggestions([]);
+        setShowSuggestions(false);
+    };
+
+    // Close suggestions when clicking outside
+    useEffect(() => {
+        const handler = (e: MouseEvent) => {
+            if (suggestionBoxRef.current && !suggestionBoxRef.current.contains(e.target as Node)) {
+                setShowSuggestions(false);
+            }
+        };
+        document.addEventListener('mousedown', handler);
+        return () => document.removeEventListener('mousedown', handler);
+    }, []);
 
     const handlePhotoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
@@ -347,46 +370,61 @@ export const CreateHuddleModal: React.FC<CreateHuddleModalProps> = ({ isOpen, on
                             {/* Right column — Location + Squad Size */}
                             <div className="space-y-6">
                                 {/* Location Card */}
-                                <div>
+                                <div ref={suggestionBoxRef} className="relative">
                                     <label className="block text-sm font-semibold theme-text-sec mb-3 uppercase tracking-wider flex items-center gap-2">
                                         <MapPin className="w-4 h-4" /> Location
                                     </label>
                                     <div
                                         className="flex items-center gap-2 px-4 py-3 rounded-xl"
-                                        style={{ backgroundColor: 'var(--bg-input)', border: '1px solid var(--border-subtle)' }}
+                                        style={{ backgroundColor: 'var(--bg-input)', border: `1px solid ${showSuggestions ? 'var(--accent)' : 'var(--border-subtle)'}` }}
                                     >
-                                        <MapPin className="w-4 h-4 flex-shrink-0" style={{ color: 'var(--accent)' }} />
+                                        {isSearchingLocation
+                                            ? <Loader2 className="w-4 h-4 flex-shrink-0 animate-spin" style={{ color: 'var(--accent)' }} />
+                                            : <Search className="w-4 h-4 flex-shrink-0" style={{ color: 'var(--accent)' }} />}
                                         <input
                                             type="text"
                                             value={customLocationName}
-                                            onChange={(e) => { setCustomLocationName(e.target.value); setLocationNameEdited(true); setLocationSearchStatus('idle'); }}
-                                            onKeyDown={(e) => e.key === 'Enter' && handleLocationSearch()}
-                                            placeholder={addressLabel || 'Type a place name...'}
+                                            onChange={(e) => handleLocationInput(e.target.value)}
+                                            onFocus={() => locationSuggestions.length > 0 && setShowSuggestions(true)}
+                                            placeholder={addressLabel || 'Search a place...'}
                                             className="flex-1 min-w-0 bg-transparent border-none focus:outline-none text-sm font-semibold theme-text"
                                         />
-                                        <button
-                                            onClick={handleLocationSearch}
-                                            disabled={isSearchingLocation || !customLocationName.trim()}
-                                            className="flex-shrink-0 flex items-center gap-1 text-xs font-bold px-2 py-1.5 rounded-lg text-white disabled:opacity-50"
-                                            style={{ backgroundColor: 'var(--accent)' }}
-                                        >
-                                            {isSearchingLocation
-                                                ? <Loader2 className="w-3 h-3 animate-spin" />
-                                                : <Search className="w-3 h-3" />}
-                                        </button>
+                                        {customLocationName && (
+                                            <button onClick={() => { setCustomLocationName(''); setLocationSuggestions([]); setShowSuggestions(false); setLocationNameEdited(false); }}>
+                                                <X className="w-3 h-3 theme-text-mut" />
+                                            </button>
+                                        )}
                                         <button
                                             onClick={() => setIsLocationSettingsOpen(true)}
-                                            className="flex-shrink-0 text-xs font-bold px-2 py-1.5 rounded-lg theme-text-sec"
+                                            className="flex-shrink-0 text-xs font-bold px-2 py-1 rounded-lg theme-text-sec"
                                             style={{ border: '1px solid var(--border-subtle)' }}
+                                            title="Use GPS"
                                         >
                                             GPS
                                         </button>
                                     </div>
-                                    {locationSearchStatus === 'found' && (
-                                        <p className="text-xs mt-1 font-semibold" style={{ color: '#22c55e' }}>✓ Location & coordinates updated</p>
-                                    )}
-                                    {locationSearchStatus === 'error' && (
-                                        <p className="text-xs mt-1 font-semibold text-red-400">Location not found. Try a different name.</p>
+
+                                    {/* Autocomplete dropdown */}
+                                    {showSuggestions && locationSuggestions.length > 0 && (
+                                        <div
+                                            className="absolute left-0 right-0 z-50 mt-1 rounded-xl overflow-hidden shadow-2xl"
+                                            style={{ backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-subtle)' }}
+                                        >
+                                            {locationSuggestions.map((s, i) => (
+                                                <button
+                                                    key={i}
+                                                    onMouseDown={(e) => { e.preventDefault(); selectSuggestion(s); }}
+                                                    className="w-full flex items-start gap-3 px-4 py-3 text-left hover:opacity-80 transition-opacity"
+                                                    style={{ borderBottom: i < locationSuggestions.length - 1 ? '1px solid var(--border-subtle)' : 'none' }}
+                                                >
+                                                    <MapPin className="w-4 h-4 flex-shrink-0 mt-0.5" style={{ color: 'var(--accent)' }} />
+                                                    <div className="min-w-0">
+                                                        <p className="text-sm font-semibold theme-text truncate">{s.label}</p>
+                                                        {s.sublabel && <p className="text-xs theme-text-mut truncate">{s.sublabel}</p>}
+                                                    </div>
+                                                </button>
+                                            ))}
+                                        </div>
                                     )}
                                 </div>
 
