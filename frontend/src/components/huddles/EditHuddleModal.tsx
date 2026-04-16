@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { X, MapPin, Clock, Zap, Loader2 } from 'lucide-react';
+import { X, MapPin, Clock, Zap, Loader2, Search } from 'lucide-react';
 import { huddleService, Huddle } from '@/services/huddleService';
+import { geocodingService } from '@/services/geocodingService';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 interface EditHuddleModalProps {
@@ -21,8 +22,55 @@ export const EditHuddleModal: React.FC<EditHuddleModalProps> = ({ isOpen, onClos
 
     const [title, setTitle] = useState(huddle.title);
     const [customLocationName, setCustomLocationName] = useState(huddle.locationName || '');
+    const [editLat, setEditLat] = useState(huddle.lat);
+    const [editLon, setEditLon] = useState(huddle.lon);
     const [startTimeState, setStartTimeState] = useState<string>(getLocalDatetimePattern(huddle.startTime));
     const [endTimeState, setEndTimeState] = useState<string>(getLocalDatetimePattern(huddle.endTime));
+
+    const [locationSuggestions, setLocationSuggestions] = useState<{ label: string; sublabel: string; lat: number; lon: number }[]>([]);
+    const [isSearchingLocation, setIsSearchingLocation] = useState(false);
+    const [showSuggestions, setShowSuggestions] = useState(false);
+    const locationSearchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const suggestionBoxRef = useRef<HTMLDivElement>(null);
+
+    const handleLocationInput = (value: string) => {
+        setCustomLocationName(value);
+        setShowSuggestions(false);
+        if (locationSearchTimer.current) clearTimeout(locationSearchTimer.current);
+        if (value.trim().length < 3) { setLocationSuggestions([]); return; }
+        locationSearchTimer.current = setTimeout(async () => {
+            setIsSearchingLocation(true);
+            try {
+                const results = await geocodingService.searchAddresses(value.trim());
+                setLocationSuggestions(results.map(r => ({
+                    label: r.display_name.split(',')[0].trim(),
+                    sublabel: r.display_name.split(',').slice(1, 3).join(',').trim(),
+                    lat: r.lat,
+                    lon: r.lon,
+                })));
+                setShowSuggestions(true);
+            } catch { setLocationSuggestions([]); }
+            finally { setIsSearchingLocation(false); }
+        }, 400);
+    };
+
+    const selectSuggestion = (s: { label: string; sublabel: string; lat: number; lon: number }) => {
+        setCustomLocationName(s.label);
+        setEditLat(s.lat);
+        setEditLon(s.lon);
+        setLocationSuggestions([]);
+        setShowSuggestions(false);
+    };
+
+    useEffect(() => {
+        const handler = (e: MouseEvent) => {
+            if (suggestionBoxRef.current && !suggestionBoxRef.current.contains(e.target as Node)) {
+                setShowSuggestions(false);
+            }
+        };
+        document.addEventListener('mousedown', handler);
+        return () => document.removeEventListener('mousedown', handler);
+    }, []);
 
     const handleStartChange = (value: string) => {
         setStartTimeState(value);
@@ -42,8 +90,8 @@ export const EditHuddleModal: React.FC<EditHuddleModalProps> = ({ isOpen, onClos
             return huddleService.updateHuddle(huddle.id, {
                 title,
                 description: huddle.description,
-                lat: huddle.lat,
-                lon: huddle.lon,
+                lat: editLat,
+                lon: editLon,
                 locationName: customLocationName.trim() || 'Current Location',
                 startTime: finalStart,
                 endTime: finalEnd,
@@ -186,35 +234,59 @@ export const EditHuddleModal: React.FC<EditHuddleModalProps> = ({ isOpen, onClos
                                 </div>
                             </div>
 
-                            {/* Right column — Edit Location Name */}
+                            {/* Right column — Edit Location */}
                             <div className="space-y-6">
-                                <div>
+                                <div ref={suggestionBoxRef} className="relative">
                                     <label className="block text-sm font-semibold theme-text-sec mb-3 uppercase tracking-wider flex items-center gap-2">
-                                        <MapPin className="w-4 h-4" /> Edit Display Name
+                                        <MapPin className="w-4 h-4" /> Location
                                     </label>
                                     <div
-                                        className="flex items-center px-4 py-3 rounded-xl"
-                                        style={{ backgroundColor: 'var(--bg-input)', border: '1px solid var(--border-subtle)' }}
+                                        className="flex items-center gap-2 px-4 py-3 rounded-xl"
+                                        style={{ backgroundColor: 'var(--bg-input)', border: `1px solid ${showSuggestions ? 'var(--accent)' : 'var(--border-subtle)'}` }}
                                     >
-                                        <div className="flex items-center gap-3 min-w-0 w-full">
-                                            <div
-                                                className="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0"
-                                                style={{ backgroundColor: 'var(--badge-bg)', color: 'var(--accent)' }}
-                                            >
-                                                <MapPin className="w-4 h-4" />
-                                            </div>
-                                            <input
-                                                type="text"
-                                                value={customLocationName}
-                                                onChange={(e) => setCustomLocationName(e.target.value)}
-                                                placeholder="Location Name"
-                                                className="w-full bg-transparent border-none focus:outline-none text-sm font-semibold theme-text truncate cursor-text"
-                                            />
-                                        </div>
+                                        {isSearchingLocation
+                                            ? <Loader2 className="w-4 h-4 flex-shrink-0 animate-spin" style={{ color: 'var(--accent)' }} />
+                                            : <Search className="w-4 h-4 flex-shrink-0" style={{ color: 'var(--accent)' }} />}
+                                        <input
+                                            type="text"
+                                            value={customLocationName}
+                                            onChange={(e) => handleLocationInput(e.target.value)}
+                                            onFocus={() => locationSuggestions.length > 0 && setShowSuggestions(true)}
+                                            placeholder="Search a place..."
+                                            className="flex-1 min-w-0 bg-transparent border-none focus:outline-none text-sm font-semibold theme-text"
+                                        />
+                                        {customLocationName && (
+                                            <button onClick={() => { setCustomLocationName(''); setLocationSuggestions([]); setShowSuggestions(false); }}>
+                                                <X className="w-3 h-3 theme-text-mut" />
+                                            </button>
+                                        )}
                                     </div>
-                                    <p className="text-xs theme-text-mut mt-2">
-                                        GPS coordinates remain unchanged. Only the display name will be updated.
+                                    <p className="text-xs theme-text-mut mt-1">
+                                        Search to update both name and pinpoint coordinates.
                                     </p>
+
+                                    {/* Autocomplete dropdown */}
+                                    {showSuggestions && locationSuggestions.length > 0 && (
+                                        <div
+                                            className="absolute left-0 right-0 z-50 mt-1 rounded-xl overflow-hidden shadow-2xl"
+                                            style={{ backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-subtle)' }}
+                                        >
+                                            {locationSuggestions.map((s, i) => (
+                                                <button
+                                                    key={i}
+                                                    onMouseDown={(e) => { e.preventDefault(); selectSuggestion(s); }}
+                                                    className="w-full flex items-start gap-3 px-4 py-3 text-left hover:opacity-80 transition-opacity"
+                                                    style={{ borderBottom: i < locationSuggestions.length - 1 ? '1px solid var(--border-subtle)' : 'none' }}
+                                                >
+                                                    <MapPin className="w-4 h-4 flex-shrink-0 mt-0.5" style={{ color: 'var(--accent)' }} />
+                                                    <div className="min-w-0">
+                                                        <p className="text-sm font-semibold theme-text truncate">{s.label}</p>
+                                                        {s.sublabel && <p className="text-xs theme-text-mut truncate">{s.sublabel}</p>}
+                                                    </div>
+                                                </button>
+                                            ))}
+                                        </div>
+                                    )}
                                 </div>
                             </div>
                         </div>
