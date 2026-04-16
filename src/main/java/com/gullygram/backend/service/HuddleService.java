@@ -73,6 +73,7 @@ public class HuddleService {
                 // .geohash() // TODO: Add GeoHash util if needed
                 .locationName(request.getLocationName())
                 .photoUrl(request.getPhotoUrl())
+                .externalLink(request.getExternalLink())
                 .startTime(request.getStartTime())
                 .endTime(request.getEndTime())
                 .maxParticipants(request.getMaxParticipants())
@@ -147,6 +148,7 @@ public class HuddleService {
         if (request.getPhotoUrl() != null) {
             huddle.setPhotoUrl(request.getPhotoUrl());
         }
+        huddle.setExternalLink(request.getExternalLink());
 
         huddle = huddleRepository.save(huddle);
 
@@ -330,6 +332,7 @@ public class HuddleService {
                 .lon(huddle.getLon())
                 .locationName(huddle.getLocationName())
                 .photoUrl(huddle.getPhotoUrl())
+                .externalLink(huddle.getExternalLink())
                 .startTime(huddle.getStartTime())
                 .endTime(huddle.getEndTime())
                 .status(huddle.getStatus())

@@ -23,6 +23,7 @@ export interface Huddle {
     isJoined: boolean;
     createdAt: string;
     photoUrl?: string;
+    externalLink?: string;
     circleId?: string;
     circleName?: string;
 }

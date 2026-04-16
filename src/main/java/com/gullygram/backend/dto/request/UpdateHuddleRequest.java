@@ -35,4 +35,5 @@ public class UpdateHuddleRequest {
     private Huddle.GenderFilter genderFilter;
 
     private String photoUrl;
+    private String externalLink;
 }

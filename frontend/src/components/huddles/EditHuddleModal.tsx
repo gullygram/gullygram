@@ -50,7 +50,8 @@ export const EditHuddleModal: React.FC<EditHuddleModalProps> = ({ isOpen, onClos
                 maxParticipants: huddle.maxParticipants,
                 genderFilter: huddle.genderFilter,
                 photoUrl: huddle.photoUrl,
-            });
+                externalLink: huddle.externalLink,
+            } as any);
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['huddle', huddle.id] });

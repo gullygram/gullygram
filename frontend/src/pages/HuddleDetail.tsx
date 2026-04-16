@@ -59,6 +59,9 @@ export const HuddleDetail: React.FC = () => {
     const [showVibeCheck, setShowVibeCheck] = useState(false);
     const [isEditModalOpen, setIsEditModalOpen] = useState(false);
     const [participants, setParticipants] = useState<any[]>([]);
+    const [isEditingAbout, setIsEditingAbout] = useState(false);
+    const [aboutDescription, setAboutDescription] = useState('');
+    const [aboutLink, setAboutLink] = useState('');
 
     // Fetch huddle
     const {
@@ -72,6 +75,14 @@ export const HuddleDetail: React.FC = () => {
         queryFn: () => huddleService.getHuddleById(id!),
         enabled: !!id,
     });
+
+    // Sync about fields when huddle loads
+    React.useEffect(() => {
+        if (huddle) {
+            setAboutDescription(huddle.description || '');
+            setAboutLink((huddle as any).externalLink || '');
+        }
+    }, [huddle?.id]);
 
     // Fetch host profile
     const { data: hostProfile } = useQuery({
@@ -118,6 +129,29 @@ export const HuddleDetail: React.FC = () => {
         mutationFn: () => huddleService.completeHuddle(id!),
         onSuccess: () => {
             refetch();
+        },
+    });
+
+    const saveAboutMutation = useMutation({
+        mutationFn: () => huddleService.updateHuddle(id!, {
+            title: huddle!.title,
+            description: aboutDescription,
+            lat: huddle!.lat,
+            lon: huddle!.lon,
+            locationName: huddle!.locationName || '',
+            startTime: huddle!.startTime,
+            endTime: huddle!.endTime,
+            maxParticipants: huddle!.maxParticipants,
+            genderFilter: huddle!.genderFilter,
+            photoUrl: huddle!.photoUrl,
+            externalLink: aboutLink.trim() || undefined,
+        } as any),
+        onSuccess: () => {
+            setIsEditingAbout(false);
+            refetch();
+        },
+        onError: (err: any) => {
+            alert(err?.response?.data?.message || 'Failed to save. Try again.');
         },
     });
 
@@ -350,14 +384,20 @@ export const HuddleDetail: React.FC = () => {
                     </div>
 
                     {/* Location */}
-                    <div className="glass-card rounded-xl p-4">
+                    <a
+                        href={`https://www.google.com/maps/search/?api=1&query=${h.lat},${h.lon}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="glass-card rounded-xl p-4 block active:opacity-70 transition-opacity"
+                    >
                         <MapPin size={16} className="text-neon-green mb-2" />
                         <p className="text-xs theme-text-mut mb-1">Where</p>
                         <p className="text-sm font-bold theme-text truncate">{h.locationName || 'Location TBD'}</p>
                         {h.distanceKm !== undefined && (
                             <p className="text-xs theme-text-mut mt-1">{h.distanceKm.toFixed(1)} km away</p>
                         )}
-                    </div>
+                        <p className="text-xs mt-2 font-semibold" style={{ color: 'var(--accent)' }}>Open in Maps ↗</p>
+                    </a>
 
                     {/* Participants */}
                     <div className="glass-card rounded-xl p-4">
@@ -383,10 +423,81 @@ export const HuddleDetail: React.FC = () => {
 
                 {/* ── About / Origin ── */}
                 <div className="glass-card rounded-xl p-5">
-                    <h3 className="text-xs font-bold uppercase tracking-widest theme-text-mut mb-2">About</h3>
-                    {h.description && (
-                        <p className="theme-text text-sm leading-relaxed mb-3">{h.description}</p>
+                    <div className="flex items-center justify-between mb-3">
+                        <h3 className="text-xs font-bold uppercase tracking-widest theme-text-mut">About</h3>
+                        {isCreator && !isEditingAbout && (
+                            <button
+                                onClick={() => setIsEditingAbout(true)}
+                                className="text-xs font-bold px-3 py-1 rounded-lg"
+                                style={{ backgroundColor: 'var(--badge-bg)', color: 'var(--accent)' }}
+                            >
+                                ✏️ Edit
+                            </button>
+                        )}
+                    </div>
+
+                    {isEditingAbout ? (
+                        <div className="space-y-3">
+                            <textarea
+                                value={aboutDescription}
+                                onChange={(e) => setAboutDescription(e.target.value)}
+                                placeholder="Describe the huddle — what to bring, pace, skill level..."
+                                rows={3}
+                                className="w-full px-3 py-2 rounded-xl text-sm theme-text resize-none focus:outline-none focus:ring-2"
+                                style={{ backgroundColor: 'var(--bg-input)', border: '1px solid var(--border-subtle)', '--tw-ring-color': 'var(--accent)' } as React.CSSProperties}
+                            />
+                            <div className="flex items-center gap-2 px-3 py-2 rounded-xl" style={{ backgroundColor: 'var(--bg-input)', border: '1px solid var(--border-subtle)' }}>
+                                <LinkIcon size={14} style={{ color: 'var(--accent)', flexShrink: 0 }} />
+                                <input
+                                    type="url"
+                                    value={aboutLink}
+                                    onChange={(e) => setAboutLink(e.target.value)}
+                                    placeholder="Attach a link (WhatsApp group, Strava route, form...)"
+                                    className="w-full bg-transparent border-none focus:outline-none text-sm theme-text"
+                                />
+                            </div>
+                            <div className="flex gap-2">
+                                <button
+                                    onClick={() => saveAboutMutation.mutate()}
+                                    disabled={saveAboutMutation.isPending}
+                                    className="flex-1 py-2 rounded-xl text-sm font-bold text-white"
+                                    style={{ backgroundColor: 'var(--accent)' }}
+                                >
+                                    {saveAboutMutation.isPending ? 'Saving...' : 'Save'}
+                                </button>
+                                <button
+                                    onClick={() => { setIsEditingAbout(false); setAboutDescription(h.description || ''); setAboutLink(h.externalLink || ''); }}
+                                    className="px-4 py-2 rounded-xl text-sm font-semibold theme-text-sec"
+                                    style={{ border: '1px solid var(--border-subtle)' }}
+                                >
+                                    Cancel
+                                </button>
+                            </div>
+                        </div>
+                    ) : (
+                        <>
+                            {h.description ? (
+                                <p className="theme-text text-sm leading-relaxed mb-3">{h.description}</p>
+                            ) : isCreator ? (
+                                <p className="text-sm theme-text-mut mb-3 italic">No description yet. Tap Edit to add one.</p>
+                            ) : null}
+
+                            {h.externalLink && (
+                                <a
+                                    href={h.externalLink}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="flex items-center gap-2 text-sm font-semibold mb-3 hover:opacity-80 transition-opacity"
+                                    style={{ color: 'var(--accent)' }}
+                                >
+                                    <LinkIcon size={14} />
+                                    <span className="truncate">{h.externalLink.replace(/^https?:\/\//, '')}</span>
+                                    <span className="flex-shrink-0">↗</span>
+                                </a>
+                            )}
+                        </>
                     )}
+
                     <div className="flex items-center gap-2 text-xs font-semibold px-3 py-2 rounded-lg" style={{
                         backgroundColor: h.circleId ? 'rgba(59,130,246,0.08)' : 'rgba(139,92,246,0.08)',
                         color: h.circleId ? '#3B82F6' : '#8B5CF6',

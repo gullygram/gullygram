@@ -32,6 +32,7 @@ public class HuddleResponse {
     private LocalDateTime createdAt;
     
     private String photoUrl;
+    private String externalLink;
     private UUID circleId;
     private String circleName;
 }
