@@ -47,13 +47,8 @@ export const LocationSettings: React.FC<{ onClose: () => void }> = ({ onClose })
         setIsSearching(false);
 
         if (result) {
-            // Extract better name
+            // Extract the most specific name (e.g. "Kadugodi Tree Park" instead of the broad suburb)
             let label = result.display_name.split(',')[0];
-            if (result.address) {
-                if (result.address.suburb) label = result.address.suburb;
-                else if (result.address.neighbourhood) label = result.address.neighbourhood;
-                else if (result.address.town) label = result.address.town;
-            }
 
             setLocation(
                 { lat: result.lat, lon: result.lon },

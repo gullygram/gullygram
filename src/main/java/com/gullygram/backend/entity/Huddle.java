@@ -56,6 +56,9 @@ public class Huddle {
     @Column(name = "photo_url")
     private String photoUrl;
 
+    @Column(name = "external_link")
+    private String externalLink;
+
     // Time
     @Column(name = "start_time", nullable = false)
     private LocalDateTime startTime;
