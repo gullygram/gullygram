@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X, MapPin, Users, Clock, Zap, Camera, Loader2 } from 'lucide-react';
+import { X, MapPin, Users, Clock, Zap, Camera, Loader2, Link as LinkIcon, Search } from 'lucide-react';
 import { useLocationStore } from '@/store/locationStore';
 import { huddleService } from '@/services/huddleService';
+import { geocodingService } from '@/services/geocodingService';
 import { api } from '@/services/api';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { LocationSettings } from '@/components/LocationSettings';
@@ -54,6 +55,34 @@ export const CreateHuddleModal: React.FC<CreateHuddleModalProps> = ({ isOpen, on
     const [photoPreview, setPhotoPreview] = useState<string | null>(null);
     const [photoUrl, setPhotoUrl] = useState<string | null>(null);
     const [isUploading, setIsUploading] = useState(false);
+    const [description, setDescription] = useState('');
+    const [externalLink, setExternalLink] = useState('');
+    const [isSearchingLocation, setIsSearchingLocation] = useState(false);
+    const [locationSearchStatus, setLocationSearchStatus] = useState<'idle' | 'found' | 'error'>('idle');
+
+    const { setLocation } = useLocationStore();
+
+    const handleLocationSearch = async () => {
+        if (!customLocationName.trim()) return;
+        setIsSearchingLocation(true);
+        setLocationSearchStatus('idle');
+        try {
+            const result = await geocodingService.searchAddress(customLocationName.trim());
+            if (result) {
+                const label = result.display_name.split(',')[0].trim();
+                setLocation({ lat: result.lat, lon: result.lon }, label, 'MANUAL');
+                setCustomLocationName(label);
+                setLocationNameEdited(true);
+                setLocationSearchStatus('found');
+            } else {
+                setLocationSearchStatus('error');
+            }
+        } catch {
+            setLocationSearchStatus('error');
+        } finally {
+            setIsSearchingLocation(false);
+        }
+    };
 
     const handlePhotoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
@@ -92,7 +121,7 @@ export const CreateHuddleModal: React.FC<CreateHuddleModalProps> = ({ isOpen, on
 
             return huddleService.createHuddle({
                 title,
-                description: `Huddle created via Quick Start`,
+                description: description.trim() || '',
                 lat: coords.lat,
                 lon: coords.lon,
                 locationName: customLocationName.trim() || addressLabel || 'Current Location',
@@ -102,7 +131,8 @@ export const CreateHuddleModal: React.FC<CreateHuddleModalProps> = ({ isOpen, on
                 genderFilter: womenOnly ? 'WOMEN_ONLY' : 'EVERYONE',
                 ...(circleId ? { circleId } : {}),
                 ...(photoUrl ? { photoUrl } : {}),
-            });
+                ...(externalLink.trim() ? { externalLink: externalLink.trim() } : {}),
+            } as any);
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['huddles'] });
@@ -251,6 +281,33 @@ export const CreateHuddleModal: React.FC<CreateHuddleModalProps> = ({ isOpen, on
                             )}
                         </div>
 
+                        {/* ─── About (optional) ─── */}
+                        <div>
+                            <label className="block text-sm font-semibold theme-text-sec mb-2 uppercase tracking-wider">
+                                About <span className="text-xs font-normal normal-case theme-text-mut">(optional)</span>
+                            </label>
+                            <div className="space-y-3">
+                                <textarea
+                                    value={description}
+                                    onChange={(e) => setDescription(e.target.value)}
+                                    placeholder="What to bring, pace, skill level, rules..."
+                                    rows={2}
+                                    className="w-full px-4 py-3 rounded-xl text-sm theme-text resize-none focus:outline-none focus:ring-2"
+                                    style={{ backgroundColor: 'var(--bg-input)', border: '1px solid var(--border-subtle)', '--tw-ring-color': 'var(--accent)' } as React.CSSProperties}
+                                />
+                                <div className="flex items-center gap-2 px-4 py-3 rounded-xl" style={{ backgroundColor: 'var(--bg-input)', border: '1px solid var(--border-subtle)' }}>
+                                    <LinkIcon size={14} style={{ color: 'var(--accent)', flexShrink: 0 }} />
+                                    <input
+                                        type="url"
+                                        value={externalLink}
+                                        onChange={(e) => setExternalLink(e.target.value)}
+                                        placeholder="Attach a link (WhatsApp group, Strava, form...)"
+                                        className="w-full bg-transparent border-none focus:outline-none text-sm theme-text"
+                                    />
+                                </div>
+                            </div>
+                        </div>
+
                         {/* ─── Two-column grid for Time + Location ─── */}
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
 
@@ -295,32 +352,42 @@ export const CreateHuddleModal: React.FC<CreateHuddleModalProps> = ({ isOpen, on
                                         <MapPin className="w-4 h-4" /> Location
                                     </label>
                                     <div
-                                        className="flex items-center justify-between px-4 py-3 rounded-xl"
+                                        className="flex items-center gap-2 px-4 py-3 rounded-xl"
                                         style={{ backgroundColor: 'var(--bg-input)', border: '1px solid var(--border-subtle)' }}
                                     >
-                                        <div className="flex items-center gap-3 min-w-0">
-                                            <div
-                                                className="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0"
-                                                style={{ backgroundColor: 'var(--badge-bg)', color: 'var(--accent)' }}
-                                            >
-                                                <MapPin className="w-4 h-4" />
-                                            </div>
-                                            <input
-                                                type="text"
-                                                value={customLocationName}
-                                                onChange={(e) => { setCustomLocationName(e.target.value); setLocationNameEdited(true); }}
-                                                placeholder={addressLabel || 'Current Location'}
-                                                className="w-full bg-transparent border-none focus:outline-none text-sm font-semibold theme-text truncate cursor-text"
-                                            />
-                                        </div>
+                                        <MapPin className="w-4 h-4 flex-shrink-0" style={{ color: 'var(--accent)' }} />
+                                        <input
+                                            type="text"
+                                            value={customLocationName}
+                                            onChange={(e) => { setCustomLocationName(e.target.value); setLocationNameEdited(true); setLocationSearchStatus('idle'); }}
+                                            onKeyDown={(e) => e.key === 'Enter' && handleLocationSearch()}
+                                            placeholder={addressLabel || 'Type a place name...'}
+                                            className="flex-1 min-w-0 bg-transparent border-none focus:outline-none text-sm font-semibold theme-text"
+                                        />
                                         <button
-                                            onClick={() => setIsLocationSettingsOpen(true)}
-                                            className="text-xs font-bold px-3 py-1.5 rounded-lg flex-shrink-0 text-white"
+                                            onClick={handleLocationSearch}
+                                            disabled={isSearchingLocation || !customLocationName.trim()}
+                                            className="flex-shrink-0 flex items-center gap-1 text-xs font-bold px-2 py-1.5 rounded-lg text-white disabled:opacity-50"
                                             style={{ backgroundColor: 'var(--accent)' }}
                                         >
-                                            Change
+                                            {isSearchingLocation
+                                                ? <Loader2 className="w-3 h-3 animate-spin" />
+                                                : <Search className="w-3 h-3" />}
+                                        </button>
+                                        <button
+                                            onClick={() => setIsLocationSettingsOpen(true)}
+                                            className="flex-shrink-0 text-xs font-bold px-2 py-1.5 rounded-lg theme-text-sec"
+                                            style={{ border: '1px solid var(--border-subtle)' }}
+                                        >
+                                            GPS
                                         </button>
                                     </div>
+                                    {locationSearchStatus === 'found' && (
+                                        <p className="text-xs mt-1 font-semibold" style={{ color: '#22c55e' }}>✓ Location & coordinates updated</p>
+                                    )}
+                                    {locationSearchStatus === 'error' && (
+                                        <p className="text-xs mt-1 font-semibold text-red-400">Location not found. Try a different name.</p>
+                                    )}
                                 </div>
 
                                 {/* Squad Size */}
