@@ -34,7 +34,7 @@ export const Privacy: React.FC = () => {
                         <Shield size={40} />
                     </div>
                     <h2 className="text-2xl font-black mb-2">Your Privacy at GullyGram</h2>
-                    <p className="text-sm theme-text-sec">Last Updated: March 1, 2026</p>
+                    <p className="text-sm theme-text-sec">Last Updated: March 2026</p>
                 </div>
 
                 {/* Content */}
@@ -49,7 +49,7 @@ export const Privacy: React.FC = () => {
                         </p>
                         <ul className="list-disc list-inside text-sm space-y-2 theme-text-sec pl-2">
                             <li><strong>Precise Location:</strong> Used to show you circles and huddles nearby. We do not store your historical location path.</li>
-                            <li><strong>Profile Data:</strong> Your alias, bio, and interests that you choose to share.</li>
+                            <li><strong>Profile Data:</strong> Your username, bio, and interests that you choose to share.</li>
                             <li><strong>Device Information:</strong> Device model and OS for push notifications and crash reporting.</li>
                         </ul>
                     </section>
@@ -80,14 +80,19 @@ export const Privacy: React.FC = () => {
                             <h3 className="text-lg font-bold text-yellow-500">4. Policy for Google Play</h3>
                         </div>
                         <p className="text-xs leading-relaxed text-yellow-500/80">
-                            By using GullyGram, you consent to our use of background location if enabled, used strictly for real-time local discovery. You can revoke this permission at any time via Android System Settings.
+                            By using GullyGram, you consent to our use of background location if enabled, used strictly for real-time local discovery. You can revoke this permission at any time via Android System Settings. If you have questions about your data, or wish to delete your account, contact: privacy@gullygram.com
                         </p>
                     </section>
 
-                    <div className="text-center pt-8">
-                        <p className="text-xs theme-text-mut mb-2 italic">Questions about your data?</p>
-                        <p className="text-sm font-bold" style={{ color: 'var(--accent)' }}>privacy@gullygram.com</p>
-                    </div>
+                    <section style={sectionStyle}>
+                        <div className="flex items-center gap-3 mb-4">
+                            <Shield size={22} className="text-red-500" />
+                            <h3 className="text-lg font-bold text-red-500">Child Safety Standards (CSAE Policy)</h3>
+                        </div>
+                        <p className="text-sm leading-relaxed theme-text-sec">
+                            GullyGram has a strict, zero-tolerance policy against Child Sexual Abuse and Exploitation (CSAE). GullyGram is committed to child safety, and any users found sharing Child Sexual Abuse Material (CSAM), promoting CSAE, or engaging in predatory behavior will be immediately and permanently banned from the GullyGram platform. All violations will be strictly reported to the relevant national authorities and law enforcement.
+                        </p>
+                    </section>
                 </div>
             </div>
         </div>

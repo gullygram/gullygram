@@ -34,7 +34,7 @@ export const HelpSupport: React.FC = () => {
                             <h3 className="font-bold">Email Support</h3>
                         </div>
                         <p className="text-sm theme-text-sec mb-2">Send us an email and we'll get back to you within 24 hours.</p>
-                        <a href="mailto:support@gullygram.com" className="text-sm font-bold text-blue-500">support@gullygram.com</a>
+                        <a href="mailto:gullygram@gmail.com" className="text-sm font-bold text-blue-500">gullygram@gmail.com</a>
                     </div>
                     
                     <div className="theme-surface rounded-xl p-4 theme-shadow" style={{ border: '1px solid var(--border-subtle)' }}>
