@@ -54,4 +54,10 @@ export const circleService = {
         const response = await api.post(`/circles/${id}/moments`, { imageUrl, caption });
         return response.data;
     },
+
+    // Update circle price
+    async updatePrice(id: string, pricePerMonth: number): Promise<Circle> {
+        const response = await api.patch(`/circles/${id}/price`, { pricePerMonth });
+        return response.data;
+    },
 };
