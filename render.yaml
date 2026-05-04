@@ -24,7 +24,7 @@ services:
       - key: JWT_SECRET
         generateValue: true
       - key: FRONTEND_URL
-        value: https://gullygram-staging.vercel.app
+        value: https://gullygram.pages.dev,https://gullygram.net,https://www.gullygram.net
       - key: STORAGE_TYPE
         value: cloudinary
       - key: CLOUDINARY_CLOUD_NAME
