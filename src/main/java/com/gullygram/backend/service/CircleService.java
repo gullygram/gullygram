@@ -262,6 +262,37 @@ public class CircleService {
         return mapToResponse(circle, user);
     }
 
+    /**
+     * Update the price per month for a circle.
+     * Only the circle OWNER can change the price.
+     *
+     * @param user        the requesting user
+     * @param circleId    the circle to update
+     * @param pricePerMonth the new price (must be >= 0)
+     * @return updated circle response
+     */
+    @Transactional
+    public CircleResponse updatePrice(User user, UUID circleId, java.math.BigDecimal pricePerMonth) {
+        Circle circle = circleRepository.findById(circleId)
+                .orElseThrow(() -> new IllegalArgumentException("Circle not found"));
+
+        CircleMember membership = circleMemberRepository
+                .findByCircleIdAndUserId(circleId, user.getId())
+                .orElseThrow(() -> new IllegalArgumentException("You are not a member of this circle"));
+
+        if (membership.getRole() != CircleMember.CircleRole.OWNER) {
+            throw new IllegalArgumentException("Only the circle owner can change the price");
+        }
+
+        if (pricePerMonth.compareTo(java.math.BigDecimal.ZERO) < 0) {
+            throw new IllegalArgumentException("Price cannot be negative");
+        }
+
+        circle.setPricePerMonth(pricePerMonth);
+        circle = circleRepository.save(circle);
+        return mapToResponse(circle, user);
+    }
+
     // ── Circle Moments ──
 
     @Transactional

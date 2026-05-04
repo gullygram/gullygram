@@ -730,4 +730,171 @@ public class CircleServiceTest {
             assertEquals("https://cdn.example.com/1.jpg", moments.get(1).getImageUrl());
         }
     }
+
+    // ═══════════════════════════════════════════════════════════
+    //  UPDATE CIRCLE PRICE (Owner-only pricing control)
+    // ═══════════════════════════════════════════════════════════
+
+    @Nested
+    @DisplayName("Update Circle Price")
+    class UpdatePriceTests {
+
+        @Test
+        @DisplayName("Owner sets price from ₹0 → ₹199")
+        void updatePrice_ownerSetsPrice_success() {
+            CircleMember ownerMembership = CircleMember.builder()
+                    .circle(publicCircle).user(owner).role(CircleMember.CircleRole.OWNER).build();
+
+            when(circleRepository.findById(publicCircleId)).thenReturn(Optional.of(publicCircle));
+            when(circleMemberRepository.findByCircleIdAndUserId(publicCircleId, owner.getId()))
+                    .thenReturn(Optional.of(ownerMembership));
+            when(circleRepository.save(any(Circle.class))).thenAnswer(inv -> inv.getArgument(0));
+            when(circleMemberRepository.findByCircleId(publicCircleId)).thenReturn(List.of(ownerMembership));
+
+            CircleResponse response = circleService.updatePrice(owner, publicCircleId, new BigDecimal("199"));
+
+            assertEquals(new BigDecimal("199"), response.getPricePerMonth());
+            verify(circleRepository).save(publicCircle);
+            assertEquals(new BigDecimal("199"), publicCircle.getPricePerMonth());
+        }
+
+        @Test
+        @DisplayName("Owner sets price to ₹0 (free circle)")
+        void updatePrice_ownerSetsFree_success() {
+            CircleMember ownerMembership = CircleMember.builder()
+                    .circle(privateCircle).user(owner).role(CircleMember.CircleRole.OWNER).build();
+
+            when(circleRepository.findById(privateCircleId)).thenReturn(Optional.of(privateCircle));
+            when(circleMemberRepository.findByCircleIdAndUserId(privateCircleId, owner.getId()))
+                    .thenReturn(Optional.of(ownerMembership));
+            when(circleRepository.save(any(Circle.class))).thenAnswer(inv -> inv.getArgument(0));
+            when(circleMemberRepository.findByCircleId(privateCircleId)).thenReturn(List.of(ownerMembership));
+
+            CircleResponse response = circleService.updatePrice(owner, privateCircleId, BigDecimal.ZERO);
+
+            assertEquals(BigDecimal.ZERO, response.getPricePerMonth());
+        }
+
+        @Test
+        @DisplayName("Regular MEMBER cannot change price")
+        void updatePrice_memberForbidden() {
+            CircleMember memberMembership = CircleMember.builder()
+                    .circle(publicCircle).user(memberUser).role(CircleMember.CircleRole.MEMBER).build();
+
+            when(circleRepository.findById(publicCircleId)).thenReturn(Optional.of(publicCircle));
+            when(circleMemberRepository.findByCircleIdAndUserId(publicCircleId, memberUser.getId()))
+                    .thenReturn(Optional.of(memberMembership));
+
+            IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                    () -> circleService.updatePrice(memberUser, publicCircleId, new BigDecimal("99")));
+
+            assertTrue(ex.getMessage().contains("Only the circle owner"));
+            verify(circleRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("ADMIN cannot change price (only OWNER can)")
+        void updatePrice_adminForbidden() {
+            User adminUser = User.builder().id(UUID.randomUUID()).build();
+            CircleMember adminMembership = CircleMember.builder()
+                    .circle(publicCircle).user(adminUser).role(CircleMember.CircleRole.ADMIN).build();
+
+            when(circleRepository.findById(publicCircleId)).thenReturn(Optional.of(publicCircle));
+            when(circleMemberRepository.findByCircleIdAndUserId(publicCircleId, adminUser.getId()))
+                    .thenReturn(Optional.of(adminMembership));
+
+            IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                    () -> circleService.updatePrice(adminUser, publicCircleId, new BigDecimal("99")));
+
+            assertTrue(ex.getMessage().contains("Only the circle owner"));
+            verify(circleRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("Non-member cannot change price")
+        void updatePrice_nonMemberForbidden() {
+            when(circleRepository.findById(publicCircleId)).thenReturn(Optional.of(publicCircle));
+            when(circleMemberRepository.findByCircleIdAndUserId(publicCircleId, nonMember.getId()))
+                    .thenReturn(Optional.empty());
+
+            IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                    () -> circleService.updatePrice(nonMember, publicCircleId, new BigDecimal("99")));
+
+            assertTrue(ex.getMessage().contains("not a member"));
+            verify(circleRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("Negative price is rejected")
+        void updatePrice_negativePrice_rejected() {
+            CircleMember ownerMembership = CircleMember.builder()
+                    .circle(publicCircle).user(owner).role(CircleMember.CircleRole.OWNER).build();
+
+            when(circleRepository.findById(publicCircleId)).thenReturn(Optional.of(publicCircle));
+            when(circleMemberRepository.findByCircleIdAndUserId(publicCircleId, owner.getId()))
+                    .thenReturn(Optional.of(ownerMembership));
+
+            IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                    () -> circleService.updatePrice(owner, publicCircleId, new BigDecimal("-50")));
+
+            assertTrue(ex.getMessage().contains("cannot be negative"));
+            verify(circleRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("Circle not found throws IllegalArgumentException")
+        void updatePrice_circleNotFound() {
+            UUID fakeId = UUID.randomUUID();
+            when(circleRepository.findById(fakeId)).thenReturn(Optional.empty());
+
+            IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                    () -> circleService.updatePrice(owner, fakeId, new BigDecimal("99")));
+
+            assertTrue(ex.getMessage().contains("Circle not found"));
+        }
+
+        @Test
+        @DisplayName("Owner updates price multiple times — latest value persists")
+        void updatePrice_multipleUpdates() {
+            CircleMember ownerMembership = CircleMember.builder()
+                    .circle(publicCircle).user(owner).role(CircleMember.CircleRole.OWNER).build();
+
+            when(circleRepository.findById(publicCircleId)).thenReturn(Optional.of(publicCircle));
+            when(circleMemberRepository.findByCircleIdAndUserId(publicCircleId, owner.getId()))
+                    .thenReturn(Optional.of(ownerMembership));
+            when(circleRepository.save(any(Circle.class))).thenAnswer(inv -> inv.getArgument(0));
+            when(circleMemberRepository.findByCircleId(publicCircleId)).thenReturn(List.of(ownerMembership));
+
+            circleService.updatePrice(owner, publicCircleId, new BigDecimal("99"));
+            assertEquals(new BigDecimal("99"), publicCircle.getPricePerMonth());
+
+            circleService.updatePrice(owner, publicCircleId, new BigDecimal("199"));
+            assertEquals(new BigDecimal("199"), publicCircle.getPricePerMonth());
+
+            circleService.updatePrice(owner, publicCircleId, BigDecimal.ZERO);
+            assertEquals(BigDecimal.ZERO, publicCircle.getPricePerMonth());
+
+            verify(circleRepository, times(3)).save(publicCircle);
+        }
+
+        @Test
+        @DisplayName("pricePerMonth is returned in CircleResponse after update")
+        void updatePrice_reflectedInResponse() {
+            CircleMember ownerMembership = CircleMember.builder()
+                    .circle(publicCircle).user(owner).role(CircleMember.CircleRole.OWNER).build();
+
+            when(circleRepository.findById(publicCircleId)).thenReturn(Optional.of(publicCircle));
+            when(circleMemberRepository.findByCircleIdAndUserId(publicCircleId, owner.getId()))
+                    .thenReturn(Optional.of(ownerMembership));
+            when(circleRepository.save(any(Circle.class))).thenAnswer(inv -> inv.getArgument(0));
+            when(circleMemberRepository.findByCircleId(publicCircleId)).thenReturn(List.of(ownerMembership));
+
+            CircleResponse response = circleService.updatePrice(owner, publicCircleId, new BigDecimal("499.50"));
+
+            assertNotNull(response.getPricePerMonth());
+            assertEquals(new BigDecimal("499.50"), response.getPricePerMonth());
+            assertEquals("OWNER", response.getUserRole());
+            assertTrue(response.getIsMember());
+        }
+    }
 }
