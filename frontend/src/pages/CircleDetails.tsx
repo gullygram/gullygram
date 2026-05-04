@@ -5,7 +5,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import {
     ArrowLeft, Users, TrendingUp, Calendar, Plus,
     CheckCircle, Loader2, AlertCircle, Star, Lock, Globe, Crown, Image as ImageIcon,
-    Megaphone, Send, X, Shield, Share2, Camera
+    Megaphone, Send, X, Shield, Share2, Camera, Settings, Wallet
 } from 'lucide-react';
 import { Share } from '@capacitor/share';
 import { Capacitor } from '@capacitor/core';
@@ -29,6 +29,8 @@ export const CircleDetails: React.FC = () => {
     const [activeTab, setActiveTab] = useState<'announcements' | 'moments' | 'members'>('announcements');
     const [momentCaption, setMomentCaption] = useState('');
     const [isMomentUploading, setIsMomentUploading] = useState(false);
+    const [showPriceModal, setShowPriceModal] = useState(false);
+    const [newPrice, setNewPrice] = useState<string>('');
 
     const { data: circle, isLoading, isError } = useQuery({
         queryKey: ['circle', id],
@@ -118,7 +120,19 @@ export const CircleDetails: React.FC = () => {
             queryClient.invalidateQueries({ queryKey: ['circleBroadcasts', id] });
         },
         onError: (error: any) => {
-            addToast({ type: 'error', message: error.response?.data?.message || 'Failed to join circle' });
+            addToast({ type: 'error', message: error.response?.data?.message || 'Failed to send broadcast' });
+        },
+    });
+
+    const priceMutation = useMutation({
+        mutationFn: (price: number) => circleService.updatePrice(id!, price),
+        onSuccess: () => {
+            addToast({ type: 'success', message: 'Circle price updated!' });
+            setShowPriceModal(false);
+            queryClient.invalidateQueries({ queryKey: ['circle', id] });
+        },
+        onError: (error: any) => {
+            addToast({ type: 'error', message: error.response?.data?.message || 'Failed to update price' });
         },
     });
 
@@ -215,13 +229,27 @@ export const CircleDetails: React.FC = () => {
                             <ArrowLeft size={20} />
                             <span className="text-sm font-medium">Back</span>
                         </button>
-                        <button
-                            onClick={handleShare}
-                            className="p-2 transition-colors ml-auto flex items-center hover:opacity-80"
-                            style={{ color: 'var(--text-muted)' }}
-                        >
-                            <Share2 size={20} />
-                        </button>
+                        <div className="flex items-center gap-2 ml-auto">
+                            {isOwner && (
+                                <button
+                                    onClick={() => {
+                                        setNewPrice(circle.pricePerMonth?.toString() || '0');
+                                        setShowPriceModal(true);
+                                    }}
+                                    className="p-2 transition-colors flex items-center hover:opacity-80"
+                                    style={{ color: 'var(--text-muted)' }}
+                                >
+                                    <Settings size={20} />
+                                </button>
+                            )}
+                            <button
+                                onClick={handleShare}
+                                className="p-2 transition-colors flex items-center hover:opacity-80"
+                                style={{ color: 'var(--text-muted)' }}
+                            >
+                                <Share2 size={20} />
+                            </button>
+                        </div>
                     </div>
 
                     {/* Circle type badge */}
@@ -755,6 +783,80 @@ export const CircleDetails: React.FC = () => {
                                             <Send size={16} />
                                             Send to All
                                         </>
+                                    )}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* ── Price Modal ── */}
+            {showPriceModal && (
+                <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-[100] px-4">
+                    <div
+                        className="w-full max-w-sm rounded-3xl overflow-hidden shadow-2xl animate-in zoom-in duration-200"
+                        style={{
+                            backgroundColor: isDark ? '#0e0a13' : 'var(--bg-surface)',
+                            color: 'var(--text-primary)',
+                            border: `1px solid ${isDark ? 'rgba(255,255,255,0.1)' : 'var(--border-subtle)'}`,
+                        }}
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="p-6 text-center">
+                            <div className="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4"
+                                style={{ backgroundColor: 'rgba(251,191,36,0.1)', color: '#FBBF24' }}>
+                                <Wallet size={32} />
+                            </div>
+                            <h2 className="font-bold text-xl mb-2">Circle Pricing</h2>
+                            <p className="text-sm text-muted-foreground mb-6">
+                                Set a monthly membership fee for your circle. Set to 0 to make it free.
+                            </p>
+
+                            <div className="relative mb-8">
+                                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-lg font-bold" style={{ color: 'var(--text-muted)' }}>₹</span>
+                                <input
+                                    type="number"
+                                    value={newPrice}
+                                    onChange={(e) => setNewPrice(e.target.value)}
+                                    placeholder="0"
+                                    className="w-full py-4 pl-10 pr-4 rounded-2xl text-2xl font-extrabold focus:outline-none transition-all text-center"
+                                    style={{
+                                        backgroundColor: 'var(--bg-input)',
+                                        border: `1px solid ${isDark ? 'rgba(255,255,255,0.1)' : 'var(--border-subtle)'}`,
+                                        color: 'var(--text-primary)',
+                                    }}
+                                />
+                            </div>
+
+                            <div className="flex gap-3">
+                                <button
+                                    onClick={() => setShowPriceModal(false)}
+                                    className="flex-1 py-4 rounded-2xl font-bold text-sm transition-all"
+                                    style={{
+                                        backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(107,114,128,0.08)',
+                                        color: 'var(--text-muted)',
+                                    }}
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    onClick={() => priceMutation.mutate(Number(newPrice))}
+                                    disabled={priceMutation.isPending}
+                                    className="flex-[2] py-4 rounded-2xl font-bold text-sm disabled:opacity-50 transition-all flex items-center justify-center gap-2"
+                                    style={{
+                                        backgroundColor: '#FBBF24',
+                                        color: '#000000',
+                                        boxShadow: '0 0 20px rgba(251,191,36,0.2)',
+                                    }}
+                                >
+                                    {priceMutation.isPending ? (
+                                        <>
+                                            <Loader2 size={16} className="animate-spin" />
+                                            Updating...
+                                        </>
+                                    ) : (
+                                        'Save Price'
                                     )}
                                 </button>
                             </div>
