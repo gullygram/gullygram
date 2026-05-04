@@ -2,6 +2,7 @@ package com.gullygram.backend.controller;
 
 import com.gullygram.backend.dto.request.CircleBroadcastRequest;
 import com.gullygram.backend.dto.request.CreateCircleRequest;
+import com.gullygram.backend.dto.request.UpdateCirclePriceRequest;
 import com.gullygram.backend.dto.response.CircleResponse;
 import com.gullygram.backend.dto.response.CircleBroadcastResponse;
 import com.gullygram.backend.security.CurrentUser;
@@ -78,6 +79,14 @@ public class CircleController {
             @PathVariable UUID id,
             @RequestParam boolean isPublic) {
         return ResponseEntity.ok(circleService.toggleVisibility(currentUser.getCurrentUserEntity(), id, isPublic));
+    }
+
+    @PatchMapping("/{id}/price")
+    public ResponseEntity<CircleResponse> updatePrice(
+            @PathVariable UUID id,
+            @Valid @RequestBody UpdateCirclePriceRequest request) {
+        return ResponseEntity.ok(
+                circleService.updatePrice(currentUser.getCurrentUserEntity(), id, request.getPricePerMonth()));
     }
 
     @PostMapping("/{id}/moments")
