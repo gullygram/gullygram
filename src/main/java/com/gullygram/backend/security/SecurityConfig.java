@@ -18,6 +18,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Configuration
 @EnableWebSecurity
@@ -57,10 +58,17 @@ public class SecurityConfig {
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
         // Exact origins (no wildcards)
-        configuration.setAllowedOrigins(Arrays.asList(allowedOrigins.split(",")));
-        // Wildcard patterns — covers Cloudflare Pages preview URLs like https://<hash>.gullygram.pages.dev
+        configuration.setAllowedOrigins(Arrays.stream(allowedOrigins.split(","))
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .collect(Collectors.toList()));
+        
+        // Wildcard patterns
         if (allowedOriginPatterns != null && !allowedOriginPatterns.isBlank()) {
-            configuration.setAllowedOriginPatterns(Arrays.asList(allowedOriginPatterns.split(",")));
+            configuration.setAllowedOriginPatterns(Arrays.stream(allowedOriginPatterns.split(","))
+                    .map(String::trim)
+                    .filter(s -> !s.isEmpty())
+                    .collect(Collectors.toList()));
         }
         configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("*"));
