@@ -39,3 +39,8 @@ cloudinary:
   cloud-name: ${CLOUDINARY_CLOUD_NAME:placeholder}
   api-key: ${CLOUDINARY_API_KEY:placeholder}
   api-secret: ${CLOUDINARY_API_SECRET:placeholder}
+
+razorpay:
+  key-id: ${RAZORPAY_KEY_ID:rzp_test_SlPT5PxNoO2K0g}
+  key-secret: ${RAZORPAY_KEY_SECRET:bqMCV1eAmcHgZxzMZC1OnpIm}
+  currency: INR
