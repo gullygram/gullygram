@@ -237,6 +237,7 @@ export const CircleDetails: React.FC = () => {
                                 <button
                                     onClick={() => {
                                         setNewPrice(circle.pricePerMonth?.toString() || '0');
+                                        priceMutation.reset();
                                         setShowPriceModal(true);
                                     }}
                                     className="p-2 transition-colors flex items-center hover:opacity-80"
@@ -834,7 +835,7 @@ export const CircleDetails: React.FC = () => {
 
                             <div className="flex gap-3">
                                 <button
-                                    onClick={() => setShowPriceModal(false)}
+                                    onClick={() => { setShowPriceModal(false); priceMutation.reset(); }}
                                     className="flex-1 py-4 rounded-2xl font-bold text-sm transition-all"
                                     style={{
                                         backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(107,114,128,0.08)',
