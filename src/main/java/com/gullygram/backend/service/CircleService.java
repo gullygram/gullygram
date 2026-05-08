@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -32,6 +33,7 @@ public class CircleService {
     private final MessageService messageService;
     private final CircleBroadcastRepository circleBroadcastRepository;
     private final CircleMomentRepository circleMomentRepository;
+    private final PushNotificationService pushNotificationService;
 
     @Transactional
     public CircleResponse createCircle(User user, CreateCircleRequest request) {
@@ -313,6 +315,21 @@ public class CircleService {
                 .caption(caption)
                 .build();
         moment = circleMomentRepository.save(moment);
+
+        // Push notify all circle members that a new moment was posted
+        String uploaderAlias = user.getProfile() != null ? user.getProfile().getAlias() : "Someone";
+        String pushTitle = circle.getName() + " — new photo posted";
+        String pushBody = uploaderAlias + " shared a moment from the run";
+        Map<String, String> data = Map.of(
+                "type", "CIRCLE_MOMENT",
+                "circleId", circleId.toString(),
+                "momentId", moment.getId().toString()
+        );
+        circleMemberRepository.findByCircleId(circleId).stream()
+                .map(m -> m.getUser().getId())
+                .filter(memberId -> !memberId.equals(user.getId()))
+                .forEach(memberId -> pushNotificationService.sendPushToUser(memberId, pushTitle, pushBody, data));
+
         return mapMomentToResponse(moment);
     }
 

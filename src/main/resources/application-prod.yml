@@ -25,8 +25,8 @@ server:
 
 # CORS configuration for frontend
 cors:
-  # Exact origins
-  allowed-origins: ${FRONTEND_URL:https://gullygram.pages.dev,https://gullygram.net,https://www.gullygram.net,https://gullygram.vercel.app,http://localhost:5173,http://localhost,https://localhost,capacitor://localhost}
+  # Exact origins — always includes all production domains
+  allowed-origins: https://gullygram.net,https://www.gullygram.net,https://gullygram.pages.dev,https://gullygram.vercel.app,http://localhost:5173,http://localhost,https://localhost,capacitor://localhost
   # Wildcard patterns — covers Cloudflare Pages preview deployments and custom subdomains
   allowed-origin-patterns: https://*.gullygram.pages.dev,https://*.gullygram.vercel.app,https://*.gullygram.net
 
