@@ -30,7 +30,7 @@ export const BottomNav: React.FC = () => {
 
         const interval = setInterval(() => {
             loadUnreadCount();
-        }, 15000);
+        }, 5000);
 
         return () => clearInterval(interval);
     }, [isAuthenticated]);

@@ -107,21 +107,35 @@ public class HuddleService {
             }
         }
 
-        // Push notify all circle members when a huddle is created inside a circle
+        // Notify all circle members when a huddle is created inside a circle
+        final Huddle savedHuddle = huddle;
         if (circle != null) {
             String creatorAlias = creator.getProfile() != null ? creator.getProfile().getAlias() : "Someone";
             String pushTitle = "New run scheduled in " + circle.getName();
-            String pushBody = creatorAlias + " scheduled \"" + huddle.getTitle() + "\" — tap to RSVP";
+            String pushBody = creatorAlias + " scheduled \"" + savedHuddle.getTitle() + "\" — tap to RSVP";
+            String inAppMessage = creatorAlias + " scheduled a new huddle: \"" + savedHuddle.getTitle() + "\" in " + circle.getName();
             Map<String, String> data = Map.of(
                     "type", "HUDDLE_CREATED",
-                    "huddleId", huddle.getId().toString(),
+                    "huddleId", savedHuddle.getId().toString(),
                     "circleId", circle.getId().toString()
             );
             circleMemberRepository.findByCircleId(circle.getId()).stream()
-                    .map(m -> m.getUser().getId())
-                    .filter(memberId -> !memberId.equals(userId))
-                    .forEach(memberId -> pushNotificationService.sendPushToUser(memberId, pushTitle, pushBody, data));
-            log.info("Sent HUDDLE_CREATED push to circle {} members for huddle {}", circle.getId(), huddle.getId());
+                    .filter(m -> !m.getUser().getId().equals(userId))
+                    .forEach(m -> {
+                        UUID memberId = m.getUser().getId();
+                        // In-app notification (bell icon)
+                        notificationService.createNotification(
+                                memberId,
+                                Notification.NotificationType.HUDDLE_CREATED,
+                                userId,
+                                "Huddle",
+                                savedHuddle.getId(),
+                                inAppMessage
+                        );
+                        // FCM push (native devices)
+                        pushNotificationService.sendPushToUser(memberId, pushTitle, pushBody, data);
+                    });
+            log.info("Notified circle {} members for huddle {}", circle.getId(), huddle.getId());
         }
 
         return convertToResponse(huddle, userId, request.getLat(), request.getLon());
