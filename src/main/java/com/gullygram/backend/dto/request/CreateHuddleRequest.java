@@ -3,6 +3,7 @@ package com.gullygram.backend.dto.request;
 import com.gullygram.backend.entity.Huddle;
 import lombok.Data;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -30,4 +31,5 @@ public class CreateHuddleRequest {
     private java.util.UUID circleId;
     private String photoUrl;
     private String externalLink;
+    private BigDecimal entryFee;
 }

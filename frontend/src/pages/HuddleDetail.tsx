@@ -239,6 +239,7 @@ export const HuddleDetail: React.FC = () => {
     const h = huddle!;
 
     const isCreator = currentUserId === h.creator.userId;
+    const isCircleOwner = !!(h.circleId && h.circleOwnerId === currentUserId);
     const isOpen = h.status === 'OPEN';
     const isFull = h.currentParticipants >= h.maxParticipants;
     const isCompleted = h.status === 'COMPLETED';
@@ -272,7 +273,7 @@ export const HuddleDetail: React.FC = () => {
                             {statusCfg.label}
                         </span>
                         <div className="flex gap-2 items-center">
-                            {isCreator && isOpen && (
+                            {(isCreator || isCircleOwner) && isOpen && (
                                 <button
                                     onClick={() => setIsEditModalOpen(true)}
                                     className="px-3 py-1 text-xs font-bold rounded-lg text-neon-purple border border-neon-purple/30 hover:bg-neon-purple/10 transition-colors"
@@ -419,6 +420,14 @@ export const HuddleDetail: React.FC = () => {
                         <p className="text-xs theme-text-mut mb-1">Open to</p>
                         <p className="text-sm font-bold theme-text">{genderFilterLabel[h.genderFilter]}</p>
                     </div>
+
+                    {/* Entry fee */}
+                    {h.entryFee != null && Number(h.entryFee) > 0 && (
+                        <div className="glass-card rounded-xl p-4">
+                            <p className="text-xs theme-text-mut mb-1">Entry Fee</p>
+                            <p className="text-sm font-bold" style={{ color: '#FBBF24' }}>₹{Number(h.entryFee)}</p>
+                        </div>
+                    )}
                 </div>
 
                 {/* ── About / Origin ── */}
@@ -666,6 +675,7 @@ export const HuddleDetail: React.FC = () => {
                     isOpen={isEditModalOpen}
                     onClose={() => setIsEditModalOpen(false)}
                     huddle={h}
+                    isCircleOwner={isCircleOwner}
                 />
             )}
         </div>
