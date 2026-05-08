@@ -58,6 +58,7 @@ public class Notification {
         POST_COMMENT,
         NEW_MESSAGE,
         HUDDLE_NEARBY,
+        HUDDLE_CREATED,
         HUDDLE_UPDATE
     }
 }
