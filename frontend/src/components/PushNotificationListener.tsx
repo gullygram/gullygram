@@ -90,7 +90,13 @@ export const PushNotificationListener: React.FC = () => {
                             navigate(entityId ? `/post/${entityId}` : '/notifications');
                             break;
                         case 'HUDDLE_NEARBY':
-                            navigate(entityId ? `/huddles/${entityId}` : '/notifications');
+                        case 'HUDDLE_CREATED':
+                        case 'HUDDLE_JOIN':
+                        case 'HUDDLE_REMINDER':
+                            navigate(data.huddleId ? `/huddles/${data.huddleId}` : '/notifications');
+                            break;
+                        case 'CIRCLE_MOMENT':
+                            navigate(data.circleId ? `/circles/${data.circleId}` : '/notifications');
                             break;
                         default:
                             navigate('/notifications');

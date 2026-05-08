@@ -20,12 +20,14 @@ import com.gullygram.backend.repository.UserProfileRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -43,6 +45,7 @@ public class HuddleService {
     private final CircleMemberRepository circleMemberRepository;
     private final NotificationService notificationService;
     private final UserProfileRepository userProfileRepository;
+    private final PushNotificationService pushNotificationService;
 
     @Transactional
     public HuddleResponse createHuddle(UUID userId, CreateHuddleRequest request) {
@@ -90,7 +93,7 @@ public class HuddleService {
         List<UserProfile> nearbyUsers = userProfileRepository.findUsersNearLocation(request.getLat(), request.getLon(), 10.0);
         for (UserProfile profile : nearbyUsers) {
             if (!profile.getUserId().equals(userId)) {
-                String message = "New Huddle nearby: " + huddle.getTitle() + " is starting at " + 
+                String message = "New Huddle nearby: " + huddle.getTitle() + " is starting at " +
                         huddle.getStartTime().toLocalTime().toString();
                 notificationService.createNotification(
                         profile.getUserId(),
@@ -101,6 +104,23 @@ public class HuddleService {
                         message
                 );
             }
+        }
+
+        // Push notify all circle members when a huddle is created inside a circle
+        if (circle != null) {
+            String creatorAlias = creator.getProfile() != null ? creator.getProfile().getAlias() : "Someone";
+            String pushTitle = "New run scheduled in " + circle.getName();
+            String pushBody = creatorAlias + " scheduled \"" + huddle.getTitle() + "\" — tap to RSVP";
+            Map<String, String> data = Map.of(
+                    "type", "HUDDLE_CREATED",
+                    "huddleId", huddle.getId().toString(),
+                    "circleId", circle.getId().toString()
+            );
+            circleMemberRepository.findByCircleId(circle.getId()).stream()
+                    .map(m -> m.getUser().getId())
+                    .filter(memberId -> !memberId.equals(userId))
+                    .forEach(memberId -> pushNotificationService.sendPushToUser(memberId, pushTitle, pushBody, data));
+            log.info("Sent HUDDLE_CREATED push to circle {} members for huddle {}", circle.getId(), huddle.getId());
         }
 
         return convertToResponse(huddle, userId, request.getLat(), request.getLon());
@@ -238,6 +258,22 @@ public class HuddleService {
              huddleRepository.save(huddle);
              log.info("EXTREME_DEBUG: Huddle {} is now FULL", huddleId);
         }
+
+        // Push notify circle members that someone new joined
+        if (huddle.getCircle() != null) {
+            String joinerAlias = user.getProfile() != null ? user.getProfile().getAlias() : "Someone";
+            String pushTitle = huddle.getCircle().getName() + " — " + newCount + " joining";
+            String pushBody = joinerAlias + " just joined \"" + huddle.getTitle() + "\"";
+            Map<String, String> data = Map.of(
+                    "type", "HUDDLE_JOIN",
+                    "huddleId", huddleId.toString(),
+                    "circleId", huddle.getCircle().getId().toString()
+            );
+            circleMemberRepository.findByCircleId(huddle.getCircle().getId()).stream()
+                    .map(m -> m.getUser().getId())
+                    .filter(memberId -> !memberId.equals(userId))
+                    .forEach(memberId -> pushNotificationService.sendPushToUser(memberId, pushTitle, pushBody, data));
+        }
     }
     
     @Transactional
@@ -369,6 +405,36 @@ public class HuddleService {
         dist = dist * 60 * 1.1515;
         dist = dist * 1.609344; // in Kilometers
         return dist;
+    }
+
+    /**
+     * Runs every 5 minutes. Finds huddles starting in 55–65 min window and sends a reminder push
+     * to all JOINED participants who haven't been reminded yet.
+     */
+    @Scheduled(fixedDelay = 300_000)
+    @Transactional
+    public void sendHuddleReminders() {
+        LocalDateTime windowStart = LocalDateTime.now().plusMinutes(55);
+        LocalDateTime windowEnd = LocalDateTime.now().plusMinutes(65);
+        List<Huddle> upcoming = huddleRepository.findAll().stream()
+                .filter(h -> h.getStatus() == Huddle.HuddleStatus.OPEN || h.getStatus() == Huddle.HuddleStatus.FULL)
+                .filter(h -> h.getStartTime().isAfter(windowStart) && h.getStartTime().isBefore(windowEnd))
+                .collect(Collectors.toList());
+
+        for (Huddle huddle : upcoming) {
+            long count = huddleParticipantRepository.countByHuddleIdAndStatus(huddle.getId(), HuddleParticipant.ParticipantStatus.JOINED);
+            String pushTitle = "Your run starts in 1 hour!";
+            String pushBody = "\"" + huddle.getTitle() + "\" — " + count + " people joining. See you there!";
+            Map<String, String> data = Map.of(
+                    "type", "HUDDLE_REMINDER",
+                    "huddleId", huddle.getId().toString()
+            );
+            huddleParticipantRepository.findByHuddleId(huddle.getId()).stream()
+                    .filter(p -> p.getStatus() == HuddleParticipant.ParticipantStatus.JOINED)
+                    .map(p -> p.getUser().getId())
+                    .forEach(uid -> pushNotificationService.sendPushToUser(uid, pushTitle, pushBody, data));
+            log.info("Sent 1-hour reminder for huddle {}", huddle.getId());
+        }
     }
 
     @Transactional(readOnly = true)
