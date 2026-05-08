@@ -188,7 +188,7 @@ export const CircleDetails: React.FC = () => {
         );
     }
 
-    const isOwner = circle.createdBy === currentUserId;
+    const isOwner = circle.userRole === 'OWNER' || circle.createdBy === currentUserId;
     const isMember = circle.isMember === true;
     const hostAlias = hostProfile?.alias ?? hostProfile?.username ?? null;
     const hostName = hostProfile?.realName ?? hostProfile?.name ?? null;
