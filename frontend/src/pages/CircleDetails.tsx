@@ -130,6 +130,9 @@ export const CircleDetails: React.FC = () => {
             addToast({ type: 'success', message: 'Circle price updated!' });
             setShowPriceModal(false);
             queryClient.invalidateQueries({ queryKey: ['circle', id] });
+            queryClient.invalidateQueries({ queryKey: ['myCircles'] });
+            queryClient.invalidateQueries({ queryKey: ['feed'] });
+            queryClient.invalidateQueries({ queryKey: ['nearbyCircles'] });
         },
         onError: (error: any) => {
             addToast({ type: 'error', message: error.response?.data?.message || 'Failed to update price' });
