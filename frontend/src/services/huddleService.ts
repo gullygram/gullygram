@@ -26,6 +26,8 @@ export interface Huddle {
     externalLink?: string;
     circleId?: string;
     circleName?: string;
+    circleOwnerId?: string;
+    entryFee?: number;
 }
 
 export interface CreateHuddleRequest {
@@ -40,6 +42,7 @@ export interface CreateHuddleRequest {
     genderFilter: 'EVERYONE' | 'WOMEN_ONLY' | 'MEN_ONLY';
     circleId?: string;
     photoUrl?: string;
+    entryFee?: number;
 }
 
 export const huddleService = {

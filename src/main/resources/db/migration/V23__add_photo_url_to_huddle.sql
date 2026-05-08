@@ -1,0 +1,1 @@
+ALTER TABLE huddle ADD COLUMN photo_url VARCHAR(1000);

@@ -5,6 +5,7 @@ import com.gullygram.backend.entity.Huddle;
 import lombok.Builder;
 import lombok.Data;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -35,4 +36,6 @@ public class HuddleResponse {
     private String externalLink;
     private UUID circleId;
     private String circleName;
+    private UUID circleOwnerId;
+    private BigDecimal entryFee;
 }

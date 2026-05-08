@@ -81,6 +81,7 @@ public class HuddleService {
                 .endTime(request.getEndTime())
                 .maxParticipants(request.getMaxParticipants())
                 .genderFilter(request.getGenderFilter())
+                .entryFee(request.getEntryFee() != null ? request.getEntryFee() : java.math.BigDecimal.ZERO)
                 .status(Huddle.HuddleStatus.OPEN)
                 .build();
 
@@ -138,8 +139,14 @@ public class HuddleService {
         Huddle huddle = huddleRepository.findById(huddleId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Huddle not found"));
 
-        if (!huddle.getCreator().getId().equals(userId)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the creator can edit this huddle");
+        boolean isCreator = huddle.getCreator().getId().equals(userId);
+        boolean isCircleOwner = huddle.getCircle() != null &&
+                circleMemberRepository.findByCircleIdAndUserId(huddle.getCircle().getId(), userId)
+                        .map(m -> m.getRole() == com.gullygram.backend.entity.CircleMember.CircleRole.OWNER)
+                        .orElse(false);
+
+        if (!isCreator && !isCircleOwner) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the huddle creator or circle owner can edit this huddle");
         }
 
         if (huddle.getStatus() != Huddle.HuddleStatus.OPEN) {
@@ -169,6 +176,9 @@ public class HuddleService {
             huddle.setPhotoUrl(request.getPhotoUrl());
         }
         huddle.setExternalLink(request.getExternalLink());
+        if (request.getEntryFee() != null) {
+            huddle.setEntryFee(request.getEntryFee());
+        }
 
         huddle = huddleRepository.save(huddle);
 
@@ -380,6 +390,13 @@ public class HuddleService {
                 .createdAt(huddle.getCreatedAt())
                 .circleId(huddle.getCircle() != null ? huddle.getCircle().getId() : null)
                 .circleName(huddle.getCircle() != null ? huddle.getCircle().getName() : null)
+                .circleOwnerId(huddle.getCircle() != null
+                        ? circleMemberRepository.findByCircleId(huddle.getCircle().getId()).stream()
+                                .filter(m -> m.getRole() == com.gullygram.backend.entity.CircleMember.CircleRole.OWNER)
+                                .map(m -> m.getUser().getId())
+                                .findFirst().orElse(null)
+                        : null)
+                .entryFee(huddle.getEntryFee())
                 .build();
     }
     

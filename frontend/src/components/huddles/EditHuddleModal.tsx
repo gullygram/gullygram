@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { X, MapPin, Clock, Zap, Loader2, Search } from 'lucide-react';
+import { X, MapPin, Clock, Zap, Loader2, Search, IndianRupee } from 'lucide-react';
 import { huddleService, Huddle } from '@/services/huddleService';
 import { geocodingService } from '@/services/geocodingService';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -9,9 +9,10 @@ interface EditHuddleModalProps {
     isOpen: boolean;
     onClose: () => void;
     huddle: Huddle;
+    isCircleOwner?: boolean;
 }
 
-export const EditHuddleModal: React.FC<EditHuddleModalProps> = ({ isOpen, onClose, huddle }) => {
+export const EditHuddleModal: React.FC<EditHuddleModalProps> = ({ isOpen, onClose, huddle, isCircleOwner = false }) => {
     const queryClient = useQueryClient();
 
     const getLocalDatetimePattern = (d: Date | string) => {
@@ -21,6 +22,7 @@ export const EditHuddleModal: React.FC<EditHuddleModalProps> = ({ isOpen, onClos
     };
 
     const [title, setTitle] = useState(huddle.title);
+    const [entryFee, setEntryFee] = useState<string>((huddle.entryFee ?? 0).toString());
     const [customLocationName, setCustomLocationName] = useState(huddle.locationName || '');
     const [editLat, setEditLat] = useState(huddle.lat);
     const [editLon, setEditLon] = useState(huddle.lon);
@@ -99,6 +101,7 @@ export const EditHuddleModal: React.FC<EditHuddleModalProps> = ({ isOpen, onClos
                 genderFilter: huddle.genderFilter,
                 photoUrl: huddle.photoUrl,
                 externalLink: huddle.externalLink,
+                entryFee: Number(entryFee) || 0,
             } as any);
         },
         onSuccess: () => {
@@ -290,6 +293,30 @@ export const EditHuddleModal: React.FC<EditHuddleModalProps> = ({ isOpen, onClos
                                 </div>
                             </div>
                         </div>
+
+                        {/* Entry Fee — circle owners only */}
+                        {isCircleOwner && (
+                            <div>
+                                <label className="block text-sm font-semibold theme-text-sec mb-2 uppercase tracking-wider flex items-center gap-2">
+                                    <IndianRupee className="w-4 h-4" /> Entry Fee
+                                </label>
+                                <div
+                                    className="flex items-center gap-2 px-4 py-3 rounded-xl"
+                                    style={{ backgroundColor: 'var(--bg-input)', border: '1px solid var(--border-subtle)' }}
+                                >
+                                    <IndianRupee className="w-4 h-4 flex-shrink-0" style={{ color: 'var(--accent)' }} />
+                                    <input
+                                        type="number"
+                                        min="0"
+                                        value={entryFee}
+                                        onChange={(e) => setEntryFee(e.target.value)}
+                                        placeholder="0"
+                                        className="flex-1 bg-transparent border-none focus:outline-none text-sm font-semibold theme-text"
+                                    />
+                                </div>
+                                <p className="text-xs theme-text-mut mt-1">Set to 0 for a free huddle.</p>
+                            </div>
+                        )}
 
                     </div>
 
