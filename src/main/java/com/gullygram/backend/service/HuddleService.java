@@ -501,4 +501,96 @@ public class HuddleService {
                 .topActivity(topActivity)
                 .build();
     }
+
+    // ── QR CHECK-IN ──
+
+    @Transactional
+    public com.gullygram.backend.dto.response.QRResponse generateQR(UUID huddleId, UUID userId) {
+        Huddle huddle = huddleRepository.findById(huddleId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Huddle not found"));
+
+        if (!huddle.getCreator().getId().equals(userId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the owner can generate the check-in QR");
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        if (huddle.getQrToken() != null && huddle.getQrExpiresAt() != null && huddle.getQrExpiresAt().isAfter(now)) {
+            return buildQRResponse(huddle);
+        }
+
+        huddle.setQrToken(UUID.randomUUID().toString().replace("-", ""));
+        huddle.setQrExpiresAt(now.plusMinutes(15));
+        huddleRepository.save(huddle);
+        return buildQRResponse(huddle);
+    }
+
+    @Transactional
+    public com.gullygram.backend.dto.response.CheckInResponse checkIn(UUID huddleId, UUID userId, String token) {
+        Huddle huddle = huddleRepository.findById(huddleId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Huddle not found"));
+
+        LocalDateTime now = LocalDateTime.now();
+        if (huddle.getQrToken() == null || !huddle.getQrToken().equals(token)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid QR code");
+        }
+        if (huddle.getQrExpiresAt() == null || huddle.getQrExpiresAt().isBefore(now)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "QR code has expired — ask the owner to refresh");
+        }
+        if (now.isBefore(huddle.getStartTime().minusHours(2))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Check-in opens 2 hours before the huddle starts");
+        }
+
+        HuddleParticipant participant = huddleParticipantRepository
+                .findByHuddleIdAndUserId(huddleId, userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "You must join the huddle before checking in"));
+
+        if (participant.getStatus() != HuddleParticipant.ParticipantStatus.JOINED) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You are not an active participant");
+        }
+
+        if (Boolean.TRUE.equals(participant.getCheckedIn())) {
+            long total = huddleParticipantRepository.countByHuddleIdAndCheckedInTrue(huddleId);
+            return com.gullygram.backend.dto.response.CheckInResponse.builder()
+                    .arrivalPosition((int) total)
+                    .totalCheckedIn((int) total)
+                    .checkedInAt(participant.getCheckedInAt())
+                    .streakDays(1)
+                    .build();
+        }
+
+        participant.setCheckedIn(true);
+        participant.setCheckedInAt(now);
+        huddleParticipantRepository.save(participant);
+
+        long checkedInCount = huddleParticipantRepository.countByHuddleIdAndCheckedInTrue(huddleId);
+
+        return com.gullygram.backend.dto.response.CheckInResponse.builder()
+                .arrivalPosition((int) checkedInCount)
+                .totalCheckedIn((int) checkedInCount)
+                .checkedInAt(now)
+                .streakDays(1)
+                .build();
+    }
+
+    public com.gullygram.backend.dto.response.QRResponse getCheckinStatus(UUID huddleId, UUID userId) {
+        Huddle huddle = huddleRepository.findById(huddleId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Huddle not found"));
+
+        if (!huddle.getCreator().getId().equals(userId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the owner can view check-in status");
+        }
+
+        return buildQRResponse(huddle);
+    }
+
+    private com.gullygram.backend.dto.response.QRResponse buildQRResponse(Huddle huddle) {
+        long checkedIn = huddleParticipantRepository.countByHuddleIdAndCheckedInTrue(huddle.getId());
+        long total = huddleParticipantRepository.countByHuddleIdAndStatus(huddle.getId(), HuddleParticipant.ParticipantStatus.JOINED);
+        return com.gullygram.backend.dto.response.QRResponse.builder()
+                .token(huddle.getQrToken())
+                .expiresAt(huddle.getQrExpiresAt())
+                .checkedInCount((int) checkedIn)
+                .totalParticipants((int) total)
+                .build();
+    }
 }
