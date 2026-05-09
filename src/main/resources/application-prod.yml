@@ -17,7 +17,9 @@ spring:
         format_sql: false
         dialect: org.hibernate.dialect.PostgreSQLDialect
   flyway:
-    enabled: false
+    enabled: true
+    baseline-on-migrate: true
+    out-of-order: true
 
 server:
   port: ${PORT:8080}
