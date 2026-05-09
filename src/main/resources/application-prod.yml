@@ -19,6 +19,8 @@ spring:
   flyway:
     enabled: true
     baseline-on-migrate: true
+    baseline-version: 24
+    out-of-order: true
 
 server:
   port: ${PORT:8080}
