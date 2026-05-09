@@ -97,6 +97,12 @@ public class Huddle {
     @Builder.Default
     private BigDecimal entryFee = BigDecimal.ZERO;
 
+    @Column(name = "qr_token", length = 64)
+    private String qrToken;
+
+    @Column(name = "qr_expires_at")
+    private LocalDateTime qrExpiresAt;
+
     @OneToMany(mappedBy = "huddle", cascade = CascadeType.ALL)
     @Builder.Default
     @com.fasterxml.jackson.annotation.JsonIgnore

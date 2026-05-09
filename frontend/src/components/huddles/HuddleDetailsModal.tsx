@@ -5,6 +5,10 @@ import { Button } from '@/components/ui/Button'; // Assuming you have a reusable
 // For now, I'll build a simple overlay.
 import { format } from 'date-fns';
 import { VibeCheckModal } from './VibeCheckModal';
+import { HuddleQRScreen } from './HuddleQRScreen';
+import { HuddleScanScreen } from './HuddleScanScreen';
+import { CheckInSuccessScreen } from './CheckInSuccessScreen';
+import { CheckInResponse } from '../../services/checkinService';
 
 interface HuddleDetailsModalProps {
     huddle: Huddle;
@@ -26,6 +30,9 @@ export const HuddleDetailsModal: React.FC<HuddleDetailsModalProps> = ({
     const [isCompleting, setIsCompleting] = useState(false);
     const [showVibeCheck, setShowVibeCheck] = useState(false);
     const [participants, setParticipants] = useState<any[]>([]);
+    const [showQR, setShowQR] = useState(false);
+    const [showScan, setShowScan] = useState(false);
+    const [checkInResult, setCheckInResult] = useState<CheckInResponse | null>(null);
 
     if (!isOpen) return null;
 
@@ -59,6 +66,7 @@ export const HuddleDetailsModal: React.FC<HuddleDetailsModalProps> = ({
     };
 
     return (
+        <>
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4">
             <div className="bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden relative">
                 {/* Header */}
@@ -116,15 +124,25 @@ export const HuddleDetailsModal: React.FC<HuddleDetailsModalProps> = ({
                     {/* Actions */}
                     <div className="pt-4 border-t border-gray-100 flex flex-col gap-3">
                         {isCreator && huddle.status === 'OPEN' && (
-                            <Button
-                                variant="primary"
-                                className="w-full bg-green-600 hover:bg-green-700 text-white"
-                                onClick={handleCompleteHuddle}
-                                disabled={isCompleting}
-                                data-testid="complete-huddle-button"
-                            >
-                                {isCompleting ? 'Completing...' : '✅ Complete Huddle'}
-                            </Button>
+                            <>
+                                <Button
+                                    variant="primary"
+                                    className="w-full text-white"
+                                    style={{ background: 'linear-gradient(135deg, #e85d00, #fc4c02)' }}
+                                    onClick={() => setShowQR(true)}
+                                >
+                                    📲 Start Check-in QR
+                                </Button>
+                                <Button
+                                    variant="primary"
+                                    className="w-full bg-green-600 hover:bg-green-700 text-white"
+                                    onClick={handleCompleteHuddle}
+                                    disabled={isCompleting}
+                                    data-testid="complete-huddle-button"
+                                >
+                                    {isCompleting ? 'Completing...' : '✅ Complete Huddle'}
+                                </Button>
+                            </>
                         )}
 
                         {!huddle.isJoined && huddle.status === 'OPEN' && (
@@ -138,8 +156,16 @@ export const HuddleDetailsModal: React.FC<HuddleDetailsModalProps> = ({
                             </Button>
                         )}
 
-                        {huddle.isJoined && (
+                        {huddle.isJoined && !isCreator && (
                             <>
+                                <Button
+                                    variant="primary"
+                                    className="w-full text-white"
+                                    style={{ background: 'linear-gradient(135deg, #e85d00, #fc4c02)' }}
+                                    onClick={() => setShowScan(true)}
+                                >
+                                    📷 Scan to Check In
+                                </Button>
                                 <div className="bg-green-50 border border-green-200 rounded-lg p-3 text-center text-green-700 text-sm">
                                     You have joined this huddle! 🎉
                                 </div>
@@ -165,5 +191,37 @@ export const HuddleDetailsModal: React.FC<HuddleDetailsModalProps> = ({
                 />
             </div>
         </div>
+
+        {showQR && (
+            <HuddleQRScreen
+                huddleId={huddle.id}
+                huddleTitle={huddle.title}
+                circleName={huddle.circleName ?? ''}
+                locationName={huddle.locationName ?? ''}
+                onClose={() => setShowQR(false)}
+            />
+        )}
+
+        {showScan && (
+            <HuddleScanScreen
+                huddleId={huddle.id}
+                huddleTitle={huddle.title}
+                circleName={huddle.circleName ?? ''}
+                locationName={huddle.locationName ?? ''}
+                onSuccess={(result) => { setShowScan(false); setCheckInResult(result); }}
+                onClose={() => setShowScan(false)}
+            />
+        )}
+
+        {checkInResult && (
+            <CheckInSuccessScreen
+                result={checkInResult}
+                huddleTitle={huddle.title}
+                circleName={huddle.circleName ?? ''}
+                onGeneratePost={() => { setCheckInResult(null); onClose(); }}
+                onClose={() => setCheckInResult(null)}
+            />
+        )}
+        </>
     );
 };

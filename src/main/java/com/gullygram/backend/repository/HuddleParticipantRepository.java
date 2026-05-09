@@ -21,4 +21,8 @@ public interface HuddleParticipantRepository extends JpaRepository<HuddlePartici
     long countByHuddleIdAndStatus(UUID huddleId, HuddleParticipant.ParticipantStatus status);
     
     boolean existsByHuddleIdAndUserIdAndStatus(UUID huddleId, UUID userId, HuddleParticipant.ParticipantStatus status);
+
+    List<HuddleParticipant> findByHuddleIdAndCheckedInTrue(UUID huddleId);
+
+    long countByHuddleIdAndCheckedInTrue(UUID huddleId);
 }
