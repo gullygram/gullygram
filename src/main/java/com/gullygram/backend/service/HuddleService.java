@@ -509,8 +509,8 @@ public class HuddleService {
         Huddle huddle = huddleRepository.findById(huddleId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Huddle not found"));
 
-        if (!huddle.getCreator().getId().equals(userId)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the owner can generate the check-in QR");
+        if (!isHuddleAdmin(huddle, userId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the huddle creator or circle owner can generate the check-in QR");
         }
 
         LocalDateTime now = LocalDateTime.now();
@@ -576,11 +576,19 @@ public class HuddleService {
         Huddle huddle = huddleRepository.findById(huddleId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Huddle not found"));
 
-        if (!huddle.getCreator().getId().equals(userId)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the owner can view check-in status");
+        if (!isHuddleAdmin(huddle, userId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the huddle creator or circle owner can view check-in status");
         }
 
         return buildQRResponse(huddle);
+    }
+
+    private boolean isHuddleAdmin(Huddle huddle, UUID userId) {
+        if (huddle.getCreator().getId().equals(userId)) return true;
+        if (huddle.getCircle() == null) return false;
+        return circleMemberRepository.findByCircleId(huddle.getCircle().getId()).stream()
+                .anyMatch(m -> m.getUser().getId().equals(userId)
+                        && m.getRole() == com.gullygram.backend.entity.CircleMember.CircleRole.OWNER);
     }
 
     private com.gullygram.backend.dto.response.QRResponse buildQRResponse(Huddle huddle) {
