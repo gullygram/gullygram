@@ -506,6 +506,11 @@ public class HuddleService {
 
     @Transactional
     public com.gullygram.backend.dto.response.QRResponse generateQR(UUID huddleId, UUID userId) {
+        return generateQR(huddleId, userId, false);
+    }
+
+    @Transactional
+    public com.gullygram.backend.dto.response.QRResponse generateQR(UUID huddleId, UUID userId, boolean force) {
         Huddle huddle = huddleRepository.findById(huddleId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Huddle not found"));
 
@@ -514,7 +519,7 @@ public class HuddleService {
         }
 
         LocalDateTime now = LocalDateTime.now();
-        if (huddle.getQrToken() != null && huddle.getQrExpiresAt() != null && huddle.getQrExpiresAt().isAfter(now)) {
+        if (!force && huddle.getQrToken() != null && huddle.getQrExpiresAt() != null && huddle.getQrExpiresAt().isAfter(now)) {
             return buildQRResponse(huddle);
         }
 

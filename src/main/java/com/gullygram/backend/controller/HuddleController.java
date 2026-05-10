@@ -95,8 +95,9 @@ public class HuddleController {
     @PostMapping("/{id}/qr/generate")
     public ResponseEntity<QRResponse> generateQR(
             @AuthenticationPrincipal UUID userId,
-            @PathVariable UUID id) {
-        return ResponseEntity.ok(huddleService.generateQR(id, userId));
+            @PathVariable UUID id,
+            @RequestParam(required = false, defaultValue = "false") boolean force) {
+        return ResponseEntity.ok(huddleService.generateQR(id, userId, force));
     }
 
     @GetMapping("/{id}/qr/status")

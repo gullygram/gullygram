@@ -158,6 +158,25 @@ class HuddleQRServiceTest {
         }
 
         @Test
+        @DisplayName("force=true with valid token → new token generated anyway")
+        void forceRefresh_replacesValidToken() {
+            String existingToken = "stilllvalid123";
+            LocalDateTime futureExpiry = LocalDateTime.now().plusMinutes(10);
+            huddle.setQrToken(existingToken);
+            huddle.setQrExpiresAt(futureExpiry);
+
+            when(huddleRepository.findById(huddleId)).thenReturn(Optional.of(huddle));
+            when(huddleRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+            when(huddleParticipantRepository.countByHuddleIdAndCheckedInTrue(huddleId)).thenReturn(0L);
+            when(huddleParticipantRepository.countByHuddleIdAndStatus(eq(huddleId), any())).thenReturn(3L);
+
+            QRResponse response = huddleService.generateQR(huddleId, ownerId, true);
+
+            assertNotEquals(existingToken, response.getToken(), "force=true must replace existing valid token");
+            verify(huddleRepository).save(huddle);
+        }
+
+        @Test
         @DisplayName("expired token → new token generated and saved")
         void expiredToken_newTokenGenerated() {
             huddle.setQrToken("oldtoken");
