@@ -57,13 +57,17 @@ export const HuddleScanScreen: React.FC<Props> = ({
     submittedRef.current = true;
     setDetected(true);
     stopCamera();
+    console.log('[QR Scan] Token detected:', token.substring(0, 8) + '...');
     try {
+      console.log('[QR Scan] Calling checkIn API with huddleId:', huddleId);
       const result = await checkinService.checkIn(huddleId, token);
+      console.log('[QR Scan] Success:', result);
       onSuccess(result);
     } catch (e: any) {
       submittedRef.current = false;
       setDetected(false);
-      const msg = e?.response?.data?.message ?? e?.message ?? 'Check-in failed';
+      const msg = e?.response?.data?.message ?? e?.message ?? e?.toString?.() ?? 'Check-in failed';
+      console.error('[QR Scan] Error:', msg, e);
       setError(msg);
     }
   };
@@ -335,12 +339,35 @@ export const HuddleScanScreen: React.FC<Props> = ({
 
       {error && (
         <div style={{
-          margin: '0 20px 12px',
-          background: 'rgba(239,68,68,0.1)',
-          border: '1px solid rgba(239,68,68,0.25)',
-          borderRadius: 12, padding: '12px 16px',
-          color: '#ef4444', fontSize: 13, fontWeight: 600, textAlign: 'center',
-        }}>{error}</div>
+          position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, zIndex: 2000,
+          background: 'rgba(0,0,0,0.8)', backdropFilter: 'blur(4px)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          padding: '20px',
+        }}>
+          <div style={{
+            background: 'linear-gradient(135deg, rgba(239,68,68,0.15), rgba(239,68,68,0.05))',
+            border: '2px solid #ef4444',
+            borderRadius: 20, padding: '40px 30px',
+            textAlign: 'center', maxWidth: '90%',
+          }}>
+            <div style={{ fontSize: 48, marginBottom: 16 }}>⚠️</div>
+            <div style={{
+              color: '#ef4444', fontSize: 18, fontWeight: 700, marginBottom: 12,
+            }}>Check-in Failed</div>
+            <div style={{
+              color: 'rgba(255,255,255,0.7)', fontSize: 14, lineHeight: 1.5, marginBottom: 24,
+            }}>
+              {error}
+            </div>
+            <button onClick={() => { setError(''); setDetected(false); }} style={{
+              background: '#ef4444', border: 'none', borderRadius: 10,
+              color: '#fff', padding: '12px 24px', fontSize: 14, fontWeight: 600,
+              cursor: 'pointer',
+            }}>
+              Try Again
+            </button>
+          </div>
+        </div>
       )}
 
       <button onClick={startScan} disabled={scanning} style={{
