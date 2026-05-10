@@ -20,6 +20,7 @@ export const HuddleScanScreen: React.FC<Props> = ({
   const [error, setError] = useState('');
   const [webToken, setWebToken] = useState('');
   const [cameraActive, setCameraActive] = useState(false);
+  const [detected, setDetected] = useState(false); // flashes green when QR found, before API returns
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -54,12 +55,14 @@ export const HuddleScanScreen: React.FC<Props> = ({
   const submitToken = async (token: string) => {
     if (submittedRef.current) return;
     submittedRef.current = true;
+    setDetected(true);
     stopCamera();
     try {
       const result = await checkinService.checkIn(huddleId, token);
       onSuccess(result);
     } catch (e: any) {
       submittedRef.current = false;
+      setDetected(false);
       const msg = e?.response?.data?.message ?? e?.message ?? 'Check-in failed';
       setError(msg);
     }
@@ -254,7 +257,20 @@ export const HuddleScanScreen: React.FC<Props> = ({
           }} />
         )}
 
-        {!cameraActive && (
+        {detected && (
+          <div style={{
+            position: 'absolute', inset: 0, zIndex: 3,
+            background: 'rgba(39,174,96,0.25)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            flexDirection: 'column', gap: 8,
+          }}>
+            <div style={{ fontSize: 40 }}>✅</div>
+            <div style={{ color: '#27ae60', fontWeight: 800, fontSize: 16 }}>QR Detected!</div>
+            <div style={{ color: 'rgba(255,255,255,0.6)', fontSize: 12 }}>Checking you in...</div>
+          </div>
+        )}
+
+        {!cameraActive && !detected && (
           <div style={{
             color: 'rgba(255,255,255,0.4)',
             fontSize: 13, fontWeight: 600, textAlign: 'center',
@@ -338,9 +354,11 @@ export const HuddleScanScreen: React.FC<Props> = ({
         boxShadow: '0 8px 28px rgba(252,76,2,0.35)',
         display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
       }}>
-        📷 &nbsp;{scanning
-          ? (cameraActive ? 'Point at QR code...' : 'Starting...')
-          : webToken.trim() ? 'Check In with Token' : 'Open Camera to Scan'}
+        📷 &nbsp;{detected
+          ? 'Checking in...'
+          : scanning
+            ? (cameraActive ? 'Point at QR code...' : 'Starting...')
+            : webToken.trim() ? 'Check In with Token' : 'Open Camera to Scan'}
       </button>
 
       <style>{`
