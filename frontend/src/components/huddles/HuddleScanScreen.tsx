@@ -65,7 +65,7 @@ export const HuddleScanScreen: React.FC<Props> = ({
     }
   };
 
-  const startScanLoop = () => {
+  const startScanLoop = async () => {
     const video = videoRef.current;
     const canvas = canvasRef.current;
     if (!video || !canvas) return;
@@ -73,22 +73,25 @@ export const HuddleScanScreen: React.FC<Props> = ({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const tick = async () => {
+    // Import once before the loop — don't await inside rAF callback
+    const { default: jsQR } = await import('jsqr');
+
+    const tick = () => {
       if (submittedRef.current) return;
       if (video.readyState === video.HAVE_ENOUGH_DATA) {
-        canvas.width = video.videoWidth;
-        canvas.height = video.videoHeight;
+        // Scale down to 400px wide — faster decode, still accurate
+        const scale = Math.min(1, 400 / video.videoWidth);
+        canvas.width = Math.round(video.videoWidth * scale);
+        canvas.height = Math.round(video.videoHeight * scale);
         ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
         const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
 
-        // Lazy-load jsQR to keep initial bundle small
-        const { default: jsQR } = await import('jsqr');
         const code = jsQR(imageData.data, imageData.width, imageData.height, {
-          inversionAttempts: 'dontInvert',
+          inversionAttempts: 'attemptBoth',
         });
 
         if (code && code.data) {
-          await submitToken(code.data.trim());
+          submitToken(code.data.trim());
           return;
         }
       }
