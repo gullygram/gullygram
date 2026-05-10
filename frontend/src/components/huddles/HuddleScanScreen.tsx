@@ -2,9 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { checkinService, CheckInResponse } from '../../services/checkinService';
 
-// Native scanner — only imported on native platforms to avoid web crash
 const isNative = Capacitor.isNativePlatform();
-const WEB_SCANNER_ELEMENT_ID = 'web-qr-scanner-region';
 
 interface Props {
   huddleId: string;
@@ -21,11 +19,26 @@ export const HuddleScanScreen: React.FC<Props> = ({
   const [scanning, setScanning] = useState(false);
   const [error, setError] = useState('');
   const [webToken, setWebToken] = useState('');
-  const [webCameraOn, setWebCameraOn] = useState(false);
-  const webScannerRef = useRef<any>(null);
+  const [cameraActive, setCameraActive] = useState(false);
+
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const rafRef = useRef<number | null>(null);
   const submittedRef = useRef(false);
 
-  // Cleanup any active scanner on unmount
+  // Stop camera and scanning loop
+  const stopCamera = () => {
+    if (rafRef.current) { cancelAnimationFrame(rafRef.current); rafRef.current = null; }
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach(t => t.stop());
+      streamRef.current = null;
+    }
+    if (videoRef.current) videoRef.current.srcObject = null;
+    setCameraActive(false);
+    setScanning(false);
+  };
+
   useEffect(() => {
     return () => {
       if (isNative) {
@@ -33,16 +46,15 @@ export const HuddleScanScreen: React.FC<Props> = ({
           BarcodeScanner.stopScan().catch(() => {});
         });
       }
-      if (webScannerRef.current) {
-        webScannerRef.current.stop().catch(() => {});
-        webScannerRef.current = null;
-      }
+      stopCamera();
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const submitToken = async (token: string) => {
     if (submittedRef.current) return;
     submittedRef.current = true;
+    stopCamera();
     try {
       const result = await checkinService.checkIn(huddleId, token);
       onSuccess(result);
@@ -53,78 +65,93 @@ export const HuddleScanScreen: React.FC<Props> = ({
     }
   };
 
-  // Effect: when webCameraOn flips to true, the element is mounted — start the scanner
-  useEffect(() => {
-    if (!webCameraOn) return;
-    let cancelled = false;
+  const startScanLoop = () => {
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    if (!video || !canvas) return;
 
-    (async () => {
-      try {
-        // Pre-flight: getUserMedia is unavailable on insecure (non-HTTPS) origins
-        if (!window.isSecureContext) {
-          throw new Error('Camera requires HTTPS. Open this app over https:// (or use the paste-token fallback below).');
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const tick = async () => {
+      if (submittedRef.current) return;
+      if (video.readyState === video.HAVE_ENOUGH_DATA) {
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+
+        // Lazy-load jsQR to keep initial bundle small
+        const { default: jsQR } = await import('jsqr');
+        const code = jsQR(imageData.data, imageData.width, imageData.height, {
+          inversionAttempts: 'dontInvert',
+        });
+
+        if (code && code.data) {
+          await submitToken(code.data.trim());
+          return;
         }
-        if (!navigator.mediaDevices?.getUserMedia) {
-          throw new Error('Your browser does not support camera access. Use the paste-token fallback.');
-        }
-
-        const { Html5Qrcode } = await import('html5-qrcode');
-        if (cancelled) return;
-
-        const scanner = new Html5Qrcode(WEB_SCANNER_ELEMENT_ID, /* verbose */ false);
-        webScannerRef.current = scanner;
-
-        await scanner.start(
-          { facingMode: 'environment' },
-          { fps: 10, qrbox: { width: 220, height: 220 } },
-          async (decodedText: string) => {
-            if (submittedRef.current) return;
-            try { await scanner.stop(); } catch { /* noop */ }
-            webScannerRef.current = null;
-            setScanning(false);
-            setWebCameraOn(false);
-            await submitToken(decodedText.trim());
-          },
-          () => { /* per-frame decode failures — ignore */ },
-        );
-      } catch (e: any) {
-        if (cancelled) return;
-        const name = e?.name ?? '';
-        let msg = e?.message ?? 'Could not start camera.';
-        if (name === 'NotAllowedError') msg = 'Camera permission denied. Allow it in your browser settings or use the paste-token fallback.';
-        else if (name === 'NotFoundError') msg = 'No camera found on this device.';
-        else if (name === 'NotReadableError') msg = 'Camera is busy or blocked by another app.';
-        setError(msg);
-        setScanning(false);
-        setWebCameraOn(false);
       }
-    })();
+      rafRef.current = requestAnimationFrame(tick);
+    };
 
-    return () => { cancelled = true; };
-  }, [webCameraOn]);
+    rafRef.current = requestAnimationFrame(tick);
+  };
 
-  const startWebCamera = () => {
+  const startWebCamera = async () => {
     setError('');
     setScanning(true);
-    setWebCameraOn(true); // triggers useEffect above; element is in DOM by then
+
+    if (!window.isSecureContext) {
+      setError('Camera requires HTTPS. Use the paste-token fallback below.');
+      setScanning(false);
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setError('Your browser does not support camera access. Use the paste-token fallback.');
+      setScanning(false);
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment' },
+        audio: false,
+      });
+      streamRef.current = stream;
+
+      const video = videoRef.current!;
+      video.srcObject = stream;
+      video.setAttribute('playsinline', 'true');
+      await video.play();
+
+      setCameraActive(true);
+      startScanLoop();
+    } catch (e: any) {
+      setScanning(false);
+      const name = e?.name ?? '';
+      let msg = e?.message ?? 'Could not start camera.';
+      if (name === 'NotAllowedError') msg = 'Camera permission denied. Allow it in browser settings or use the paste-token fallback.';
+      else if (name === 'NotFoundError') msg = 'No camera found on this device.';
+      else if (name === 'NotReadableError') msg = 'Camera is busy or blocked by another app.';
+      setError(msg);
+    }
   };
 
   const startScan = async () => {
     setError('');
-    try {
-      if (!isNative) {
-        // If user already started camera and it failed/cancelled, allow manual entry
-        if (webToken.trim()) {
-          setScanning(true);
-          await submitToken(webToken.trim());
-          setScanning(false);
-          return;
-        }
-        // Otherwise start the web camera
-        await startWebCamera();
+    if (!isNative) {
+      if (webToken.trim()) {
+        setScanning(true);
+        await submitToken(webToken.trim());
+        setScanning(false);
         return;
       }
+      await startWebCamera();
+      return;
+    }
 
+    try {
       const { BarcodeScanner } = await import('@capacitor-mlkit/barcode-scanning');
       const { camera } = await BarcodeScanner.checkPermissions();
       if (camera !== 'granted') {
@@ -134,16 +161,13 @@ export const HuddleScanScreen: React.FC<Props> = ({
           return;
         }
       }
-
       setScanning(true);
       const { barcodes } = await BarcodeScanner.scan();
       setScanning(false);
-
       if (!barcodes.length || !barcodes[0].rawValue) {
         setError('No QR code detected. Try again.');
         return;
       }
-
       await submitToken(barcodes[0].rawValue);
     } catch (e: any) {
       setScanning(false);
@@ -164,7 +188,7 @@ export const HuddleScanScreen: React.FC<Props> = ({
         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
         padding: '52px 20px 12px',
       }}>
-        <button onClick={onClose} style={{
+        <button onClick={() => { stopCamera(); onClose(); }} style={{
           width: 36, height: 36, borderRadius: '50%',
           background: 'rgba(255,255,255,0.08)', border: 'none',
           color: '#fff', fontSize: 18, cursor: 'pointer',
@@ -177,27 +201,31 @@ export const HuddleScanScreen: React.FC<Props> = ({
       {/* Scanner viewport */}
       <div style={{
         margin: '12px 20px 20px',
-        borderRadius: 20, overflow: 'hidden',
+        borderRadius: 20,
         height: 260, position: 'relative',
         background: '#000',
+        overflow: 'hidden',
         display: 'flex', alignItems: 'center', justifyContent: 'center',
       }}>
-        {/* Live web camera mounts here. Always rendered — html5-qrcode needs
-            a visible, sized container. We just hide the video visually when
-            the camera isn't running. */}
-        <div
-          id={WEB_SCANNER_ELEMENT_ID}
+        {/* Native <video> element — always in DOM, hidden until camera starts */}
+        <video
+          ref={videoRef}
+          muted
+          playsInline
           style={{
             position: 'absolute', inset: 0,
-            visibility: webCameraOn ? 'visible' : 'hidden',
-            background: '#000',
+            width: '100%', height: '100%',
+            objectFit: 'cover',
+            display: cameraActive ? 'block' : 'none',
           }}
         />
+        {/* Off-screen canvas for frame decode — never shown */}
+        <canvas ref={canvasRef} style={{ display: 'none' }} />
 
         {/* Scan frame corners */}
-        {['tl','tr','bl','br'].map(pos => (
+        {(['tl','tr','bl','br'] as const).map(pos => (
           <div key={pos} style={{
-            position: 'absolute',
+            position: 'absolute', zIndex: 2,
             width: 28, height: 28,
             top: pos.startsWith('t') ? 40 : undefined,
             bottom: pos.startsWith('b') ? 40 : undefined,
@@ -212,9 +240,9 @@ export const HuddleScanScreen: React.FC<Props> = ({
         ))}
 
         {/* Scan line animation */}
-        {scanning && (
+        {scanning && cameraActive && (
           <div style={{
-            position: 'absolute',
+            position: 'absolute', zIndex: 2,
             left: 'calc(50% - 70px)', right: 'calc(50% - 70px)',
             height: 2,
             background: 'linear-gradient(90deg, transparent, #fc4c02, transparent)',
@@ -223,18 +251,18 @@ export const HuddleScanScreen: React.FC<Props> = ({
           }} />
         )}
 
-        {!webCameraOn && (
+        {!cameraActive && (
           <div style={{
             color: 'rgba(255,255,255,0.4)',
             fontSize: 13, fontWeight: 600, textAlign: 'center',
-            padding: '0 40px',
+            padding: '0 40px', zIndex: 1,
           }}>
-            {scanning ? '🔍 Scanning...' : 'Tap the button below to open camera'}
+            {scanning ? '🔍 Starting camera...' : 'Tap the button below to open camera'}
           </div>
         )}
 
         <div style={{
-          position: 'absolute', bottom: 14, left: 0, right: 0,
+          position: 'absolute', bottom: 14, left: 0, right: 0, zIndex: 2,
           textAlign: 'center',
           color: 'rgba(255,255,255,0.35)', fontSize: 11, fontWeight: 600,
           pointerEvents: 'none',
@@ -265,7 +293,7 @@ export const HuddleScanScreen: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* Web fallback: manual token input (in case camera is denied) */}
+      {/* Web fallback: manual token input */}
       {!isNative && (
         <div style={{ margin: '0 20px 12px' }}>
           <input
@@ -273,7 +301,7 @@ export const HuddleScanScreen: React.FC<Props> = ({
             onChange={e => setWebToken(e.target.value)}
             placeholder="Or paste the QR token here"
             style={{
-              width: '100%', padding: '14px 16px',
+              width: '100%', padding: '14px 16px', boxSizing: 'border-box',
               borderRadius: 14, border: '1px solid rgba(255,255,255,0.12)',
               background: 'rgba(255,255,255,0.06)',
               color: '#fff', fontFamily: "'DM Sans', sans-serif",
@@ -307,8 +335,8 @@ export const HuddleScanScreen: React.FC<Props> = ({
         boxShadow: '0 8px 28px rgba(252,76,2,0.35)',
         display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
       }}>
-        📷 &nbsp; {scanning
-          ? (webCameraOn ? 'Point at QR code...' : 'Checking in...')
+        📷 &nbsp;{scanning
+          ? (cameraActive ? 'Point at QR code...' : 'Starting...')
           : webToken.trim() ? 'Check In with Token' : 'Open Camera to Scan'}
       </button>
 
