@@ -18,6 +18,26 @@ export const HuddleQRScreen: React.FC<Props> = ({
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [error, setError] = useState('');
   const [refreshing, setRefreshing] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const copyToken = async () => {
+    if (!qr?.token) return;
+    try {
+      await navigator.clipboard.writeText(qr.token);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Fallback for older browsers
+      const ta = document.createElement('textarea');
+      ta.value = qr.token;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }
+  };
 
   const renderQRCanvas = useCallback(async (token: string) => {
     if (!canvasRef.current) return;
@@ -179,7 +199,7 @@ export const HuddleQRScreen: React.FC<Props> = ({
         )}
 
         {/* Countdown */}
-        <div style={{ marginTop: 16, marginBottom: 20 }}>
+        <div style={{ marginTop: 16, marginBottom: 12 }}>
           <div style={{
             fontFamily: "'Bebas Neue', sans-serif",
             fontSize: 34, color: secondsLeft < 60 ? '#ef4444' : '#fc4c02', lineHeight: 1,
@@ -188,6 +208,34 @@ export const HuddleQRScreen: React.FC<Props> = ({
             QR refreshes in
           </div>
         </div>
+
+        {/* Token + Copy (fallback for cameras that don't decode) */}
+        {qr?.token && (
+          <div style={{
+            marginBottom: 18,
+            display: 'inline-flex', alignItems: 'center', gap: 8,
+            background: 'rgba(255,255,255,0.05)',
+            border: '1px solid rgba(255,255,255,0.1)',
+            borderRadius: 10, padding: '8px 12px',
+            maxWidth: '90%',
+          }}>
+            <span style={{
+              color: 'rgba(255,255,255,0.5)', fontSize: 11, fontWeight: 600,
+              fontFamily: 'monospace', letterSpacing: 0.3,
+              overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+              maxWidth: 160,
+            }}>{qr.token}</span>
+            <button onClick={copyToken} style={{
+              background: copied ? 'rgba(39,174,96,0.2)' : 'rgba(252,76,2,0.15)',
+              border: `1px solid ${copied ? 'rgba(39,174,96,0.4)' : 'rgba(252,76,2,0.3)'}`,
+              borderRadius: 8, padding: '4px 10px',
+              color: copied ? '#27ae60' : '#fc4c02',
+              fontSize: 11, fontWeight: 700, cursor: 'pointer',
+            }}>
+              {copied ? '✓ Copied' : '📋 Copy'}
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Check-in count */}
