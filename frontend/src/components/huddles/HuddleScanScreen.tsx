@@ -53,35 +53,60 @@ export const HuddleScanScreen: React.FC<Props> = ({
     }
   };
 
-  const startWebCamera = async () => {
-    setError('');
-    setWebCameraOn(true);
-    setScanning(true);
-    try {
-      const { Html5Qrcode } = await import('html5-qrcode');
-      // Wait one tick so the scanner element exists in the DOM
-      await new Promise<void>(r => requestAnimationFrame(() => r()));
-      const scanner = new Html5Qrcode(WEB_SCANNER_ELEMENT_ID, /* verbose */ false);
-      webScannerRef.current = scanner;
-      await scanner.start(
-        { facingMode: 'environment' },
-        { fps: 10, qrbox: { width: 220, height: 220 } },
-        async (decodedText: string) => {
-          try {
-            await scanner.stop();
+  // Effect: when webCameraOn flips to true, the element is mounted — start the scanner
+  useEffect(() => {
+    if (!webCameraOn) return;
+    let cancelled = false;
+
+    (async () => {
+      try {
+        // Pre-flight: getUserMedia is unavailable on insecure (non-HTTPS) origins
+        if (!window.isSecureContext) {
+          throw new Error('Camera requires HTTPS. Open this app over https:// (or use the paste-token fallback below).');
+        }
+        if (!navigator.mediaDevices?.getUserMedia) {
+          throw new Error('Your browser does not support camera access. Use the paste-token fallback.');
+        }
+
+        const { Html5Qrcode } = await import('html5-qrcode');
+        if (cancelled) return;
+
+        const scanner = new Html5Qrcode(WEB_SCANNER_ELEMENT_ID, /* verbose */ false);
+        webScannerRef.current = scanner;
+
+        await scanner.start(
+          { facingMode: 'environment' },
+          { fps: 10, qrbox: { width: 220, height: 220 } },
+          async (decodedText: string) => {
+            if (submittedRef.current) return;
+            try { await scanner.stop(); } catch { /* noop */ }
             webScannerRef.current = null;
-          } catch { /* noop */ }
-          setScanning(false);
-          setWebCameraOn(false);
-          await submitToken(decodedText.trim());
-        },
-        () => { /* per-frame decode failures — ignore */ },
-      );
-    } catch (e: any) {
-      setScanning(false);
-      setWebCameraOn(false);
-      setError(e?.message ?? 'Could not start camera. Use the manual input below.');
-    }
+            setScanning(false);
+            setWebCameraOn(false);
+            await submitToken(decodedText.trim());
+          },
+          () => { /* per-frame decode failures — ignore */ },
+        );
+      } catch (e: any) {
+        if (cancelled) return;
+        const name = e?.name ?? '';
+        let msg = e?.message ?? 'Could not start camera.';
+        if (name === 'NotAllowedError') msg = 'Camera permission denied. Allow it in your browser settings or use the paste-token fallback.';
+        else if (name === 'NotFoundError') msg = 'No camera found on this device.';
+        else if (name === 'NotReadableError') msg = 'Camera is busy or blocked by another app.';
+        setError(msg);
+        setScanning(false);
+        setWebCameraOn(false);
+      }
+    })();
+
+    return () => { cancelled = true; };
+  }, [webCameraOn]);
+
+  const startWebCamera = () => {
+    setError('');
+    setScanning(true);
+    setWebCameraOn(true); // triggers useEffect above; element is in DOM by then
   };
 
   const startScan = async () => {
@@ -157,12 +182,15 @@ export const HuddleScanScreen: React.FC<Props> = ({
         background: '#000',
         display: 'flex', alignItems: 'center', justifyContent: 'center',
       }}>
-        {/* Live web camera mounts here when active */}
+        {/* Live web camera mounts here. Always rendered — html5-qrcode needs
+            a visible, sized container. We just hide the video visually when
+            the camera isn't running. */}
         <div
           id={WEB_SCANNER_ELEMENT_ID}
           style={{
             position: 'absolute', inset: 0,
-            display: webCameraOn ? 'block' : 'none',
+            visibility: webCameraOn ? 'visible' : 'hidden',
+            background: '#000',
           }}
         />
 
