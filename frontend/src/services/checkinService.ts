@@ -15,8 +15,10 @@ export interface CheckInResponse {
 }
 
 export const checkinService = {
-  generateQR: async (huddleId: string): Promise<QRResponse> => {
-    const res = await api.post(`/huddles/${huddleId}/qr/generate`);
+  generateQR: async (huddleId: string, force = false): Promise<QRResponse> => {
+    const res = await api.post(`/huddles/${huddleId}/qr/generate`, null, {
+      params: force ? { force: true } : undefined,
+    });
     return res.data;
   },
 

@@ -587,8 +587,8 @@ export const HuddleDetail: React.FC = () => {
                             </button>
                         )}
 
-                        {/* Joined member: Scan to Check In */}
-                        {h.isJoined && !isCreator && !isCircleOwner && isOpen && (
+                        {/* Any joined participant (incl. owner/circle-owner): Scan to Check In */}
+                        {h.isJoined && isOpen && (
                             <button
                                 onClick={() => setShowScan(true)}
                                 className="w-full py-3.5 rounded-xl font-extrabold text-sm uppercase tracking-wide transition-all text-white"
