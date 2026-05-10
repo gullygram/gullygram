@@ -541,9 +541,6 @@ public class HuddleService {
         if (huddle.getQrExpiresAt() == null || huddle.getQrExpiresAt().isBefore(now)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "QR code has expired — ask the owner to refresh");
         }
-        if (now.isBefore(huddle.getStartTime().minusHours(24))) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Check-in opens 24 hours before the huddle starts");
-        }
 
         HuddleParticipant participant = huddleParticipantRepository
                 .findByHuddleIdAndUserId(huddleId, userId)

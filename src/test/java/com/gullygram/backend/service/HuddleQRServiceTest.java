@@ -262,19 +262,6 @@ class HuddleQRServiceTest {
         }
 
         @Test
-        @DisplayName("check-in before 24h window → 400 BAD_REQUEST")
-        void tooEarlyCheckIn_throws400() {
-            huddle.setStartTime(LocalDateTime.now().plusHours(25)); // more than 24h away
-            when(huddleRepository.findById(huddleId)).thenReturn(Optional.of(huddle));
-
-            ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                    () -> huddleService.checkIn(huddleId, memberId, validToken));
-
-            assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
-            assertTrue(ex.getReason().contains("24 hours before"));
-        }
-
-        @Test
         @DisplayName("non-participant tries to check in → 403 FORBIDDEN")
         void nonParticipant_throws403() {
             when(huddleRepository.findById(huddleId)).thenReturn(Optional.of(huddle));
