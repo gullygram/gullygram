@@ -1,3 +1,3 @@
 ALTER TABLE huddle
-    ADD COLUMN qr_token VARCHAR(64),
-    ADD COLUMN qr_expires_at TIMESTAMP;
+    ADD COLUMN IF NOT EXISTS qr_token VARCHAR(64),
+    ADD COLUMN IF NOT EXISTS qr_expires_at TIMESTAMP;
