@@ -5,8 +5,10 @@ import com.gullygram.backend.dto.request.CreateHuddleRequest;
 import com.gullygram.backend.entity.Huddle;
 import com.gullygram.backend.entity.HuddleParticipant;
 import com.gullygram.backend.entity.User;
+import com.gullygram.backend.entity.Notification;
 import com.gullygram.backend.repository.HuddleParticipantRepository;
 import com.gullygram.backend.repository.HuddleRepository;
+import com.gullygram.backend.repository.NotificationRepository;
 import com.gullygram.backend.repository.UserRepository;
 import com.gullygram.backend.repository.PostRepository;
 import com.gullygram.backend.repository.CircleRepository;
@@ -60,6 +62,9 @@ public class HuddleIntegrationTest {
     private HuddleParticipantRepository huddleParticipantRepository;
 
     @Autowired
+    private NotificationRepository notificationRepository;
+
+    @Autowired
     private ObjectMapper objectMapper;
 
     private User creator;
@@ -68,6 +73,7 @@ public class HuddleIntegrationTest {
 
     @BeforeEach
     public void setup() {
+        notificationRepository.deleteAll();
         huddleParticipantRepository.deleteAll();
         huddleRepository.deleteAll();
         circleMemberRepository.deleteAll();
@@ -844,6 +850,172 @@ public class HuddleIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isForbidden());
+    }
+
+    // ============================================================
+    // AFTER-ACTION REPORT TESTS
+    // ============================================================
+
+    private Huddle completedHuddleWithAttendance(boolean joinerCheckedIn, boolean outsiderCheckedIn) {
+        Huddle huddle = huddleRepository.save(Huddle.builder()
+                .creator(creator).title("Saturday Run")
+                .lat(12.9716).lon(77.5946).locationName("Cubbon Park")
+                .startTime(LocalDateTime.now().minusHours(3)).endTime(LocalDateTime.now().minusHours(1))
+                .status(Huddle.HuddleStatus.COMPLETED).maxParticipants(10).genderFilter(Huddle.GenderFilter.EVERYONE)
+                .build());
+        huddleParticipantRepository.save(HuddleParticipant.builder()
+                .huddle(huddle).user(creator).status(HuddleParticipant.ParticipantStatus.JOINED)
+                .checkedIn(true).checkedInAt(LocalDateTime.now().minusHours(2).plusMinutes(2)).build());
+        huddleParticipantRepository.save(HuddleParticipant.builder()
+                .huddle(huddle).user(joiner).status(HuddleParticipant.ParticipantStatus.JOINED)
+                .checkedIn(joinerCheckedIn)
+                .checkedInAt(joinerCheckedIn ? LocalDateTime.now().minusHours(2).plusMinutes(10) : null).build());
+        huddleParticipantRepository.save(HuddleParticipant.builder()
+                .huddle(huddle).user(outsider).status(HuddleParticipant.ParticipantStatus.JOINED)
+                .checkedIn(outsiderCheckedIn)
+                .checkedInAt(outsiderCheckedIn ? LocalDateTime.now().minusHours(2).plusMinutes(15) : null).build());
+        return huddle;
+    }
+
+    @Test
+    public void testReport_HuddleNotCompleted_ShouldFail() throws Exception {
+        Huddle huddle = huddleRepository.save(Huddle.builder()
+                .creator(creator).title("Still Open")
+                .lat(12.9716).lon(77.5946)
+                .startTime(LocalDateTime.now().plusHours(1)).endTime(LocalDateTime.now().plusHours(2))
+                .status(Huddle.HuddleStatus.OPEN).maxParticipants(10).genderFilter(Huddle.GenderFilter.EVERYONE)
+                .build());
+        mockUser(creator);
+
+        mockMvc.perform(get("/api/huddles/" + huddle.getId() + "/report"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    public void testReport_AdminViewer_SeesAttendeesAndNoShows() throws Exception {
+        // creator + joiner checked in; outsider joined but no-show
+        Huddle huddle = completedHuddleWithAttendance(true, false);
+        mockUser(creator);
+
+        mockMvc.perform(get("/api/huddles/" + huddle.getId() + "/report"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.viewerIsAdmin", is(true)))
+                .andExpect(jsonPath("$.totalJoined", is(3)))
+                .andExpect(jsonPath("$.totalCheckedIn", is(2)))
+                .andExpect(jsonPath("$.attendanceRatePercent", is(67)))
+                // attendees ordered by check-in time → creator first (earliest), joiner second
+                .andExpect(jsonPath("$.attendees", hasSize(2)))
+                .andExpect(jsonPath("$.attendees[0].arrivalPosition", is(1)))
+                .andExpect(jsonPath("$.attendees[1].arrivalPosition", is(2)))
+                // no-show list visible to admin
+                .andExpect(jsonPath("$.noShows", hasSize(1)))
+                .andExpect(jsonPath("$.noShows[0].userId", is(outsider.getId().toString())))
+                .andExpect(jsonPath("$.viewerCheckedIn", is(true)))
+                .andExpect(jsonPath("$.viewerArrivalPosition", is(1)));
+    }
+
+    @Test
+    public void testReport_ParticipantViewer_NoNoShowList() throws Exception {
+        // huddle has no circle → joiner is a plain participant, not an admin
+        Huddle huddle = completedHuddleWithAttendance(true, true);
+        mockUser(joiner);
+
+        mockMvc.perform(get("/api/huddles/" + huddle.getId() + "/report"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.viewerIsAdmin", is(false)))
+                .andExpect(jsonPath("$.noShows", hasSize(0)))
+                .andExpect(jsonPath("$.viewerCheckedIn", is(true)))
+                // creator at +2min, joiner at +10min, outsider at +15min → joiner is 2nd
+                .andExpect(jsonPath("$.viewerArrivalPosition", is(2)));
+    }
+
+    @Test
+    public void testReport_NoShowViewer_NullArrivalPosition() throws Exception {
+        Huddle huddle = completedHuddleWithAttendance(false, true);
+        mockUser(joiner); // joiner did not check in
+
+        mockMvc.perform(get("/api/huddles/" + huddle.getId() + "/report"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.viewerCheckedIn", is(false)))
+                .andExpect(jsonPath("$.viewerArrivalPosition").value(nullValue()));
+    }
+
+    @Test
+    public void testCompleteHuddle_SendsHuddleEndedNotifications() throws Exception {
+        Huddle huddle = huddleRepository.save(Huddle.builder()
+                .creator(creator).title("Wrap Up Run")
+                .lat(12.9716).lon(77.5946)
+                .startTime(LocalDateTime.now().minusHours(2)).endTime(LocalDateTime.now().minusHours(1))
+                .status(Huddle.HuddleStatus.OPEN).maxParticipants(10).genderFilter(Huddle.GenderFilter.EVERYONE)
+                .build());
+        huddleParticipantRepository.save(HuddleParticipant.builder()
+                .huddle(huddle).user(creator).status(HuddleParticipant.ParticipantStatus.JOINED).build());
+        huddleParticipantRepository.save(HuddleParticipant.builder()
+                .huddle(huddle).user(joiner).status(HuddleParticipant.ParticipantStatus.JOINED).build());
+
+        mockUser(creator);
+        mockMvc.perform(post("/api/huddles/" + huddle.getId() + "/complete"))
+                .andExpect(status().isOk());
+
+        var ended = notificationRepository.findAll().stream()
+                .filter(n -> n.getType() == Notification.NotificationType.HUDDLE_ENDED)
+                .filter(n -> huddle.getId().equals(n.getEntityId()))
+                .toList();
+        // creator + joiner → 2 notifications, creator not duplicated
+        assertEquals(2, ended.size());
+        var recipients = ended.stream().map(n -> n.getUser().getId()).toList();
+        assertTrue(recipients.contains(creator.getId()));
+        assertTrue(recipients.contains(joiner.getId()));
+    }
+
+    @Test
+    public void testGetCircleHuddles_ReturnsAllStatusesNewestFirst() throws Exception {
+        com.gullygram.backend.entity.Circle circle = circleRepository.save(
+                com.gullygram.backend.entity.Circle.builder()
+                        .name("History Circle " + UUID.randomUUID())
+                        .description("Has past and future huddles")
+                        .isPublic(true)
+                        .pricePerMonth(java.math.BigDecimal.ZERO)
+                        .lat(12.9716).lon(77.5946)
+                        .createdBy(creator)
+                        .build());
+        circleMemberRepository.save(com.gullygram.backend.entity.CircleMember.builder()
+                .circle(circle).user(creator)
+                .role(com.gullygram.backend.entity.CircleMember.CircleRole.OWNER)
+                .subscriptionStatus(com.gullygram.backend.entity.CircleMember.SubscriptionStatus.ACTIVE)
+                .build());
+
+        huddleRepository.save(Huddle.builder()
+                .creator(creator).title("Past Huddle").circle(circle)
+                .lat(12.9716).lon(77.5946)
+                .startTime(LocalDateTime.now().minusDays(2)).endTime(LocalDateTime.now().minusDays(2).plusHours(1))
+                .status(Huddle.HuddleStatus.COMPLETED).maxParticipants(10).genderFilter(Huddle.GenderFilter.EVERYONE)
+                .build());
+        huddleRepository.save(Huddle.builder()
+                .creator(creator).title("Future Huddle").circle(circle)
+                .lat(12.9716).lon(77.5946)
+                .startTime(LocalDateTime.now().plusDays(1)).endTime(LocalDateTime.now().plusDays(1).plusHours(1))
+                .status(Huddle.HuddleStatus.OPEN).maxParticipants(10).genderFilter(Huddle.GenderFilter.EVERYONE)
+                .build());
+        // a huddle in a different circle should NOT appear
+        com.gullygram.backend.entity.Circle other = circleRepository.save(
+                com.gullygram.backend.entity.Circle.builder()
+                        .name("Other Circle " + UUID.randomUUID()).isPublic(true)
+                        .pricePerMonth(java.math.BigDecimal.ZERO).lat(12.9).lon(77.5).createdBy(creator).build());
+        huddleRepository.save(Huddle.builder()
+                .creator(creator).title("Other Circle Huddle").circle(other)
+                .lat(12.9).lon(77.5)
+                .startTime(LocalDateTime.now().plusHours(1)).endTime(LocalDateTime.now().plusHours(2))
+                .status(Huddle.HuddleStatus.OPEN).maxParticipants(10).genderFilter(Huddle.GenderFilter.EVERYONE)
+                .build());
+
+        mockUser(creator);
+        mockMvc.perform(get("/api/huddles/circle/" + circle.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(2)))
+                // ordered by startTime DESC → Future Huddle first
+                .andExpect(jsonPath("$[0].title", is("Future Huddle")))
+                .andExpect(jsonPath("$[1].title", is("Past Huddle")));
     }
 }
 
