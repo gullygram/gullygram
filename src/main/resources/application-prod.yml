@@ -19,6 +19,9 @@ spring:
   flyway:
     enabled: true
     baseline-on-migrate: true
+    # The prod DB pre-dates Flyway and already contains the V1..V24 schema.
+    # Baseline at 24 so a fresh-to-Flyway DB records V1..V24 as applied and only runs V25+.
+    baseline-version: 24
     out-of-order: true
 
 server:
