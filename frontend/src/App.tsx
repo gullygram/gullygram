@@ -34,6 +34,7 @@ const CreateCircle = React.lazy(() => import('@/pages/CreateCircle').then(module
 const ReputationProfile = React.lazy(() => import('@/pages/ReputationProfile').then(module => ({ default: module.ReputationProfile })));
 const DiscoverCircles = React.lazy(() => import('@/pages/DiscoverCircles').then(module => ({ default: module.DiscoverCircles })));
 const HuddleDetail = React.lazy(() => import('@/pages/HuddleDetail').then(module => ({ default: module.HuddleDetail })));
+const HuddleReport = React.lazy(() => import('@/pages/HuddleReport').then(module => ({ default: module.HuddleReport })));
 const Privacy = React.lazy(() => import('@/pages/Privacy').then(module => ({ default: module.Privacy })));
 const HelpSupport = React.lazy(() => import('@/pages/HelpSupport').then(module => ({ default: module.HelpSupport })));
 
@@ -208,6 +209,14 @@ const AppRoutes: React.FC = () => {
                         element={
                             <ProtectedRoute>
                                 <HuddleDetail />
+                            </ProtectedRoute>
+                        }
+                    />
+                    <Route
+                        path="/huddles/:id/report"
+                        element={
+                            <ProtectedRoute>
+                                <HuddleReport />
                             </ProtectedRoute>
                         }
                     />
