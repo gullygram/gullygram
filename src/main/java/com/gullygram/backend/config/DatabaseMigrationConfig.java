@@ -51,8 +51,32 @@ public class DatabaseMigrationConfig {
     public FlywayMigrationStrategy flywayMigrationStrategy(DataSource dataSource) {
         return flyway -> {
             JdbcTemplate jdbc = new JdbcTemplate(dataSource);
+
+            // 1. On a database that pre-dates Flyway, flyway_schema_history does not exist.
+            //    baseline() creates it so the legacy-history backfill below has a table to
+            //    write to, and so migrate() never tries to re-run the pre-existing schema.
+            //    No-ops (throws, which we ignore) when the history table already exists.
+            try {
+                flyway.baseline();
+                log.info("Flyway baseline created");
+            } catch (Exception e) {
+                log.info("Flyway baseline skipped (history table already present)");
+            }
+
+            // 2. Backfill any V1..V24 rows that aren't recorded yet (checksum=0 placeholder).
             ensureLegacyHistoryEntries(jdbc);
             fixNotificationTypeConstraint(jdbc);
+
+            // 3. repair() realigns the placeholder/legacy checksums with the actual migration
+            //    files and removes any failed-migration rows, so migrate()'s validation passes.
+            try {
+                flyway.repair();
+                log.info("Flyway repair completed");
+            } catch (Exception e) {
+                log.warn("Flyway repair skipped: {}", e.getMessage());
+            }
+
+            // 4. Apply everything from V25 onward.
             flyway.migrate();
         };
     }
