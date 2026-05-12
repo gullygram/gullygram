@@ -13,6 +13,7 @@ import { circleService } from '@/services/circleService';
 import { useAuthStore } from '@/store/authStore';
 import { useToastStore } from '@/store/toastStore';
 import { CreateHuddleModal } from '@/components/huddles/CreateHuddleModal';
+import { huddleService } from '@/services/huddleService';
 import { api } from '@/services/api';
 
 export const CircleDetails: React.FC = () => {
@@ -57,6 +58,25 @@ export const CircleDetails: React.FC = () => {
         },
         enabled: !!id,
     });
+
+    // Fetch this circle's huddles (any status), newest first
+    const { data: circleHuddles = [] } = useQuery({
+        queryKey: ['circleHuddles', id],
+        queryFn: () => huddleService.getCircleHuddles(id!),
+        enabled: !!id,
+    });
+    const upcomingHuddles = [...circleHuddles]
+        .filter(h => h.status === 'OPEN' || h.status === 'FULL')
+        .sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime());
+    const pastHuddles = [...circleHuddles]
+        .filter(h => h.status === 'COMPLETED')
+        .sort((a, b) => new Date(b.startTime).getTime() - new Date(a.startTime).getTime());
+    const fmtHuddleDate = (iso: string) => {
+        try {
+            return new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) +
+                ' · ' + new Date(iso).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
+        } catch { return ''; }
+    };
 
     // Fetch broadcast history
     const { data: broadcasts = [], isLoading: isLoadingBroadcasts } = useQuery({
@@ -290,7 +310,7 @@ export const CircleDetails: React.FC = () => {
                 <div className="grid grid-cols-3 gap-3">
                     <StatCard icon={<Users size={18} />} label="Members" value={String(circle.memberCount ?? members.length ?? '–')} color="var(--accent)" isDark={isDark} />
                     <StatCard icon={<TrendingUp size={18} />} label="Reliability" value="–" color="#10B981" isDark={isDark} />
-                    <StatCard icon={<Calendar size={18} />} label="Huddles" value="–" color="#8B5CF6" isDark={isDark} />
+                    <StatCard icon={<Calendar size={18} />} label="Huddles" value={String(circleHuddles.length)} color="#8B5CF6" isDark={isDark} />
                 </div>
 
                 {/* ── Host Card ── */}
@@ -375,10 +395,59 @@ export const CircleDetails: React.FC = () => {
                             </button>
                         )}
                     </div>
-                    <div className="flex items-center justify-center py-6">
-                        <p className="text-sm" style={{ color: 'var(--text-muted)' }}>No upcoming huddles scheduled.</p>
-                    </div>
+                    {upcomingHuddles.length === 0 ? (
+                        <div className="flex items-center justify-center py-6">
+                            <p className="text-sm" style={{ color: 'var(--text-muted)' }}>No upcoming huddles scheduled.</p>
+                        </div>
+                    ) : (
+                        <div className="space-y-2">
+                            {upcomingHuddles.map(h => (
+                                <button
+                                    key={h.id}
+                                    onClick={() => navigate(`/huddles/${h.id}`)}
+                                    className="w-full flex items-center gap-3 p-3 rounded-lg text-left transition-all"
+                                    style={{ backgroundColor: 'var(--bg-surface)', border: `1px solid ${isDark ? 'rgba(255,255,255,0.06)' : 'rgba(59,130,246,0.08)'}` }}
+                                >
+                                    <div className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 text-base" style={{ background: 'linear-gradient(135deg, #e85d00, #fc4c02)' }}>🏃</div>
+                                    <div className="flex-1 min-w-0">
+                                        <p className="text-sm font-bold truncate" style={{ color: 'var(--text-primary)' }}>{h.title}</p>
+                                        <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>{fmtHuddleDate(h.startTime)} · {h.currentParticipants}/{h.maxParticipants} joined</p>
+                                    </div>
+                                    {h.status === 'FULL' && <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ color: '#FBBF24', backgroundColor: 'rgba(251,191,36,0.1)' }}>FULL</span>}
+                                </button>
+                            ))}
+                        </div>
+                    )}
                 </div>
+
+                {/* Huddle History */}
+                {pastHuddles.length > 0 && (
+                    <div className="rounded-xl p-5" style={cardStyle}>
+                        <div className="flex items-center justify-between mb-3">
+                            <h3 className="text-lg font-bold" style={{ color: 'var(--text-primary)' }}>Huddle History</h3>
+                            <span className="text-[11px] font-bold px-2.5 py-1 rounded-full" style={{ color: '#8B5CF6', backgroundColor: 'rgba(139,92,246,0.1)' }}>
+                                {pastHuddles.length} completed
+                            </span>
+                        </div>
+                        <div className="space-y-2">
+                            {pastHuddles.map(h => (
+                                <button
+                                    key={h.id}
+                                    onClick={() => navigate(`/huddles/${h.id}/report`)}
+                                    className="w-full flex items-center gap-3 p-3 rounded-lg text-left transition-all"
+                                    style={{ backgroundColor: 'var(--bg-surface)', border: `1px solid ${isDark ? 'rgba(255,255,255,0.06)' : 'rgba(59,130,246,0.08)'}` }}
+                                >
+                                    <div className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 text-base" style={{ backgroundColor: isDark ? 'rgba(139,92,246,0.15)' : 'rgba(139,92,246,0.1)' }}>📋</div>
+                                    <div className="flex-1 min-w-0">
+                                        <p className="text-sm font-bold truncate" style={{ color: 'var(--text-primary)' }}>{h.title}</p>
+                                        <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>{fmtHuddleDate(h.startTime)} · {h.currentParticipants} joined</p>
+                                    </div>
+                                    <span className="text-[10px] font-bold" style={{ color: 'var(--accent)' }}>View report →</span>
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                )}
 
                 {/* Flow Tabs */}
                 <div className="flex rounded-lg p-1" style={{ backgroundColor: 'var(--bg-surface)', border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(59,130,246,0.1)'}` }}>

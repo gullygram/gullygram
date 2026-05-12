@@ -20,6 +20,9 @@ public interface HuddleRepository extends JpaRepository<Huddle, UUID> {
 
     List<Huddle> findByCreatorId(UUID creatorId);
 
+    @Query("SELECT h FROM Huddle h WHERE h.circle.id = :circleId ORDER BY h.startTime DESC")
+    List<Huddle> findByCircleId(@Param("circleId") UUID circleId);
+
     @Query("SELECT h FROM Huddle h WHERE h.endTime < :now AND h.status = 'OPEN'")
     List<Huddle> findExpiredHuddles(@Param("now") LocalDateTime now);
 

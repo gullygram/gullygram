@@ -148,6 +148,14 @@ public class HuddleService {
         return convertToResponse(huddle, currentUserId, huddle.getLat(), huddle.getLon());
     }
 
+    /** All huddles for a circle (any status), newest first — for the circle's huddle history. */
+    @Transactional(readOnly = true)
+    public List<HuddleResponse> getCircleHuddles(UUID circleId, UUID currentUserId) {
+        return huddleRepository.findByCircleId(circleId).stream()
+                .map(h -> convertToResponse(h, currentUserId, h.getLat(), h.getLon()))
+                .collect(Collectors.toList());
+    }
+
     @Transactional
     public HuddleResponse updateHuddle(UUID huddleId, UUID userId, com.gullygram.backend.dto.request.UpdateHuddleRequest request) {
         Huddle huddle = huddleRepository.findById(huddleId)
@@ -710,6 +718,13 @@ public class HuddleService {
 
         java.util.LinkedHashSet<UUID> recipients = new java.util.LinkedHashSet<>();
         recipients.add(creatorId);
+        // The circle owner is an admin of the report — always notify them too
+        if (huddle.getCircle() != null) {
+            circleMemberRepository.findByCircleId(huddle.getCircle().getId()).stream()
+                    .filter(m -> m.getRole() == com.gullygram.backend.entity.CircleMember.CircleRole.OWNER)
+                    .map(m -> m.getUser().getId())
+                    .forEach(recipients::add);
+        }
         huddleParticipantRepository.findByHuddleId(huddle.getId()).stream()
                 .filter(p -> p.getStatus() == HuddleParticipant.ParticipantStatus.JOINED)
                 .map(p -> p.getUser().getId())
