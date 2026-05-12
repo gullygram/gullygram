@@ -30,6 +30,33 @@ export interface Huddle {
     entryFee?: number;
 }
 
+export interface HuddleReportAttendee {
+    userId: string;
+    alias: string;
+    avatarUrl?: string;
+    checkedInAt?: string;
+    arrivalPosition?: number;
+}
+
+export interface HuddleReport {
+    huddleId: string;
+    title: string;
+    circleName?: string;
+    locationName?: string;
+    startTime: string;
+    endTime: string;
+    totalJoined: number;
+    totalCheckedIn: number;
+    attendanceRatePercent: number;
+    attendees: HuddleReportAttendee[];
+    noShows: HuddleReportAttendee[];
+    viewerIsAdmin: boolean;
+    viewerCheckedIn: boolean;
+    viewerArrivalPosition?: number;
+    streakDays: number;
+    karmaAwarded?: number;
+}
+
 export interface CreateHuddleRequest {
     title: string;
     description?: string;
@@ -90,6 +117,12 @@ export const huddleService = {
     // Get participants of a huddle
     getParticipants: async (huddleId: string): Promise<{ userId: string, alias: string, avatarUrl?: string }[]> => {
         const response = await api.get(`/huddles/${huddleId}/participants`);
+        return response.data;
+    },
+
+    // Get the after-action report for a completed huddle
+    getReport: async (huddleId: string): Promise<HuddleReport> => {
+        const response = await api.get(`/huddles/${huddleId}/report`);
         return response.data;
     }
 };

@@ -91,10 +91,18 @@ export const PushNotificationListener: React.FC = () => {
                             break;
                         case 'HUDDLE_NEARBY':
                         case 'HUDDLE_CREATED':
+                        case 'HUDDLE_UPDATE':
                         case 'HUDDLE_JOIN':
-                        case 'HUDDLE_REMINDER':
-                            navigate(data.huddleId ? `/huddles/${data.huddleId}` : '/notifications');
+                        case 'HUDDLE_REMINDER': {
+                            const hid = data.huddleId || entityId;
+                            navigate(hid ? `/huddles/${hid}` : '/notifications');
                             break;
+                        }
+                        case 'HUDDLE_ENDED': {
+                            const hid = data.huddleId || entityId;
+                            navigate(hid ? `/huddles/${hid}/report` : '/notifications');
+                            break;
+                        }
                         case 'CIRCLE_MOMENT':
                             navigate(data.circleId ? `/circles/${data.circleId}` : '/notifications');
                             break;

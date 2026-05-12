@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.*;
 import com.gullygram.backend.dto.response.HuddleParticipantResponse;
 import com.gullygram.backend.dto.response.QRResponse;
 import com.gullygram.backend.dto.response.CheckInResponse;
+import com.gullygram.backend.dto.response.HuddleReportResponse;
 
 import java.util.List;
 import java.util.UUID;
@@ -88,6 +89,13 @@ public class HuddleController {
             @PathVariable UUID id) {
         huddleService.cancelHuddle(id, userId);
         return ResponseEntity.ok().build();
+    }
+
+    @GetMapping("/{id}/report")
+    public ResponseEntity<HuddleReportResponse> getHuddleReport(
+            @AuthenticationPrincipal UUID userId,
+            @PathVariable UUID id) {
+        return ResponseEntity.ok(huddleService.getHuddleReport(id, userId));
     }
 
     // ── QR CHECK-IN ──

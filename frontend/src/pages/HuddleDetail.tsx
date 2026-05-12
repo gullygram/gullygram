@@ -614,6 +614,17 @@ export const HuddleDetail: React.FC = () => {
                             </button>
                         )}
 
+                        {/* After-action report — only after huddle is COMPLETED */}
+                        {isCompleted && (h.isJoined || isCreator || isCircleOwner) && (
+                            <button
+                                onClick={() => navigate(`/huddles/${h.id}/report`)}
+                                className="w-full py-3.5 rounded-xl font-extrabold text-sm uppercase tracking-wide transition-all text-white"
+                                style={{ background: 'linear-gradient(135deg, #e85d00, #fc4c02)' }}
+                            >
+                                📋 View After-Action Report
+                            </button>
+                        )}
+
                         {/* Rate button — only after huddle is COMPLETED */}
                         {h.isJoined && isCompleted && (
                             <button

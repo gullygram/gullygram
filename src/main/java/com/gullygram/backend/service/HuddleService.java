@@ -338,9 +338,12 @@ public class HuddleService {
 
         huddle.setStatus(Huddle.HuddleStatus.COMPLETED);
         huddleRepository.save(huddle);
-        
+
         // Trigger Karma Calculation
         karmaService.processHuddleCompletion(huddleId);
+
+        // After-action report notification (in-app + push)
+        notifyHuddleCompleted(huddle);
     }
 
     @Transactional
@@ -602,5 +605,135 @@ public class HuddleService {
                 .checkedInCount((int) checkedIn)
                 .totalParticipants((int) total)
                 .build();
+    }
+
+    // ── AFTER-ACTION REPORT ──
+
+    @Transactional(readOnly = true)
+    public com.gullygram.backend.dto.response.HuddleReportResponse getHuddleReport(UUID huddleId, UUID userId) {
+        Huddle huddle = huddleRepository.findById(huddleId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Huddle not found"));
+
+        if (huddle.getStatus() != Huddle.HuddleStatus.COMPLETED) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Report is available after the huddle ends");
+        }
+
+        boolean viewerIsAdmin = isHuddleAdmin(huddle, userId);
+
+        List<HuddleParticipant> joined = huddleParticipantRepository.findByHuddleId(huddleId).stream()
+                .filter(p -> p.getStatus() == HuddleParticipant.ParticipantStatus.JOINED)
+                .collect(Collectors.toList());
+
+        List<HuddleParticipant> checkedIn = joined.stream()
+                .filter(p -> Boolean.TRUE.equals(p.getCheckedIn()))
+                .sorted(java.util.Comparator.comparing(
+                        HuddleParticipant::getCheckedInAt,
+                        java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder())))
+                .collect(Collectors.toList());
+
+        List<com.gullygram.backend.dto.response.HuddleReportResponse.Attendee> attendees =
+                new java.util.ArrayList<>();
+        for (int i = 0; i < checkedIn.size(); i++) {
+            attendees.add(toAttendee(checkedIn.get(i), i + 1));
+        }
+
+        java.util.Set<UUID> checkedInUserIds = checkedIn.stream()
+                .map(p -> p.getUser().getId())
+                .collect(Collectors.toSet());
+
+        List<com.gullygram.backend.dto.response.HuddleReportResponse.Attendee> noShows;
+        if (viewerIsAdmin) {
+            noShows = joined.stream()
+                    .filter(p -> !checkedInUserIds.contains(p.getUser().getId()))
+                    .map(p -> toAttendee(p, null))
+                    .collect(Collectors.toList());
+        } else {
+            noShows = java.util.Collections.emptyList();
+        }
+
+        boolean viewerCheckedIn = false;
+        Integer viewerArrivalPosition = null;
+        for (int i = 0; i < checkedIn.size(); i++) {
+            if (checkedIn.get(i).getUser().getId().equals(userId)) {
+                viewerCheckedIn = true;
+                viewerArrivalPosition = i + 1;
+                break;
+            }
+        }
+
+        int totalJoined = joined.size();
+        int totalCheckedIn = checkedIn.size();
+        int attendanceRatePercent = totalJoined == 0 ? 0
+                : (int) Math.round(100.0 * totalCheckedIn / totalJoined);
+
+        return com.gullygram.backend.dto.response.HuddleReportResponse.builder()
+                .huddleId(huddle.getId())
+                .title(huddle.getTitle())
+                .circleName(huddle.getCircle() != null ? huddle.getCircle().getName() : null)
+                .locationName(huddle.getLocationName())
+                .startTime(huddle.getStartTime())
+                .endTime(huddle.getEndTime())
+                .totalJoined(totalJoined)
+                .totalCheckedIn(totalCheckedIn)
+                .attendanceRatePercent(attendanceRatePercent)
+                .attendees(attendees)
+                .noShows(noShows)
+                .viewerIsAdmin(viewerIsAdmin)
+                .viewerCheckedIn(viewerCheckedIn)
+                .viewerArrivalPosition(viewerArrivalPosition)
+                .streakDays(1)
+                .karmaAwarded(null)
+                .build();
+    }
+
+    private com.gullygram.backend.dto.response.HuddleReportResponse.Attendee toAttendee(
+            HuddleParticipant p, Integer arrivalPosition) {
+        UserProfile profile = p.getUser().getProfile();
+        return com.gullygram.backend.dto.response.HuddleReportResponse.Attendee.builder()
+                .userId(p.getUser().getId())
+                .alias(profile != null ? profile.getAlias() : "Unknown")
+                .avatarUrl(profile != null ? profile.getAvatarUrlAlias() : null)
+                .checkedInAt(p.getCheckedInAt())
+                .arrivalPosition(arrivalPosition)
+                .build();
+    }
+
+    /**
+     * Sends the "huddle ended — your report is ready" notification (in-app + push, via
+     * {@link NotificationService#createNotification}) to the creator and every JOINED
+     * participant. Idempotency across re-runs is not enforced — call once per completion.
+     */
+    @Transactional
+    public void notifyHuddleCompleted(Huddle huddle) {
+        UUID creatorId = huddle.getCreator().getId();
+        String title = huddle.getTitle();
+
+        java.util.LinkedHashSet<UUID> recipients = new java.util.LinkedHashSet<>();
+        recipients.add(creatorId);
+        huddleParticipantRepository.findByHuddleId(huddle.getId()).stream()
+                .filter(p -> p.getStatus() == HuddleParticipant.ParticipantStatus.JOINED)
+                .map(p -> p.getUser().getId())
+                .forEach(recipients::add);
+
+        for (UUID uid : recipients) {
+            String message = uid.equals(creatorId)
+                    ? "Your huddle report is ready: \"" + title + "\""
+                    : "\"" + title + "\" wrapped up — see who showed up";
+            try {
+                notificationService.createNotification(
+                        uid,
+                        Notification.NotificationType.HUDDLE_ENDED,
+                        null,
+                        "Huddle",
+                        huddle.getId(),
+                        message
+                );
+            } catch (Exception e) {
+                log.warn("Failed to send HUDDLE_ENDED notification to {} for huddle {}: {}",
+                        uid, huddle.getId(), e.getMessage());
+            }
+        }
+        log.info("Sent HUDDLE_ENDED notifications for huddle {} to {} recipient(s)",
+                huddle.getId(), recipients.size());
     }
 }

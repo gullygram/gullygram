@@ -85,8 +85,15 @@ const Notifications: React.FC = () => {
                 }
                 break;
             case 'HUDDLE_NEARBY':
+            case 'HUDDLE_CREATED':
+            case 'HUDDLE_UPDATE':
                 if (notification.entityId) {
                     navigate(`/huddles/${notification.entityId}`);
+                }
+                break;
+            case 'HUDDLE_ENDED':
+                if (notification.entityId) {
+                    navigate(`/huddles/${notification.entityId}/report`);
                 }
                 break;
             default:
@@ -116,7 +123,11 @@ const Notifications: React.FC = () => {
             case 'NEW_MESSAGE':
                 return <Bell className="w-6 h-6 text-purple-500" />;
             case 'HUDDLE_NEARBY':
+            case 'HUDDLE_CREATED':
+            case 'HUDDLE_UPDATE':
                 return <Zap className="w-6 h-6 text-yellow-500 fill-yellow-500" />;
+            case 'HUDDLE_ENDED':
+                return <Zap className="w-6 h-6 text-orange-500 fill-orange-500" />;
             default:
                 return <Bell className="w-6 h-6 text-gray-500" />;
         }
