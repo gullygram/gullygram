@@ -124,5 +124,11 @@ export const huddleService = {
     getReport: async (huddleId: string): Promise<HuddleReport> => {
         const response = await api.get(`/huddles/${huddleId}/report`);
         return response.data;
+    },
+
+    // Get all huddles for a circle (any status), newest first
+    getCircleHuddles: async (circleId: string): Promise<Huddle[]> => {
+        const response = await api.get(`/huddles/circle/${circleId}`);
+        return response.data;
     }
 };

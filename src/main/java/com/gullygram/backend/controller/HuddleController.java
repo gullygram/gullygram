@@ -98,6 +98,13 @@ public class HuddleController {
         return ResponseEntity.ok(huddleService.getHuddleReport(id, userId));
     }
 
+    @GetMapping("/circle/{circleId}")
+    public ResponseEntity<List<HuddleResponse>> getCircleHuddles(
+            @AuthenticationPrincipal UUID userId,
+            @PathVariable UUID circleId) {
+        return ResponseEntity.ok(huddleService.getCircleHuddles(circleId, userId));
+    }
+
     // ── QR CHECK-IN ──
 
     @PostMapping("/{id}/qr/generate")
