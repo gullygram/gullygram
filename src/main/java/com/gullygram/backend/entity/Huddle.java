@@ -35,6 +35,17 @@ public class Huddle {
     @com.fasterxml.jackson.annotation.JsonIgnore
     private Circle circle;
 
+    /**
+     * Operational owner of this single huddle (distinct from creator and from
+     * the circle owner). Defaults to NULL — application logic treats the
+     * creator as host when no explicit host is set. Drives QR generation
+     * rights, recap-approval notification, and per-huddle peer ratings.
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "host_id")
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private User host;
+
     @Column(nullable = false, length = 100)
     private String title;
 
