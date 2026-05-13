@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -45,7 +46,49 @@ public class HuddleParticipant {
     @Column(name = "checked_in_at")
     private LocalDateTime checkedInAt;
 
+    // --- Post-run submission (Strava-hybrid v0) -----------------------------
+    // Populated when a runner submits their distance/time after a huddle,
+    // either by pasting a Strava activity URL or typing the numbers
+    // manually. Drives the per-circle leaderboard's distance and pace lanes.
+
+    @Column(name = "run_distance_km", precision = 6, scale = 2)
+    private BigDecimal runDistanceKm;
+
+    @Column(name = "run_duration_seconds")
+    private Integer runDurationSeconds;
+
+    /** Pace stored explicitly so the leaderboard MIN(pace) query is index-cheap. */
+    @Column(name = "run_pace_seconds_per_km")
+    private Integer runPaceSecondsPerKm;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "run_source", length = 20)
+    private RunSource runSource;
+
+    @Column(name = "run_strava_url", length = 500)
+    private String runStravaUrl;
+
+    /** Parsed out of the Strava URL at submission; lets v1 webhook import de-dupe. */
+    @Column(name = "run_strava_activity_id")
+    private Long runStravaActivityId;
+
+    @Column(name = "run_submitted_at")
+    private LocalDateTime runSubmittedAt;
+
     public enum ParticipantStatus {
         JOINED, LEFT, REMOVED
+    }
+
+    /**
+     * How the run was reported.
+     * <ul>
+     *   <li>{@code STRAVA_LINK} — runner pasted a Strava activity URL. For v0
+     *       we trust the typed distance/time alongside; v1 swaps in OAuth-
+     *       authenticated auto-import from Strava.</li>
+     *   <li>{@code MANUAL} — runner typed the numbers, no Strava reference.</li>
+     * </ul>
+     */
+    public enum RunSource {
+        STRAVA_LINK, MANUAL
     }
 }
