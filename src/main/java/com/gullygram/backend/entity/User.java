@@ -10,6 +10,7 @@ import lombok.ToString;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -66,6 +67,28 @@ public class User {
     @Column(name = "karma_score")
     @Builder.Default
     private Integer karmaScore = 100;
+
+    /**
+     * Current daily-streak length. Ticks on any streak-qualifying action
+     * (RSVP, check-in, daily prompt, photo). Reset by StreakResetScheduler
+     * when a user misses two consecutive days without an available weekly
+     * grace day.
+     */
+    @Column(name = "streak_count", nullable = false)
+    @Builder.Default
+    private Integer streakCount = 0;
+
+    /** Date of the most recent streak-qualifying action. */
+    @Column(name = "streak_last_action_date")
+    private LocalDate streakLastActionDate;
+
+    /**
+     * Date of the most recent missed day this user's streak was forgiven
+     * for. One grace day per ISO week is allowed; see {@code StreakService}
+     * for the comparison logic.
+     */
+    @Column(name = "streak_grace_used_at")
+    private LocalDate streakGraceUsedAt;
 
     public enum UserStatus {
         ACTIVE, SUSPENDED, DELETED

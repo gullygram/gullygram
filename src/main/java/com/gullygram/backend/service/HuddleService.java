@@ -46,6 +46,7 @@ public class HuddleService {
     private final NotificationService notificationService;
     private final UserProfileRepository userProfileRepository;
     private final PushNotificationService pushNotificationService;
+    private final StreakService streakService;
 
     @Transactional
     public HuddleResponse createHuddle(UUID userId, CreateHuddleRequest request) {
@@ -296,6 +297,11 @@ public class HuddleService {
                         }
                 );
                 
+        // RSVP counts as a streak-qualifying action. Swallow failures — streak
+        // is a nice-to-have and must never break the primary join flow.
+        try { streakService.tick(userId); }
+        catch (Exception e) { log.warn("Streak tick failed for user {} on join: {}", userId, e.getMessage()); }
+
         // Check if we hit capacity AFTER this join
         long newCount = huddleParticipantRepository.countByHuddleIdAndStatus(huddleId, HuddleParticipant.ParticipantStatus.JOINED);
         if (newCount >= huddle.getMaxParticipants() && huddle.getStatus() == Huddle.HuddleStatus.OPEN) {
@@ -580,11 +586,14 @@ public class HuddleService {
 
         if (Boolean.TRUE.equals(participant.getCheckedIn())) {
             long total = huddleParticipantRepository.countByHuddleIdAndCheckedInTrue(huddleId);
+            int currentStreak = userRepository.findById(userId)
+                    .map(u -> u.getStreakCount() == null ? 0 : u.getStreakCount())
+                    .orElse(0);
             return com.gullygram.backend.dto.response.CheckInResponse.builder()
                     .arrivalPosition((int) total)
                     .totalCheckedIn((int) total)
                     .checkedInAt(participant.getCheckedInAt())
-                    .streakDays(1)
+                    .streakDays(currentStreak)
                     .build();
         }
 
@@ -592,13 +601,19 @@ public class HuddleService {
         participant.setCheckedInAt(now);
         huddleParticipantRepository.save(participant);
 
+        // Check-in is the strongest streak-qualifying action (it proves the
+        // user physically attended). Failures don't block the response.
+        int streakAfter = 1;
+        try { streakAfter = streakService.tick(userId); }
+        catch (Exception e) { log.warn("Streak tick failed for user {} on check-in: {}", userId, e.getMessage()); }
+
         long checkedInCount = huddleParticipantRepository.countByHuddleIdAndCheckedInTrue(huddleId);
 
         return com.gullygram.backend.dto.response.CheckInResponse.builder()
                 .arrivalPosition((int) checkedInCount)
                 .totalCheckedIn((int) checkedInCount)
                 .checkedInAt(now)
-                .streakDays(1)
+                .streakDays(streakAfter)
                 .build();
     }
 
