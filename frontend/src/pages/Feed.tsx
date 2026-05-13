@@ -117,6 +117,20 @@ const HuddleCard: React.FC<{
                     <Star size={11} fill="currentColor" /> 4.8
                 </span>
             </div>
+            {huddle.hostAlias && huddle.hostId && huddle.hostId !== huddle.creator.userId && (
+                <div className="mb-3 -mt-2">
+                    <span
+                        className="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-full"
+                        style={{
+                            backgroundColor: 'rgba(139,92,246,0.1)',
+                            color: '#8B5CF6',
+                            border: '1px solid rgba(139,92,246,0.25)',
+                        }}
+                    >
+                        Hosted by {huddle.hostAlias}
+                    </span>
+                </div>
+            )}
 
             {/* Action Button */}
             <div onClick={e => e.stopPropagation()}>
