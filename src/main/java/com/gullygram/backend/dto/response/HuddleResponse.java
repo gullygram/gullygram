@@ -37,5 +37,8 @@ public class HuddleResponse {
     private UUID circleId;
     private String circleName;
     private UUID circleOwnerId;
+    /** Operational host for this huddle (null when host == creator). */
+    private UUID hostId;
+    private String hostAlias;
     private BigDecimal entryFee;
 }

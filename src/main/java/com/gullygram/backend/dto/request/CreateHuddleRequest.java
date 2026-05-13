@@ -29,6 +29,12 @@ public class CreateHuddleRequest {
     @NotNull
     private Huddle.GenderFilter genderFilter;
     private java.util.UUID circleId;
+    /**
+     * Optional per-huddle host. If null, the creator is treated as host.
+     * Useful for absentee-owner scenarios where one member runs the
+     * circle day-to-day while another hosts a specific Saturday.
+     */
+    private java.util.UUID hostUserId;
     private String photoUrl;
     private String externalLink;
     private BigDecimal entryFee;

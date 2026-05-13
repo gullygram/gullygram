@@ -66,9 +66,21 @@ public class HuddleService {
                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Circle not found"));
         }
 
+        // Resolve optional per-huddle host. Must be a member of the circle
+        // (when the huddle belongs to a circle) — prevents promoting outsiders.
+        User host = null;
+        if (request.getHostUserId() != null) {
+            host = userRepository.findById(request.getHostUserId())
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Host user not found"));
+            if (circle != null && !circleMemberRepository.existsByCircleIdAndUserId(circle.getId(), host.getId())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Host must be a member of the circle");
+            }
+        }
+
         Huddle huddle = Huddle.builder()
                 .creator(creator)
                 .circle(circle)
+                .host(host)
                 .title(request.getTitle())
                 .description(request.getDescription())
                 .lat(request.getLat())
@@ -162,13 +174,14 @@ public class HuddleService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Huddle not found"));
 
         boolean isCreator = huddle.getCreator().getId().equals(userId);
-        boolean isCircleOwner = huddle.getCircle() != null &&
+        boolean isHost = huddle.getHost() != null && huddle.getHost().getId().equals(userId);
+        boolean isCircleOperator = huddle.getCircle() != null &&
                 circleMemberRepository.findByCircleIdAndUserId(huddle.getCircle().getId(), userId)
-                        .map(m -> m.getRole() == com.gullygram.backend.entity.CircleMember.CircleRole.OWNER)
+                        .map(m -> isOperatorRole(m.getRole()))
                         .orElse(false);
 
-        if (!isCreator && !isCircleOwner) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the huddle creator or circle owner can edit this huddle");
+        if (!isCreator && !isHost && !isCircleOperator) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the huddle creator, host, or a circle owner/admin can edit this huddle");
         }
 
         if (huddle.getStatus() != Huddle.HuddleStatus.OPEN) {
@@ -421,6 +434,10 @@ public class HuddleService {
                                 .map(m -> m.getUser().getId())
                                 .findFirst().orElse(null)
                         : null)
+                .hostId(huddle.getHost() != null ? huddle.getHost().getId() : null)
+                .hostAlias(huddle.getHost() != null && huddle.getHost().getProfile() != null
+                        ? huddle.getHost().getProfile().getAlias()
+                        : null)
                 .entryFee(huddle.getEntryFee())
                 .build();
     }
@@ -598,10 +615,22 @@ public class HuddleService {
 
     private boolean isHuddleAdmin(Huddle huddle, UUID userId) {
         if (huddle.getCreator().getId().equals(userId)) return true;
+        if (huddle.getHost() != null && huddle.getHost().getId().equals(userId)) return true;
         if (huddle.getCircle() == null) return false;
         return circleMemberRepository.findByCircleId(huddle.getCircle().getId()).stream()
                 .anyMatch(m -> m.getUser().getId().equals(userId)
-                        && m.getRole() == com.gullygram.backend.entity.CircleMember.CircleRole.OWNER);
+                        && isOperatorRole(m.getRole()));
+    }
+
+    /**
+     * Roles that grant operational rights on circle huddles (edit, QR generation,
+     * recap recipient, etc). OWNER and ADMIN are treated identically here so
+     * absentee owners can hand off day-to-day management without losing
+     * founder status.
+     */
+    private static boolean isOperatorRole(com.gullygram.backend.entity.CircleMember.CircleRole role) {
+        return role == com.gullygram.backend.entity.CircleMember.CircleRole.OWNER
+                || role == com.gullygram.backend.entity.CircleMember.CircleRole.ADMIN;
     }
 
     private com.gullygram.backend.dto.response.QRResponse buildQRResponse(Huddle huddle) {
@@ -718,10 +747,17 @@ public class HuddleService {
 
         java.util.LinkedHashSet<UUID> recipients = new java.util.LinkedHashSet<>();
         recipients.add(creatorId);
-        // The circle owner is an admin of the report — always notify them too
+        // The per-huddle host (if set, distinct from creator) is the operational
+        // owner of this huddle and must receive the after-action report.
+        if (huddle.getHost() != null) {
+            recipients.add(huddle.getHost().getId());
+        }
+        // Circle owners AND admins both manage the circle's operational life,
+        // so both receive the recap. Absentee-owner / co-host scenario relies
+        // on this so the active manager is never left out.
         if (huddle.getCircle() != null) {
             circleMemberRepository.findByCircleId(huddle.getCircle().getId()).stream()
-                    .filter(m -> m.getRole() == com.gullygram.backend.entity.CircleMember.CircleRole.OWNER)
+                    .filter(m -> isOperatorRole(m.getRole()))
                     .map(m -> m.getUser().getId())
                     .forEach(recipients::add);
         }
