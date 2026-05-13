@@ -28,6 +28,8 @@ export interface Huddle {
     circleName?: string;
     circleOwnerId?: string;
     entryFee?: number;
+    hostId?: string | null;
+    hostAlias?: string | null;
 }
 
 export interface HuddleReportAttendee {
@@ -130,5 +132,26 @@ export const huddleService = {
     getCircleHuddles: async (circleId: string): Promise<Huddle[]> => {
         const response = await api.get(`/huddles/circle/${circleId}`);
         return response.data;
+    },
+
+    // Log a post-run for a huddle (Strava link or manual)
+    submitRun: async (
+        huddleId: string,
+        payload: { stravaUrl?: string; distanceKm: number; durationSeconds: number }
+    ): Promise<RunSubmissionResponse> => {
+        const response = await api.post(`/huddles/${huddleId}/run`, payload);
+        return response.data;
     }
 };
+
+export interface RunSubmissionResponse {
+    huddleId: string;
+    userId: string;
+    userAlias: string;
+    distanceKm: number;
+    durationSeconds: number;
+    paceSecondsPerKm: number;
+    source: 'STRAVA_LINK' | 'MANUAL';
+    stravaUrl?: string;
+    submittedAt: string;
+}

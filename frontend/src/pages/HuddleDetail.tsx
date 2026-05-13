@@ -17,6 +17,7 @@ import { HuddleQRScreen } from '@/components/huddles/HuddleQRScreen';
 import { HuddleScanScreen } from '@/components/huddles/HuddleScanScreen';
 import { CheckInSuccessScreen } from '@/components/huddles/CheckInSuccessScreen';
 import { CheckInResponse } from '@/services/checkinService';
+import { LogRunModal } from '@/components/huddles/LogRunModal';
 
 // Status badge colors
 const statusConfig: Record<string, { label: string; color: string; bg: string }> = {
@@ -69,6 +70,7 @@ export const HuddleDetail: React.FC = () => {
     const [showQR, setShowQR] = useState(false);
     const [showScan, setShowScan] = useState(false);
     const [checkInResult, setCheckInResult] = useState<CheckInResponse | null>(null);
+    const [showLogRun, setShowLogRun] = useState(false);
 
     // Fetch huddle
     const {
@@ -256,6 +258,8 @@ export const HuddleDetail: React.FC = () => {
     const isUrgent = new Date(h.startTime).getTime() - Date.now() < 3600000;
 
     const slotsLeft = h.maxParticipants - h.currentParticipants;
+    const hasStarted = new Date(h.startTime).getTime() <= Date.now();
+    const canLogRun = h.isJoined && hasStarted && !isCancelled;
 
     return (
         <div className="min-h-screen theme-bg pb-24 font-sans">
@@ -614,6 +618,17 @@ export const HuddleDetail: React.FC = () => {
                             </button>
                         )}
 
+                        {/* Log Run — joined participants, once huddle has started */}
+                        {canLogRun && (
+                            <button
+                                onClick={() => setShowLogRun(true)}
+                                className="w-full py-3.5 rounded-xl font-extrabold text-sm uppercase tracking-wide transition-all text-white"
+                                style={{ background: 'linear-gradient(135deg, #e85d00, #fc4c02)' }}
+                            >
+                                🏃 Log Your Run
+                            </button>
+                        )}
+
                         {/* After-action report — only after huddle is COMPLETED */}
                         {isCompleted && (h.isJoined || isCreator || isCircleOwner) && (
                             <button
@@ -737,6 +752,15 @@ export const HuddleDetail: React.FC = () => {
                     locationName={h.locationName ?? ''}
                     onSuccess={(result) => { setShowScan(false); setCheckInResult(result); }}
                     onClose={() => setShowScan(false)}
+                />
+            )}
+
+            {showLogRun && (
+                <LogRunModal
+                    isOpen={showLogRun}
+                    onClose={() => setShowLogRun(false)}
+                    huddleId={h.id}
+                    circleId={h.circleId}
                 />
             )}
 
