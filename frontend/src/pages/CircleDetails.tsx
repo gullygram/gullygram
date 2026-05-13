@@ -227,6 +227,14 @@ export const CircleDetails: React.FC = () => {
     const isAdmin = circle.userRole === 'ADMIN';
     const isOperator = isOwner || isAdmin;
     const isMember = circle.isMember === true;
+
+    // Invite stats — only fetched after the circle loads and we know the user is a member
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    const { data: inviteStats } = useQuery({
+        queryKey: ['inviteStats', id],
+        queryFn: () => circleService.getInviteStats(id!),
+        enabled: !!id && isMember,
+    });
     const hostAlias = hostProfile?.alias ?? hostProfile?.username ?? null;
     const hostName = hostProfile?.realName ?? hostProfile?.name ?? null;
 
@@ -815,6 +823,53 @@ export const CircleDetails: React.FC = () => {
                     </div>
                 </div>
             </div>
+
+            {/* ── Invite stats card (members only) ── */}
+            {isMember && inviteStats && (
+                <div className="px-4 pb-4">
+                    <div
+                        className="rounded-2xl p-4 space-y-3"
+                        style={{
+                            backgroundColor: isDark ? 'rgba(139,92,246,0.08)' : 'rgba(139,92,246,0.06)',
+                            border: '1px solid rgba(139,92,246,0.2)',
+                        }}
+                    >
+                        <div className="flex items-center justify-between">
+                            <span className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
+                                Your invite link
+                            </span>
+                            <span className="text-xs px-2 py-0.5 rounded-full font-medium"
+                                style={{ backgroundColor: 'rgba(139,92,246,0.15)', color: 'var(--accent)' }}>
+                                {inviteStats.successfulInstalls} install{inviteStats.successfulInstalls !== 1 ? 's' : ''}
+                            </span>
+                        </div>
+
+                        <div
+                            className="flex items-center gap-2 rounded-xl px-3 py-2 cursor-pointer"
+                            style={{ backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)' }}
+                            onClick={() => {
+                                navigator.clipboard.writeText(inviteStats.link);
+                                addToast({ type: 'success', message: 'Invite link copied!' });
+                            }}
+                        >
+                            <span className="text-xs flex-1 truncate font-mono" style={{ color: 'var(--text-muted)' }}>
+                                gullygram.net/i/{inviteStats.code}
+                            </span>
+                            <Share2 className="w-3.5 h-3.5 flex-shrink-0" style={{ color: 'var(--accent)' }} />
+                        </div>
+
+                        {inviteStats.availableCredits > 0 && (
+                            <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                                🎁 {inviteStats.availableCredits} free-entry credit{inviteStats.availableCredits !== 1 ? 's' : ''} available
+                            </p>
+                        )}
+
+                        <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                            Share this link. New members get the WhatsApp invite only after they RSVP — every install counts toward your captain status.
+                        </p>
+                    </div>
+                </div>
+            )}
 
             {/* ── Community Invite URL Modal (OWNER/ADMIN) ── */}
             {showInviteUrlModal && (
