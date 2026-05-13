@@ -29,6 +29,14 @@ public interface HuddleParticipantRepository extends JpaRepository<HuddlePartici
 
     long countByHuddleIdAndCheckedInTrue(UUID huddleId);
 
+    /** True if the user has ever RSVP'd to any huddle in the given circle (B1 gate). */
+    @Query("SELECT COUNT(p) > 0 FROM HuddleParticipant p "
+            + "WHERE p.huddle.circle.id = :circleId "
+            + "AND p.user.id = :userId")
+    boolean existsByCircleIdAndUserId(
+            @Param("circleId") UUID circleId,
+            @Param("userId") UUID userId);
+
     /**
      * Every participant row in this circle's huddles whose huddle ended
      * within the given window. The leaderboard service does the per-lane
