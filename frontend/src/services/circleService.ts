@@ -61,6 +61,12 @@ export const circleService = {
         return response.data;
     },
 
+    // Get invite link + stats for the current user in a circle
+    async getInviteStats(id: string): Promise<InviteStats> {
+        const response = await api.get(`/circles/${id}/invite`);
+        return response.data;
+    },
+
     // Set/update the WhatsApp community invite URL (OWNER/ADMIN only)
     async setCommunityInviteUrl(id: string, url: string | null): Promise<Circle> {
         const response = await api.patch(`/circles/${id}/community-invite`, { url });
@@ -73,6 +79,13 @@ export const circleService = {
         return response.data;
     },
 };
+
+export interface InviteStats {
+    code: string;
+    link: string;
+    successfulInstalls: number;
+    availableCredits: number;
+}
 
 export interface LeaderboardEntryBase {
     rank: number;

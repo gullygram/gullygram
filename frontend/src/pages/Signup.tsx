@@ -1,16 +1,22 @@
 import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Mail, Lock, AtSign, User } from 'lucide-react';
 import { useMutation } from '@tanstack/react-query';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { authService } from '@/services/authService';
 import { useAuthStore } from '@/store/authStore';
+import { api } from '@/services/api';
 import type { SignupRequest } from '@/types';
 
 export const Signup: React.FC = () => {
     const navigate = useNavigate();
+    const [searchParams] = useSearchParams();
     const { login } = useAuthStore();
+
+    // Persist the referral code in localStorage so it survives the onboarding flow.
+    const refCode = searchParams.get('ref');
+    if (refCode) localStorage.setItem('pendingInviteRef', refCode);
 
     const [formData, setFormData] = useState<SignupRequest>({
         email: '',
@@ -25,6 +31,13 @@ export const Signup: React.FC = () => {
         mutationFn: authService.signup,
         onSuccess: (data) => {
             login(data, true);
+            // Fire-and-forget attribution — failure is silent so it never blocks signup.
+            const code = localStorage.getItem('pendingInviteRef');
+            if (code) {
+                api.post('/invite/attribute', { code })
+                    .catch(() => {/* silent */})
+                    .finally(() => localStorage.removeItem('pendingInviteRef'));
+            }
             navigate('/onboarding/interests');
         },
         onError: (error: any) => {
