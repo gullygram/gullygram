@@ -32,4 +32,7 @@ public class CircleResponse {
     private String userRole;     // OWNER, ADMIN, MEMBER or null
     private String lastBroadcastContent;
     private LocalDateTime lastBroadcastAt;
+
+    /** Only populated after the user has RSVP'd to their first huddle in this circle. */
+    private String communityInviteUrl;
 }

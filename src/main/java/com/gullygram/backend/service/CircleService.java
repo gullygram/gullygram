@@ -12,6 +12,7 @@ import com.gullygram.backend.repository.CircleBroadcastRepository;
 import com.gullygram.backend.repository.CircleMemberRepository;
 import com.gullygram.backend.repository.CircleMomentRepository;
 import com.gullygram.backend.repository.CircleRepository;
+import com.gullygram.backend.repository.HuddleParticipantRepository;
 import com.gullygram.backend.util.GeoUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -34,6 +35,7 @@ public class CircleService {
     private final CircleBroadcastRepository circleBroadcastRepository;
     private final CircleMomentRepository circleMomentRepository;
     private final PushNotificationService pushNotificationService;
+    private final HuddleParticipantRepository huddleParticipantRepository;
 
     @Transactional
     public CircleResponse createCircle(User user, CreateCircleRequest request) {
@@ -218,6 +220,13 @@ public class CircleService {
         Optional<CircleMember> membership = circleMemberRepository
                 .findByCircleIdAndUserId(circle.getId(), user.getId());
 
+        // Only reveal the WhatsApp community link after the user has RSVP'd to
+        // at least one huddle — closes the bypass where people get the link via
+        // WhatsApp and never install the app.
+        boolean hasRsvpd = huddleParticipantRepository
+                .existsByCircleIdAndUserId(circle.getId(), user.getId());
+        String inviteUrl = hasRsvpd ? circle.getCommunityInviteUrl() : null;
+
         return CircleResponse.builder()
                 .id(circle.getId())
                 .name(circle.getName())
@@ -234,6 +243,7 @@ public class CircleService {
                 .memberCount(memberCount)
                 .isMember(membership.isPresent())
                 .userRole(membership.map(m -> m.getRole().name()).orElse(null))
+                .communityInviteUrl(inviteUrl)
                 .build();
     }
 
@@ -291,6 +301,29 @@ public class CircleService {
         }
 
         circle.setPricePerMonth(pricePerMonth);
+        circle = circleRepository.save(circle);
+        return mapToResponse(circle, user);
+    }
+
+    /** OWNER or ADMIN can set/update the WhatsApp community invite URL. */
+    @Transactional
+    public CircleResponse setCommunityInviteUrl(User user, UUID circleId, String url) {
+        Circle circle = circleRepository.findById(circleId)
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.NOT_FOUND, "Circle not found"));
+
+        CircleMember membership = circleMemberRepository
+                .findByCircleIdAndUserId(circleId, user.getId())
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.FORBIDDEN, "Not a circle member"));
+
+        if (membership.getRole() != CircleMember.CircleRole.OWNER
+                && membership.getRole() != CircleMember.CircleRole.ADMIN) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.FORBIDDEN, "Only OWNER or ADMIN can set the invite URL");
+        }
+
+        circle.setCommunityInviteUrl(url == null || url.isBlank() ? null : url.trim());
         circle = circleRepository.save(circle);
         return mapToResponse(circle, user);
     }

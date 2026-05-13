@@ -7,6 +7,7 @@ import com.gullygram.backend.entity.CircleMember;
 import com.gullygram.backend.entity.User;
 import com.gullygram.backend.repository.CircleMemberRepository;
 import com.gullygram.backend.repository.CircleRepository;
+import com.gullygram.backend.repository.HuddleParticipantRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -51,6 +52,12 @@ public class CircleServiceTest {
 
     @Mock
     private com.gullygram.backend.repository.CircleMomentRepository circleMomentRepository;
+
+    @Mock
+    private com.gullygram.backend.service.PushNotificationService pushNotificationService;
+
+    @Mock
+    private HuddleParticipantRepository huddleParticipantRepository;
 
     @InjectMocks
     private CircleService circleService;
@@ -636,6 +643,94 @@ public class CircleServiceTest {
                     () -> circleService.toggleVisibility(owner, fakeId, false));
 
             assertTrue(ex.getMessage().contains("Circle not found"));
+        }
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  B1 — communityInviteUrl gated behind first RSVP
+    // ═══════════════════════════════════════════════════════════
+
+    @Nested
+    @DisplayName("Community invite URL — B1 install-gate")
+    class CommunityInviteUrlTests {
+
+        @BeforeEach
+        void stubCircle() {
+            publicCircle.setCommunityInviteUrl("https://chat.whatsapp.com/abc123");
+        }
+
+        @Test
+        @DisplayName("URL visible after user has RSVP'd to a huddle in this circle")
+        void inviteUrl_shownAfterFirstRsvp() {
+            CircleMember membership = CircleMember.builder()
+                    .circle(publicCircle).user(memberUser).role(CircleMember.CircleRole.MEMBER).build();
+
+            when(circleRepository.findById(publicCircleId)).thenReturn(Optional.of(publicCircle));
+            when(circleMemberRepository.findByCircleId(publicCircleId)).thenReturn(List.of(membership));
+            when(circleMemberRepository.findByCircleIdAndUserId(publicCircleId, memberUser.getId()))
+                    .thenReturn(Optional.of(membership));
+            when(huddleParticipantRepository.existsByCircleIdAndUserId(publicCircleId, memberUser.getId()))
+                    .thenReturn(true);
+
+            CircleResponse response = circleService.getCircleById(publicCircleId, memberUser);
+
+            assertEquals("https://chat.whatsapp.com/abc123", response.getCommunityInviteUrl());
+        }
+
+        @Test
+        @DisplayName("URL hidden before user has RSVP'd to any huddle")
+        void inviteUrl_hiddenBeforeFirstRsvp() {
+            CircleMember membership = CircleMember.builder()
+                    .circle(publicCircle).user(memberUser).role(CircleMember.CircleRole.MEMBER).build();
+
+            when(circleRepository.findById(publicCircleId)).thenReturn(Optional.of(publicCircle));
+            when(circleMemberRepository.findByCircleId(publicCircleId)).thenReturn(List.of(membership));
+            when(circleMemberRepository.findByCircleIdAndUserId(publicCircleId, memberUser.getId()))
+                    .thenReturn(Optional.of(membership));
+            when(huddleParticipantRepository.existsByCircleIdAndUserId(publicCircleId, memberUser.getId()))
+                    .thenReturn(false);
+
+            CircleResponse response = circleService.getCircleById(publicCircleId, memberUser);
+
+            assertNull(response.getCommunityInviteUrl(), "URL must be null until user has RSVP'd");
+        }
+
+        @Test
+        @DisplayName("OWNER/ADMIN can set the community invite URL")
+        void setCommunityInviteUrl_ownerCanSet() {
+            CircleMember ownerMembership = CircleMember.builder()
+                    .circle(publicCircle).user(owner).role(CircleMember.CircleRole.OWNER).build();
+
+            when(circleRepository.findById(publicCircleId)).thenReturn(Optional.of(publicCircle));
+            when(circleMemberRepository.findByCircleIdAndUserId(publicCircleId, owner.getId()))
+                    .thenReturn(Optional.of(ownerMembership));
+            when(circleRepository.save(any(Circle.class))).thenAnswer(inv -> inv.getArgument(0));
+            when(circleMemberRepository.findByCircleId(publicCircleId)).thenReturn(List.of(ownerMembership));
+            when(huddleParticipantRepository.existsByCircleIdAndUserId(publicCircleId, owner.getId()))
+                    .thenReturn(true);
+
+            circleService.setCommunityInviteUrl(owner, publicCircleId, "https://chat.whatsapp.com/newlink");
+
+            ArgumentCaptor<Circle> captor = ArgumentCaptor.forClass(Circle.class);
+            verify(circleRepository).save(captor.capture());
+            assertEquals("https://chat.whatsapp.com/newlink", captor.getValue().getCommunityInviteUrl());
+        }
+
+        @Test
+        @DisplayName("Regular MEMBER cannot set the community invite URL → 403")
+        void setCommunityInviteUrl_memberForbidden() {
+            CircleMember membership = CircleMember.builder()
+                    .circle(publicCircle).user(memberUser).role(CircleMember.CircleRole.MEMBER).build();
+
+            when(circleRepository.findById(publicCircleId)).thenReturn(Optional.of(publicCircle));
+            when(circleMemberRepository.findByCircleIdAndUserId(publicCircleId, memberUser.getId()))
+                    .thenReturn(Optional.of(membership));
+
+            ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                    () -> circleService.setCommunityInviteUrl(memberUser, publicCircleId, "https://chat.whatsapp.com/x"));
+
+            assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
+            verify(circleRepository, never()).save(any());
         }
     }
 

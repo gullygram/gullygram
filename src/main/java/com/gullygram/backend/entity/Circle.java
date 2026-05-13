@@ -45,6 +45,9 @@ public class Circle {
     @com.fasterxml.jackson.annotation.JsonIgnore
     private User createdBy;
 
+    @Column(name = "community_invite_url", length = 500)
+    private String communityInviteUrl;
+
     // Location (for discoverability)
     private Double lat;
     private Double lon;
