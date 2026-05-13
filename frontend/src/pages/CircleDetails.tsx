@@ -13,6 +13,7 @@ import { circleService } from '@/services/circleService';
 import { useAuthStore } from '@/store/authStore';
 import { useToastStore } from '@/store/toastStore';
 import { CreateHuddleModal } from '@/components/huddles/CreateHuddleModal';
+import { CircleLeaderboard } from '@/components/circles/CircleLeaderboard';
 import { huddleService } from '@/services/huddleService';
 import { api } from '@/services/api';
 
@@ -27,7 +28,7 @@ export const CircleDetails: React.FC = () => {
     const [showCreateHuddle, setShowCreateHuddle] = useState(false);
     const [showBroadcastModal, setShowBroadcastModal] = useState(false);
     const [broadcastContent, setBroadcastContent] = useState('');
-    const [activeTab, setActiveTab] = useState<'announcements' | 'moments' | 'members'>('announcements');
+    const [activeTab, setActiveTab] = useState<'announcements' | 'moments' | 'members' | 'leaderboard'>('announcements');
     const [momentCaption, setMomentCaption] = useState('');
     const [isMomentUploading, setIsMomentUploading] = useState(false);
     const [showPriceModal, setShowPriceModal] = useState(false);
@@ -451,11 +452,12 @@ export const CircleDetails: React.FC = () => {
 
                 {/* Flow Tabs */}
                 <div className="flex rounded-lg p-1" style={{ backgroundColor: 'var(--bg-surface)', border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(59,130,246,0.1)'}` }}>
-                    {(['announcements', 'moments', 'members'] as const).map(tab => {
+                    {(['announcements', 'moments', 'leaderboard', 'members'] as const).map(tab => {
                         const isActive = activeTab === tab;
                         const tabColors: Record<string, string> = {
                             announcements: isDark ? '#22D3EE' : '#3B82F6',
                             moments: '#8B5CF6',
+                            leaderboard: '#FBBF24',
                             members: '#10B981',
                         };
                         return (
@@ -621,6 +623,12 @@ export const CircleDetails: React.FC = () => {
                                 </p>
                             </div>
                         )}
+                    </div>
+                )}
+
+                {activeTab === 'leaderboard' && id && (
+                    <div className="rounded-xl p-5 mb-5" style={cardStyle}>
+                        <CircleLeaderboard circleId={id} />
                     </div>
                 )}
 

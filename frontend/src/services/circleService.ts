@@ -60,4 +60,30 @@ export const circleService = {
         const response = await api.patch(`/circles/${id}/price`, { pricePerMonth });
         return response.data;
     },
+
+    // Get the 4-lane weekly leaderboard for a circle
+    async getLeaderboard(id: string): Promise<CircleLeaderboard> {
+        const response = await api.get(`/circles/${id}/leaderboard`);
+        return response.data;
+    },
 };
+
+export interface LeaderboardEntryBase {
+    rank: number;
+    userId: string;
+    alias: string;
+    avatarUrl?: string;
+}
+export interface DistanceLeaderboardEntry extends LeaderboardEntryBase { totalDistanceKm: number; }
+export interface PaceLeaderboardEntry extends LeaderboardEntryBase { bestPaceSecondsPerKm: number; }
+export interface AttendanceLeaderboardEntry extends LeaderboardEntryBase { huddlesAttended: number; }
+export interface StreakLeaderboardEntry extends LeaderboardEntryBase { streakDays: number; }
+
+export interface CircleLeaderboard {
+    weekStart: string;
+    weekEnd: string;
+    distance: DistanceLeaderboardEntry[];
+    pace: PaceLeaderboardEntry[];
+    attendance: AttendanceLeaderboardEntry[];
+    streak: StreakLeaderboardEntry[];
+}
