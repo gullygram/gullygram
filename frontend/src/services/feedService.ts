@@ -53,6 +53,8 @@ export interface Huddle {
     photoUrl?: string;
     circleId?: string;
     circleName?: string;
+    hostId?: string | null;
+    hostAlias?: string | null;
 }
 
 export interface Circle {

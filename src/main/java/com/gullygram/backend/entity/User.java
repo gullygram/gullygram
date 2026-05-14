@@ -10,6 +10,7 @@ import lombok.ToString;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -82,6 +83,16 @@ public class User {
 
     @Column(name = "password_reset_expires_at")
     private LocalDateTime passwordResetExpiresAt;
+
+    @Column(name = "streak_count", nullable = false)
+    @Builder.Default
+    private Integer streakCount = 0;
+
+    @Column(name = "streak_last_action_date")
+    private LocalDate streakLastActionDate;
+
+    @Column(name = "streak_grace_used_at")
+    private LocalDate streakGraceUsedAt;
 
     public enum UserStatus {
         ACTIVE, SUSPENDED, DELETED

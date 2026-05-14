@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Search, TrendingUp, Globe, Lock, Users, Crown } from 'lucide-react';
+import { Plus, Search, TrendingUp, Globe, Lock, Users, Crown, Flame } from 'lucide-react';
 import { circleService } from '@/services/circleService';
+import { profileService } from '@/services/profileService';
 import { useThemeStore } from '@/store/themeStore';
 import type { Circle } from '@/types/circle';
 
@@ -17,6 +18,12 @@ export const DashboardHub: React.FC = () => {
         queryFn: () => circleService.getMyCircles(),
     });
 
+    const { data: profileData } = useQuery({
+        queryKey: ['profile'],
+        queryFn: profileService.getProfile,
+    });
+    const streakCount = profileData?.streakCount ?? 0;
+
     return (
         <div className="min-h-screen pb-24" style={{ backgroundColor: 'var(--bg-base)' }}>
 
@@ -28,13 +35,31 @@ export const DashboardHub: React.FC = () => {
                 borderBottom: '1px solid var(--border-subtle)',
                 padding: '24px 16px 20px',
             }}>
-                <div className="max-w-2xl mx-auto">
-                    <h1 className="text-2xl font-black tracking-tight mb-1" style={{ color: 'var(--text-primary)' }}>
-                        My Hub
-                    </h1>
-                    <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
-                        Your coordination center
-                    </p>
+                <div className="max-w-2xl mx-auto flex items-start justify-between gap-3">
+                    <div>
+                        <h1 className="text-2xl font-black tracking-tight mb-1" style={{ color: 'var(--text-primary)' }}>
+                            My Hub
+                        </h1>
+                        <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
+                            Your coordination center
+                        </p>
+                    </div>
+                    {streakCount > 0 && (
+                        <div
+                            onClick={() => navigate('/profile')}
+                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full cursor-pointer shrink-0"
+                            style={{
+                                backgroundColor: 'rgba(249,115,22,0.1)',
+                                border: '1px solid rgba(249,115,22,0.3)',
+                                color: '#F97316',
+                            }}
+                            title={`${streakCount} day streak`}
+                        >
+                            <Flame size={14} fill="currentColor" />
+                            <span className="text-sm font-bold">{streakCount}</span>
+                            <span className="text-[10px] font-semibold uppercase tracking-wide">day streak</span>
+                        </div>
+                    )}
                 </div>
             </div>
 

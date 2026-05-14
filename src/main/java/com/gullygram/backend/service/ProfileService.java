@@ -66,6 +66,7 @@ public class ProfileService {
             .friendsCount(relationshipRepository.countFriends(user.getId()))
             .pendingRequestsCount(relationshipRepository.countPendingRequests(user.getId()))
             .postCount(postRepository.countByAuthorId(user.getId()))
+            .streakCount(user.getStreakCount() != null ? user.getStreakCount() : 0)
             .build();
     }
 

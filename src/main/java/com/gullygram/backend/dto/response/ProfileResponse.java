@@ -42,4 +42,7 @@ public class ProfileResponse {
     private Long pendingRequestsCount;
     
     private Long postCount;
+
+    /** Current daily-streak length (days). 0 when not on a streak. */
+    private Integer streakCount;
 }

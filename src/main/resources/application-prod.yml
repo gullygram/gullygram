@@ -1,9 +1,9 @@
 # Production configuration for Render/Cloud deployment
 spring:
   datasource:
-    url: ${DATABASE_URL}
-    username: ${DATABASE_USERNAME:}
-    password: ${DATABASE_PASSWORD:}
+    url: ${SPRING_DATASOURCE_URL}
+    username: ${SPRING_DATASOURCE_USERNAME:}
+    password: ${SPRING_DATASOURCE_PASSWORD:}
     driver-class-name: org.postgresql.Driver
     hikari:
       maximum-pool-size: 5
@@ -17,8 +17,12 @@ spring:
         format_sql: false
         dialect: org.hibernate.dialect.PostgreSQLDialect
   flyway:
-    enabled: false
+    enabled: true
     baseline-on-migrate: true
+    # The prod DB pre-dates Flyway and already contains the V1..V24 schema.
+    # Baseline at 24 so a fresh-to-Flyway DB records V1..V24 as applied and only runs V25+.
+    baseline-version: 24
+    out-of-order: true
 
 server:
   port: ${PORT:8080}

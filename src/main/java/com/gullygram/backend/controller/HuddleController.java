@@ -1,8 +1,11 @@
 package com.gullygram.backend.controller;
 
 import com.gullygram.backend.dto.request.CreateHuddleRequest;
+import com.gullygram.backend.dto.request.SubmitRunRequest;
 import com.gullygram.backend.dto.response.HuddleResponse;
+import com.gullygram.backend.dto.response.RunSubmissionResponse;
 import com.gullygram.backend.service.HuddleService;
+import com.gullygram.backend.service.RunSubmissionService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -11,6 +14,7 @@ import org.springframework.web.bind.annotation.*;
 import com.gullygram.backend.dto.response.HuddleParticipantResponse;
 import com.gullygram.backend.dto.response.QRResponse;
 import com.gullygram.backend.dto.response.CheckInResponse;
+import com.gullygram.backend.dto.response.HuddleReportResponse;
 
 import java.util.List;
 import java.util.UUID;
@@ -22,6 +26,7 @@ import jakarta.validation.Valid;
 public class HuddleController {
 
     private final HuddleService huddleService;
+    private final RunSubmissionService runSubmissionService;
     
     @GetMapping("/{id}/participants")
     public ResponseEntity<List<HuddleParticipantResponse>> getParticipants(@PathVariable UUID id) {
@@ -90,13 +95,28 @@ public class HuddleController {
         return ResponseEntity.ok().build();
     }
 
+    @GetMapping("/{id}/report")
+    public ResponseEntity<HuddleReportResponse> getHuddleReport(
+            @AuthenticationPrincipal UUID userId,
+            @PathVariable UUID id) {
+        return ResponseEntity.ok(huddleService.getHuddleReport(id, userId));
+    }
+
+    @GetMapping("/circle/{circleId}")
+    public ResponseEntity<List<HuddleResponse>> getCircleHuddles(
+            @AuthenticationPrincipal UUID userId,
+            @PathVariable UUID circleId) {
+        return ResponseEntity.ok(huddleService.getCircleHuddles(circleId, userId));
+    }
+
     // ── QR CHECK-IN ──
 
     @PostMapping("/{id}/qr/generate")
     public ResponseEntity<QRResponse> generateQR(
             @AuthenticationPrincipal UUID userId,
-            @PathVariable UUID id) {
-        return ResponseEntity.ok(huddleService.generateQR(id, userId));
+            @PathVariable UUID id,
+            @RequestParam(required = false, defaultValue = "false") boolean force) {
+        return ResponseEntity.ok(huddleService.generateQR(id, userId, force));
     }
 
     @GetMapping("/{id}/qr/status")
@@ -112,5 +132,18 @@ public class HuddleController {
             @PathVariable UUID id,
             @RequestParam String token) {
         return ResponseEntity.ok(huddleService.checkIn(id, userId, token));
+    }
+
+    /**
+     * Post-run submission. Caller is the participant. Either a Strava
+     * activity URL or typed distance+duration is required; see
+     * {@link RunSubmissionService} for the full validation rules.
+     */
+    @PostMapping("/{id}/run")
+    public ResponseEntity<RunSubmissionResponse> submitRun(
+            @AuthenticationPrincipal UUID userId,
+            @PathVariable UUID id,
+            @Valid @RequestBody SubmitRunRequest request) {
+        return ResponseEntity.ok(runSubmissionService.submit(id, userId, request));
     }
 }

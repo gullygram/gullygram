@@ -60,4 +60,63 @@ export const circleService = {
         const response = await api.patch(`/circles/${id}/price`, { pricePerMonth });
         return response.data;
     },
+
+    // OWNER promotes a MEMBER → ADMIN, or demotes ADMIN → MEMBER
+    async updateMemberRole(circleId: string, userId: string, role: 'ADMIN' | 'MEMBER'): Promise<CircleMemberSummary> {
+        const response = await api.patch(`/circles/${circleId}/members/${userId}/role`, { role });
+        return response.data;
+    },
+
+    // Get invite link + stats for the current user in a circle
+    async getInviteStats(id: string): Promise<InviteStats> {
+        const response = await api.get(`/circles/${id}/invite`);
+        return response.data;
+    },
+
+    // Set/update the WhatsApp community invite URL (OWNER/ADMIN only)
+    async setCommunityInviteUrl(id: string, url: string | null): Promise<Circle> {
+        const response = await api.patch(`/circles/${id}/community-invite`, { url });
+        return response.data;
+    },
+
+    // Get the 4-lane weekly leaderboard for a circle
+    async getLeaderboard(id: string): Promise<CircleLeaderboard> {
+        const response = await api.get(`/circles/${id}/leaderboard`);
+        return response.data;
+    },
 };
+
+export interface InviteStats {
+    code: string;
+    link: string;
+    successfulInstalls: number;
+    availableCredits: number;
+}
+
+export interface CircleMemberSummary {
+    userId: string;
+    alias: string | null;
+    realName: string | null;
+    role: 'OWNER' | 'ADMIN' | 'MEMBER';
+    joinedAt: string;
+}
+
+export interface LeaderboardEntryBase {
+    rank: number;
+    userId: string;
+    alias: string;
+    avatarUrl?: string;
+}
+export interface DistanceLeaderboardEntry extends LeaderboardEntryBase { totalDistanceKm: number; }
+export interface PaceLeaderboardEntry extends LeaderboardEntryBase { bestPaceSecondsPerKm: number; }
+export interface AttendanceLeaderboardEntry extends LeaderboardEntryBase { huddlesAttended: number; }
+export interface StreakLeaderboardEntry extends LeaderboardEntryBase { streakDays: number; }
+
+export interface CircleLeaderboard {
+    weekStart: string;
+    weekEnd: string;
+    distance: DistanceLeaderboardEntry[];
+    pace: PaceLeaderboardEntry[];
+    attendance: AttendanceLeaderboardEntry[];
+    streak: StreakLeaderboardEntry[];
+}

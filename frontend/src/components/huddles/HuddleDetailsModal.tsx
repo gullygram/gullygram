@@ -36,7 +36,8 @@ export const HuddleDetailsModal: React.FC<HuddleDetailsModalProps> = ({
 
     if (!isOpen) return null;
 
-    const isCreator = currentUserId === huddle.creator.userId;
+    const isCreator = currentUserId === huddle.creator.userId
+        || (huddle.circleOwnerId != null && currentUserId === huddle.circleOwnerId);
     const isCompleted = huddle.status === 'COMPLETED';
 
     const handleRatingClick = async () => {

@@ -5,8 +5,10 @@ import com.gullygram.backend.dto.request.CreateCircleRequest;
 import com.gullygram.backend.dto.request.UpdateCirclePriceRequest;
 import com.gullygram.backend.dto.response.CircleResponse;
 import com.gullygram.backend.dto.response.CircleBroadcastResponse;
+import com.gullygram.backend.dto.response.LeaderboardResponse;
 import com.gullygram.backend.security.CurrentUser;
 import com.gullygram.backend.service.CircleService;
+import com.gullygram.backend.service.LeaderboardService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -23,6 +25,7 @@ public class CircleController {
 
     private final CircleService circleService;
     private final CurrentUser currentUser;
+    private final LeaderboardService leaderboardService;
 
     @PostMapping
     public ResponseEntity<CircleResponse> createCircle(@Valid @RequestBody CreateCircleRequest request) {
@@ -89,6 +92,25 @@ public class CircleController {
                 circleService.updatePrice(currentUser.getCurrentUserEntity(), id, request.getPricePerMonth()));
     }
 
+    @PatchMapping("/{id}/members/{userId}/role")
+    public ResponseEntity<CircleService.CircleMemberResponse> updateMemberRole(
+            @PathVariable UUID id,
+            @PathVariable UUID userId,
+            @RequestBody Map<String, String> body) {
+        return ResponseEntity.ok(
+                circleService.updateMemberRole(
+                        currentUser.getCurrentUserEntity(), id, userId, body.get("role")));
+    }
+
+    @PatchMapping("/{id}/community-invite")
+    public ResponseEntity<CircleResponse> setCommunityInviteUrl(
+            @PathVariable UUID id,
+            @RequestBody Map<String, String> body) {
+        return ResponseEntity.ok(
+                circleService.setCommunityInviteUrl(
+                        currentUser.getCurrentUserEntity(), id, body.get("url")));
+    }
+
     @PostMapping("/{id}/moments")
     public ResponseEntity<CircleService.CircleMomentResponse> addMoment(
             @PathVariable UUID id,
@@ -101,5 +123,15 @@ public class CircleController {
     @GetMapping("/{id}/moments")
     public ResponseEntity<List<CircleService.CircleMomentResponse>> getMoments(@PathVariable UUID id) {
         return ResponseEntity.ok(circleService.getMoments(id));
+    }
+
+    /**
+     * Weekly leaderboard for the circle — four lanes (distance, pace,
+     * attendance, streak) returned together so the client can render tabs
+     * without extra roundtrips.
+     */
+    @GetMapping("/{id}/leaderboard")
+    public ResponseEntity<LeaderboardResponse> getLeaderboard(@PathVariable UUID id) {
+        return ResponseEntity.ok(leaderboardService.getCircleLeaderboardForCurrentWeek(id));
     }
 }

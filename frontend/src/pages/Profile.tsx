@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Settings, Lock, Edit2, ArrowLeft, X, Save, LayoutDashboard, Shield, Users } from 'lucide-react';
+import { Settings, Lock, Edit2, ArrowLeft, X, Save, LayoutDashboard, Shield, Users, Flame } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { InterestPill } from '@/components/ui/InterestPill';
@@ -231,9 +231,36 @@ export const Profile: React.FC = () => {
                         </div>
                     </div>
 
-                    {/* Karma Badge Integration */}
-                    <div className="flex justify-center mb-6">
+                    {/* Karma Badge + Streak Integration */}
+                    <div className="flex justify-center items-center gap-3 mb-6 flex-wrap">
                         <KarmaBadge score={karmaScore ?? 0} isLoading={isKarmaLoading} />
+                        {(profileData?.streakCount ?? 0) > 0 ? (
+                            <div
+                                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full"
+                                style={{
+                                    backgroundColor: 'rgba(249,115,22,0.1)',
+                                    border: '1px solid rgba(249,115,22,0.3)',
+                                    color: '#F97316',
+                                }}
+                                title={`${profileData?.streakCount} day streak`}
+                            >
+                                <Flame size={14} fill="currentColor" />
+                                <span className="text-sm font-bold">{profileData?.streakCount}</span>
+                                <span className="text-xs font-semibold uppercase tracking-wide">day streak</span>
+                            </div>
+                        ) : (
+                            <div
+                                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full"
+                                style={{
+                                    backgroundColor: 'var(--bg-hover)',
+                                    border: '1px solid var(--border-subtle)',
+                                    color: 'var(--text-muted)',
+                                }}
+                            >
+                                <Flame size={14} />
+                                <span className="text-xs font-semibold uppercase tracking-wide">Start your streak</span>
+                            </div>
+                        )}
                     </div>
 
                     {/* Username and Real Name */}
