@@ -1238,6 +1238,59 @@ public class HuddleIntegrationTest {
                 .andExpect(status().isBadRequest());
     }
 
+    /** Plain MEMBER cannot schedule a huddle for the circle — operator-only gate. */
+    @Test
+    public void testCreateHuddle_PlainMember_ForbiddenOnCircleHuddle() throws Exception {
+        com.gullygram.backend.entity.Circle circle = circleWith("Member Create Guard", creator, java.util.Map.of(
+                joiner, com.gullygram.backend.entity.CircleMember.CircleRole.MEMBER));
+
+        mockUser(joiner);
+
+        CreateHuddleRequest request = new CreateHuddleRequest();
+        request.setTitle("Member tries to schedule");
+        request.setDescription("should 403");
+        request.setLat(12.9716);
+        request.setLon(77.5946);
+        request.setLocationName("Cubbon Park");
+        request.setStartTime(LocalDateTime.now().plusHours(2));
+        request.setEndTime(LocalDateTime.now().plusHours(4));
+        request.setMaxParticipants(10);
+        request.setGenderFilter(Huddle.GenderFilter.EVERYONE);
+        request.setCircleId(circle.getId());
+
+        mockMvc.perform(post("/api/huddles")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isForbidden());
+    }
+
+    /** ADMIN can schedule a circle huddle (mirror of the edit-huddle ADMIN rule). */
+    @Test
+    public void testCreateHuddle_Admin_CanScheduleCircleHuddle() throws Exception {
+        com.gullygram.backend.entity.Circle circle = circleWith("Admin Create OK", creator, java.util.Map.of(
+                joiner, com.gullygram.backend.entity.CircleMember.CircleRole.ADMIN));
+
+        mockUser(joiner);
+
+        CreateHuddleRequest request = new CreateHuddleRequest();
+        request.setTitle("Admin-scheduled Run");
+        request.setDescription("admin can do this");
+        request.setLat(12.9716);
+        request.setLon(77.5946);
+        request.setLocationName("Cubbon Park");
+        request.setStartTime(LocalDateTime.now().plusHours(2));
+        request.setEndTime(LocalDateTime.now().plusHours(4));
+        request.setMaxParticipants(10);
+        request.setGenderFilter(Huddle.GenderFilter.EVERYONE);
+        request.setCircleId(circle.getId());
+
+        mockMvc.perform(post("/api/huddles")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title", is("Admin-scheduled Run")));
+    }
+
     /** A2 happy path: creating with hostUserId of a valid circle member → 200 + host echoed in response. */
     @Test
     public void testCreateHuddle_WithValidHostUserId_PersistsHost() throws Exception {

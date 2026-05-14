@@ -429,7 +429,7 @@ export const CircleDetails: React.FC = () => {
                 <div className="rounded-xl p-5" style={cardStyle}>
                     <div className="flex items-center justify-between mb-3">
                         <h3 className="text-lg font-bold" style={{ color: 'var(--text-primary)' }}>Upcoming Huddles</h3>
-                        {isOwner && (
+                        {isOperator && (
                             <button
                                 onClick={() => setShowCreateHuddle(true)}
                                 className="flex items-center gap-1 text-[11px] font-bold px-3 py-1.5 rounded-full transition-all"
@@ -785,8 +785,8 @@ export const CircleDetails: React.FC = () => {
                             </div>
                         )}
 
-                        {/* Owner: Create Huddle CTA */}
-                        {isOwner && (
+                        {/* OWNER or ADMIN: Create Huddle CTA — backend gates on the same. */}
+                        {isOperator && (
                             <button
                                 onClick={() => setShowCreateHuddle(true)}
                                 className="w-full py-4 rounded-xl font-extrabold text-sm uppercase tracking-widest transition-all flex items-center justify-center gap-2"
@@ -803,8 +803,8 @@ export const CircleDetails: React.FC = () => {
                             </button>
                         )}
 
-                        {/* Non-owner, non-member: Join CTA */}
-                        {!isOwner && !isMember && (
+                        {/* Non-operator, non-member: Join CTA */}
+                        {!isOperator && !isMember && (
                             <button
                                 onClick={() => joinMutation.mutate()}
                                 disabled={joinMutation.isPending || !circle.isPublic}
