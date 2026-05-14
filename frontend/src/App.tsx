@@ -14,6 +14,8 @@ import { SplashScreen } from '@capacitor/splash-screen';
 const Landing = React.lazy(() => import('@/pages/Landing').then(module => ({ default: module.Landing })));
 const Signup = React.lazy(() => import('@/pages/Signup').then(module => ({ default: module.Signup })));
 const Login = React.lazy(() => import('@/pages/Login').then(module => ({ default: module.Login })));
+const CheckEmail = React.lazy(() => import('@/pages/CheckEmail').then(module => ({ default: module.CheckEmail })));
+const VerifyEmail = React.lazy(() => import('@/pages/VerifyEmail').then(module => ({ default: module.VerifyEmail })));
 const InterestSelection = React.lazy(() => import('@/pages/InterestSelection').then(module => ({ default: module.InterestSelection })));
 const RadiusSelection = React.lazy(() => import('@/pages/RadiusSelection').then(module => ({ default: module.RadiusSelection })));
 const Profile = React.lazy(() => import('@/pages/Profile').then(module => ({ default: module.Profile })));
@@ -36,6 +38,9 @@ const DiscoverCircles = React.lazy(() => import('@/pages/DiscoverCircles').then(
 const HuddleDetail = React.lazy(() => import('@/pages/HuddleDetail').then(module => ({ default: module.HuddleDetail })));
 const Privacy = React.lazy(() => import('@/pages/Privacy').then(module => ({ default: module.Privacy })));
 const HelpSupport = React.lazy(() => import('@/pages/HelpSupport').then(module => ({ default: module.HelpSupport })));
+const ForgotPassword = React.lazy(() => import('@/pages/ForgotPassword').then(module => ({ default: module.ForgotPassword })));
+const ResetPassword = React.lazy(() => import('@/pages/ResetPassword').then(module => ({ default: module.ResetPassword })));
+const PhoneLogin = React.lazy(() => import('@/pages/PhoneLogin').then(module => ({ default: module.PhoneLogin })));
 
 import { MainLayout } from '@/components/MainLayout';
 
@@ -49,7 +54,7 @@ const queryClient = new QueryClient({
 });
 
 const AppRoutes: React.FC = () => {
-    const { isAuthenticated, _hasHydrated, isNewUser } = useAuthStore();
+    const { isAuthenticated, _hasHydrated, isNewUser, emailVerified } = useAuthStore();
     const { theme } = useThemeStore();
     const navigate = useNavigate();
 
@@ -136,7 +141,9 @@ const AppRoutes: React.FC = () => {
                     path="/signup"
                     element={
                         isAuthenticated ? (
-                            isNewUser ? (
+                            !emailVerified ? (
+                                <Navigate to="/check-email" replace />
+                            ) : isNewUser ? (
                                 <Navigate to="/onboarding/interests" replace />
                             ) : (
                                 <Navigate to="/profile" replace />
@@ -149,6 +156,16 @@ const AppRoutes: React.FC = () => {
                 <Route
                     path="/login"
                     element={isAuthenticated ? <Navigate to="/profile" replace /> : <Login />}
+                />
+                <Route path="/verify-email" element={<VerifyEmail />} />
+                <Route path="/forgot-password" element={<ForgotPassword />} />
+                <Route path="/reset-password" element={<ResetPassword />} />
+                <Route path="/login/phone" element={<PhoneLogin />} />
+                <Route
+                    path="/check-email"
+                    element={
+                        isAuthenticated ? <CheckEmail /> : <Navigate to="/signup" replace />
+                    }
                 />
 
                 {/* Protected Onboarding Routes - No BottomNav */}

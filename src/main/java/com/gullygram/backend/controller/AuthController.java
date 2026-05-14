@@ -48,4 +48,41 @@ public class AuthController {
         // For enhanced security, you could implement token blacklisting with Redis
         return ResponseEntity.ok(ApiResponse.success("Logout successful", null));
     }
+
+    @GetMapping("/verify-email")
+    public ResponseEntity<ApiResponse<Void>> verifyEmail(@RequestParam("token") String token) {
+        authService.verifyEmail(token);
+        return ResponseEntity.ok(ApiResponse.success("Email verified successfully", null));
+    }
+
+    @PostMapping("/resend-verification")
+    public ResponseEntity<ApiResponse<Void>> resendVerification(@Valid @RequestBody ResendVerificationRequest request) {
+        authService.resendVerificationEmail(request.getEmail());
+        return ResponseEntity.ok(ApiResponse.success("Verification email sent", null));
+    }
+
+    @PostMapping("/login/verify-otp")
+    public ResponseEntity<ApiResponse<AuthResponse>> verifyLoginOtp(@Valid @RequestBody LoginOtpVerifyRequest request) {
+        AuthResponse response = authService.verifyLoginOtp(request);
+        return ResponseEntity.ok(ApiResponse.success("Login successful", response));
+    }
+
+    @PostMapping("/firebase/phone")
+    public ResponseEntity<ApiResponse<AuthResponse>> loginWithFirebaseToken(@Valid @RequestBody FirebaseTokenRequest request) {
+        AuthResponse response = authService.loginWithFirebaseToken(request);
+        return ResponseEntity.ok(ApiResponse.success("Login successful", response));
+    }
+
+    @PostMapping("/forgot-password")
+    public ResponseEntity<ApiResponse<Void>> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
+        authService.requestPasswordReset(request);
+        return ResponseEntity.ok(ApiResponse.success(
+            "If an account exists for that email, we've sent a reset link. Check your inbox.", null));
+    }
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<ApiResponse<Void>> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        authService.resetPassword(request);
+        return ResponseEntity.ok(ApiResponse.success("Password reset successfully", null));
+    }
 }
