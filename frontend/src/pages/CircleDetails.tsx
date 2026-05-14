@@ -13,6 +13,8 @@ import { circleService } from '@/services/circleService';
 import { useAuthStore } from '@/store/authStore';
 import { useToastStore } from '@/store/toastStore';
 import { CreateHuddleModal } from '@/components/huddles/CreateHuddleModal';
+import { CircleLeaderboard } from '@/components/circles/CircleLeaderboard';
+import { huddleService } from '@/services/huddleService';
 import { api } from '@/services/api';
 
 export const CircleDetails: React.FC = () => {
@@ -26,11 +28,13 @@ export const CircleDetails: React.FC = () => {
     const [showCreateHuddle, setShowCreateHuddle] = useState(false);
     const [showBroadcastModal, setShowBroadcastModal] = useState(false);
     const [broadcastContent, setBroadcastContent] = useState('');
-    const [activeTab, setActiveTab] = useState<'announcements' | 'moments' | 'members'>('announcements');
+    const [activeTab, setActiveTab] = useState<'announcements' | 'moments' | 'members' | 'leaderboard'>('announcements');
     const [momentCaption, setMomentCaption] = useState('');
     const [isMomentUploading, setIsMomentUploading] = useState(false);
     const [showPriceModal, setShowPriceModal] = useState(false);
     const [newPrice, setNewPrice] = useState<string>('');
+    const [showInviteUrlModal, setShowInviteUrlModal] = useState(false);
+    const [inviteUrlDraft, setInviteUrlDraft] = useState<string>('');
 
     const { data: circle, isLoading, isError } = useQuery({
         queryKey: ['circle', id],
@@ -58,6 +62,25 @@ export const CircleDetails: React.FC = () => {
         enabled: !!id,
     });
 
+    // Fetch this circle's huddles (any status), newest first
+    const { data: circleHuddles = [] } = useQuery({
+        queryKey: ['circleHuddles', id],
+        queryFn: () => huddleService.getCircleHuddles(id!),
+        enabled: !!id,
+    });
+    const upcomingHuddles = [...circleHuddles]
+        .filter(h => h.status === 'OPEN' || h.status === 'FULL')
+        .sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime());
+    const pastHuddles = [...circleHuddles]
+        .filter(h => h.status === 'COMPLETED')
+        .sort((a, b) => new Date(b.startTime).getTime() - new Date(a.startTime).getTime());
+    const fmtHuddleDate = (iso: string) => {
+        try {
+            return new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) +
+                ' · ' + new Date(iso).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
+        } catch { return ''; }
+    };
+
     // Fetch broadcast history
     const { data: broadcasts = [], isLoading: isLoadingBroadcasts } = useQuery({
         queryKey: ['circleBroadcasts', id],
@@ -70,6 +93,17 @@ export const CircleDetails: React.FC = () => {
         queryKey: ['circleMoments', id],
         queryFn: () => circleService.getMoments(id!),
         enabled: !!id,
+    });
+
+    // Invite stats — guarded by isMember check via the `enabled` flag. Must
+    // stay above the early returns below or React will detect a hooks-order
+    // violation between the loading and loaded renders.
+    const { data: inviteStats } = useQuery({
+        queryKey: ['inviteStats', id],
+        queryFn: () => circleService.getInviteStats(id!),
+        // Re-derive isMember here since `circle` isn't in scope yet during loading;
+        // the query is cheap and runs only after the circle resolves with the flag.
+        enabled: !!id, // CircleService gates the response by RSVP itself, so safe to call always.
     });
 
     const handleMomentUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -139,6 +173,38 @@ export const CircleDetails: React.FC = () => {
         },
     });
 
+    /**
+     * OWNER promotes a MEMBER → ADMIN or demotes ADMIN → MEMBER. ADMIN unlocks
+     * huddle-edit, recap-approval, broadcasts — the operational rights the
+     * absentee owner can delegate without giving up the title.
+     */
+    const roleMutation = useMutation({
+        mutationFn: ({ userId, role }: { userId: string; role: 'ADMIN' | 'MEMBER' }) =>
+            circleService.updateMemberRole(id!, userId, role),
+        onSuccess: (_data, vars) => {
+            addToast({
+                type: 'success',
+                message: vars.role === 'ADMIN' ? 'Promoted to admin' : 'Demoted to member',
+            });
+            queryClient.invalidateQueries({ queryKey: ['circleMembers', id] });
+        },
+        onError: (error: any) => {
+            addToast({ type: 'error', message: error.response?.data?.message || 'Role change failed' });
+        },
+    });
+
+    const inviteUrlMutation = useMutation({
+        mutationFn: (url: string | null) => circleService.setCommunityInviteUrl(id!, url),
+        onSuccess: () => {
+            addToast({ type: 'success', message: 'Community invite link saved!' });
+            setShowInviteUrlModal(false);
+            queryClient.invalidateQueries({ queryKey: ['circle', id] });
+        },
+        onError: (error: any) => {
+            addToast({ type: 'error', message: error.response?.data?.message || 'Failed to save link' });
+        },
+    });
+
     const handleShare = async () => {
         if (!circle) return;
         const shareData = {
@@ -189,6 +255,8 @@ export const CircleDetails: React.FC = () => {
     }
 
     const isOwner = circle.userRole === 'OWNER' || circle.createdBy === currentUserId;
+    const isAdmin = circle.userRole === 'ADMIN';
+    const isOperator = isOwner || isAdmin;
     const isMember = circle.isMember === true;
     const hostAlias = hostProfile?.alias ?? hostProfile?.username ?? null;
     const hostName = hostProfile?.realName ?? hostProfile?.name ?? null;
@@ -290,7 +358,7 @@ export const CircleDetails: React.FC = () => {
                 <div className="grid grid-cols-3 gap-3">
                     <StatCard icon={<Users size={18} />} label="Members" value={String(circle.memberCount ?? members.length ?? '–')} color="var(--accent)" isDark={isDark} />
                     <StatCard icon={<TrendingUp size={18} />} label="Reliability" value="–" color="#10B981" isDark={isDark} />
-                    <StatCard icon={<Calendar size={18} />} label="Huddles" value="–" color="#8B5CF6" isDark={isDark} />
+                    <StatCard icon={<Calendar size={18} />} label="Huddles" value={String(circleHuddles.length)} color="#8B5CF6" isDark={isDark} />
                 </div>
 
                 {/* ── Host Card ── */}
@@ -361,7 +429,7 @@ export const CircleDetails: React.FC = () => {
                 <div className="rounded-xl p-5" style={cardStyle}>
                     <div className="flex items-center justify-between mb-3">
                         <h3 className="text-lg font-bold" style={{ color: 'var(--text-primary)' }}>Upcoming Huddles</h3>
-                        {isOwner && (
+                        {isOperator && (
                             <button
                                 onClick={() => setShowCreateHuddle(true)}
                                 className="flex items-center gap-1 text-[11px] font-bold px-3 py-1.5 rounded-full transition-all"
@@ -375,23 +443,74 @@ export const CircleDetails: React.FC = () => {
                             </button>
                         )}
                     </div>
-                    <div className="flex items-center justify-center py-6">
-                        <p className="text-sm" style={{ color: 'var(--text-muted)' }}>No upcoming huddles scheduled.</p>
-                    </div>
+                    {upcomingHuddles.length === 0 ? (
+                        <div className="flex items-center justify-center py-6">
+                            <p className="text-sm" style={{ color: 'var(--text-muted)' }}>No upcoming huddles scheduled.</p>
+                        </div>
+                    ) : (
+                        <div className="space-y-2">
+                            {upcomingHuddles.map(h => (
+                                <button
+                                    key={h.id}
+                                    onClick={() => navigate(`/huddles/${h.id}`)}
+                                    className="w-full flex items-center gap-3 p-3 rounded-lg text-left transition-all"
+                                    style={{ backgroundColor: 'var(--bg-surface)', border: `1px solid ${isDark ? 'rgba(255,255,255,0.06)' : 'rgba(59,130,246,0.08)'}` }}
+                                >
+                                    <div className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 text-base" style={{ background: 'linear-gradient(135deg, #e85d00, #fc4c02)' }}>🏃</div>
+                                    <div className="flex-1 min-w-0">
+                                        <p className="text-sm font-bold truncate" style={{ color: 'var(--text-primary)' }}>{h.title}</p>
+                                        <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>{fmtHuddleDate(h.startTime)} · {h.currentParticipants}/{h.maxParticipants} joined</p>
+                                    </div>
+                                    {h.status === 'FULL' && <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ color: '#FBBF24', backgroundColor: 'rgba(251,191,36,0.1)' }}>FULL</span>}
+                                </button>
+                            ))}
+                        </div>
+                    )}
                 </div>
+
+                {/* Huddle History */}
+                {pastHuddles.length > 0 && (
+                    <div className="rounded-xl p-5" style={cardStyle}>
+                        <div className="flex items-center justify-between mb-3">
+                            <h3 className="text-lg font-bold" style={{ color: 'var(--text-primary)' }}>Huddle History</h3>
+                            <span className="text-[11px] font-bold px-2.5 py-1 rounded-full" style={{ color: '#8B5CF6', backgroundColor: 'rgba(139,92,246,0.1)' }}>
+                                {pastHuddles.length} completed
+                            </span>
+                        </div>
+                        <div className="space-y-2">
+                            {pastHuddles.map(h => (
+                                <button
+                                    key={h.id}
+                                    onClick={() => navigate(`/huddles/${h.id}/report`)}
+                                    className="w-full flex items-center gap-3 p-3 rounded-lg text-left transition-all"
+                                    style={{ backgroundColor: 'var(--bg-surface)', border: `1px solid ${isDark ? 'rgba(255,255,255,0.06)' : 'rgba(59,130,246,0.08)'}` }}
+                                >
+                                    <div className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 text-base" style={{ backgroundColor: isDark ? 'rgba(139,92,246,0.15)' : 'rgba(139,92,246,0.1)' }}>📋</div>
+                                    <div className="flex-1 min-w-0">
+                                        <p className="text-sm font-bold truncate" style={{ color: 'var(--text-primary)' }}>{h.title}</p>
+                                        <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>{fmtHuddleDate(h.startTime)} · {h.currentParticipants} joined</p>
+                                    </div>
+                                    <span className="text-[10px] font-bold" style={{ color: 'var(--accent)' }}>View report →</span>
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                )}
 
                 {/* Flow Tabs */}
                 <div className="flex rounded-lg p-1" style={{ backgroundColor: 'var(--bg-surface)', border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(59,130,246,0.1)'}` }}>
-                    {(['announcements', 'moments', 'members'] as const).map(tab => {
+                    {(['announcements', 'moments', 'leaderboard', 'members'] as const).map(tab => {
                         const isActive = activeTab === tab;
                         const tabColors: Record<string, string> = {
                             announcements: isDark ? '#22D3EE' : '#3B82F6',
                             moments: '#8B5CF6',
+                            leaderboard: '#FBBF24',
                             members: '#10B981',
                         };
                         return (
                             <button
                                 key={tab}
+                                data-testid={`circle-tab-${tab}`}
                                 className="flex-1 py-2 px-3 text-sm font-medium rounded-md flex items-center justify-center gap-2 transition-all capitalize"
                                 style={isActive ? {
                                     backgroundColor: 'var(--bg-base)',
@@ -555,6 +674,12 @@ export const CircleDetails: React.FC = () => {
                     </div>
                 )}
 
+                {activeTab === 'leaderboard' && id && (
+                    <div className="rounded-xl p-5 mb-5" style={cardStyle}>
+                        <CircleLeaderboard circleId={id} />
+                    </div>
+                )}
+
                 {activeTab === 'members' && (
                     <div className="rounded-xl p-5" style={cardStyle}>
                         <h3 className="text-lg font-bold mb-4 flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
@@ -606,6 +731,31 @@ export const CircleDetails: React.FC = () => {
                                                 {member.role === 'ADMIN' && <Shield size={9} />}
                                                 {badge.label}
                                             </div>
+
+                                            {/* OWNER-only role action: promote MEMBER → ADMIN or demote ADMIN → MEMBER */}
+                                            {isOwner && !isCurrentUser && member.role !== 'OWNER' && (
+                                                <button
+                                                    onClick={() => roleMutation.mutate({
+                                                        userId: member.userId,
+                                                        role: member.role === 'ADMIN' ? 'MEMBER' : 'ADMIN',
+                                                    })}
+                                                    disabled={roleMutation.isPending}
+                                                    title={member.role === 'ADMIN' ? 'Demote to member' : 'Promote to admin'}
+                                                    className="flex-shrink-0 flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold transition-all"
+                                                    style={member.role === 'ADMIN' ? {
+                                                        backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.04)',
+                                                        color: 'var(--text-muted)',
+                                                        border: '1px solid var(--badge-border)',
+                                                    } : {
+                                                        background: 'linear-gradient(135deg, #6B46C1 0%, #3B82F6 100%)',
+                                                        color: '#FFFFFF',
+                                                        boxShadow: '0 0 12px rgba(168,85,247,0.45)',
+                                                    }}
+                                                >
+                                                    <Shield size={10} />
+                                                    {member.role === 'ADMIN' ? 'Demote' : 'Make Admin'}
+                                                </button>
+                                            )}
                                         </div>
                                     );
                                 })}
@@ -635,8 +785,8 @@ export const CircleDetails: React.FC = () => {
                             </div>
                         )}
 
-                        {/* Owner: Create Huddle CTA */}
-                        {isOwner && (
+                        {/* OWNER or ADMIN: Create Huddle CTA — backend gates on the same. */}
+                        {isOperator && (
                             <button
                                 onClick={() => setShowCreateHuddle(true)}
                                 className="w-full py-4 rounded-xl font-extrabold text-sm uppercase tracking-widest transition-all flex items-center justify-center gap-2"
@@ -653,8 +803,8 @@ export const CircleDetails: React.FC = () => {
                             </button>
                         )}
 
-                        {/* Non-owner, non-member: Join CTA */}
-                        {!isOwner && !isMember && (
+                        {/* Non-operator, non-member: Join CTA */}
+                        {!isOperator && !isMember && (
                             <button
                                 onClick={() => joinMutation.mutate()}
                                 disabled={joinMutation.isPending || !circle.isPublic}
@@ -680,9 +830,146 @@ export const CircleDetails: React.FC = () => {
                         {!circle.isPublic && !isOwner && !isMember && (
                             <p className="text-center text-xs" style={{ color: 'var(--text-muted)' }}>This circle is invite-only</p>
                         )}
+
+                        {/* WhatsApp community link — visible only after first RSVP */}
+                        {circle.communityInviteUrl && isMember && (
+                            <a
+                                href={circle.communityInviteUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="flex items-center justify-center gap-2 w-full py-3 rounded-2xl text-sm font-semibold transition-all"
+                                style={{
+                                    backgroundColor: isDark ? 'rgba(37,211,102,0.15)' : 'rgba(37,211,102,0.1)',
+                                    color: '#25D166',
+                                    border: '1px solid rgba(37,211,102,0.3)',
+                                }}
+                            >
+                                <svg viewBox="0 0 24 24" className="w-4 h-4 fill-current" xmlns="http://www.w3.org/2000/svg">
+                                    <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/>
+                                </svg>
+                                Join WhatsApp Community
+                            </a>
+                        )}
+
+                        {/* OWNER/ADMIN: set the community invite URL */}
+                        {isOperator && (
+                            <button
+                                onClick={() => {
+                                    setInviteUrlDraft(circle.communityInviteUrl ?? '');
+                                    setShowInviteUrlModal(true);
+                                }}
+                                className="flex items-center justify-center gap-2 w-full py-2 rounded-2xl text-xs font-medium transition-all"
+                                style={{
+                                    backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.04)',
+                                    color: 'var(--text-muted)',
+                                    border: '1px solid var(--badge-border)',
+                                }}
+                            >
+                                <Settings className="w-3 h-3" />
+                                {circle.communityInviteUrl ? 'Update WhatsApp link' : 'Add WhatsApp community link'}
+                            </button>
+                        )}
                     </div>
                 </div>
             </div>
+
+            {/* ── Invite stats card (members only) ── */}
+            {isMember && inviteStats && (
+                <div className="px-4 pb-4">
+                    <div
+                        className="rounded-2xl p-4 space-y-3"
+                        style={{
+                            backgroundColor: isDark ? 'rgba(139,92,246,0.08)' : 'rgba(139,92,246,0.06)',
+                            border: '1px solid rgba(139,92,246,0.2)',
+                        }}
+                    >
+                        <div className="flex items-center justify-between">
+                            <span className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
+                                Your invite link
+                            </span>
+                            <span className="text-xs px-2 py-0.5 rounded-full font-medium"
+                                style={{ backgroundColor: 'rgba(139,92,246,0.15)', color: 'var(--accent)' }}>
+                                {inviteStats.successfulInstalls} install{inviteStats.successfulInstalls !== 1 ? 's' : ''}
+                            </span>
+                        </div>
+
+                        <div
+                            className="flex items-center gap-2 rounded-xl px-3 py-2 cursor-pointer"
+                            style={{ backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)' }}
+                            onClick={() => {
+                                navigator.clipboard.writeText(inviteStats.link);
+                                addToast({ type: 'success', message: 'Invite link copied!' });
+                            }}
+                        >
+                            <span className="text-xs flex-1 truncate font-mono" style={{ color: 'var(--text-muted)' }}>
+                                gullygram.net/i/{inviteStats.code}
+                            </span>
+                            <Share2 className="w-3.5 h-3.5 flex-shrink-0" style={{ color: 'var(--accent)' }} />
+                        </div>
+
+                        {inviteStats.availableCredits > 0 && (
+                            <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                                🎁 {inviteStats.availableCredits} free-entry credit{inviteStats.availableCredits !== 1 ? 's' : ''} available
+                            </p>
+                        )}
+
+                        <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                            Share this link. New members get the WhatsApp invite only after they RSVP — every install counts toward your captain status.
+                        </p>
+                    </div>
+                </div>
+            )}
+
+            {/* ── Community Invite URL Modal (OWNER/ADMIN) ── */}
+            {showInviteUrlModal && (
+                <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-[100] px-4">
+                    <div
+                        className="w-full max-w-md rounded-3xl overflow-hidden shadow-2xl"
+                        style={{ backgroundColor: isDark ? '#0e0a13' : 'var(--bg-surface)', color: 'var(--text-primary)' }}
+                    >
+                        <div className="p-6 space-y-4">
+                            <div className="flex items-center justify-between">
+                                <h3 className="text-lg font-bold">WhatsApp Community Link</h3>
+                                <button onClick={() => setShowInviteUrlModal(false)}>
+                                    <X className="w-5 h-5" style={{ color: 'var(--text-muted)' }} />
+                                </button>
+                            </div>
+                            <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                                Members can only see this link after they RSVP to their first huddle — preventing WhatsApp bypassing the app install.
+                            </p>
+                            <input
+                                type="url"
+                                value={inviteUrlDraft}
+                                onChange={e => setInviteUrlDraft(e.target.value)}
+                                placeholder="https://chat.whatsapp.com/..."
+                                className="w-full px-4 py-3 rounded-xl text-sm outline-none"
+                                style={{
+                                    backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)',
+                                    color: 'var(--text-primary)',
+                                    border: '1px solid var(--badge-border)',
+                                }}
+                            />
+                            <div className="flex gap-3">
+                                <button
+                                    onClick={() => setShowInviteUrlModal(false)}
+                                    className="flex-1 py-3 rounded-2xl text-sm font-medium"
+                                    style={{ backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)', color: 'var(--text-muted)' }}
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    onClick={() => inviteUrlMutation.mutate(inviteUrlDraft.trim() || null)}
+                                    disabled={inviteUrlMutation.isPending}
+                                    className="flex-1 py-3 rounded-2xl text-sm font-semibold"
+                                    style={{ backgroundColor: '#25D166', color: '#fff' }}
+                                >
+                                    {inviteUrlMutation.isPending ? 'Saving...' : 'Save'}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {/* ── Create Huddle Modal ── */}
             <CreateHuddleModal

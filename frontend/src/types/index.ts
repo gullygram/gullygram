@@ -74,6 +74,8 @@ export interface ProfileResponse {
     lastSeenAt?: string;
     interests: Interest[];
     postCount?: number;
+    karmaScore?: number;
+    streakCount?: number;
 }
 
 // Request Types

@@ -10,8 +10,6 @@ interface Props {
   onClose: () => void;
 }
 
-const REFRESH_MS = 15 * 60 * 1000; // 15 minutes
-
 export const HuddleQRScreen: React.FC<Props> = ({
   huddleId, huddleTitle, circleName, locationName, onClose,
 }) => {
@@ -19,58 +17,88 @@ export const HuddleQRScreen: React.FC<Props> = ({
   const [qr, setQr] = useState<QRResponse | null>(null);
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [error, setError] = useState('');
-  const refreshTimer = useRef<ReturnType<typeof setTimeout>>();
-  const countdownTimer = useRef<ReturnType<typeof setInterval>>();
-  const pollTimer = useRef<ReturnType<typeof setInterval>>();
+  const [refreshing, setRefreshing] = useState(false);
+  const [copied, setCopied] = useState(false);
 
-  const loadQR = useCallback(async () => {
+  const copyToken = async () => {
+    if (!qr?.token) return;
     try {
-      const data = await checkinService.generateQR(huddleId);
-      setQr(data);
-      const expires = new Date(data.expiresAt).getTime();
-      setSecondsLeft(Math.max(0, Math.floor((expires - Date.now()) / 1000)));
-      if (canvasRef.current) {
-        await QRCode.toCanvas(canvasRef.current, data.token, {
-          width: 220,
-          margin: 1,
-          color: { dark: '#111111', light: '#ffffff' },
-        });
-      }
+      await navigator.clipboard.writeText(qr.token);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
     } catch {
-      setError('Could not load QR. Are you the circle owner?');
+      // Fallback for older browsers
+      const ta = document.createElement('textarea');
+      ta.value = qr.token;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
     }
-  }, [huddleId]);
+  };
+
+  const renderQRCanvas = useCallback(async (token: string) => {
+    if (!canvasRef.current) return;
+    await QRCode.toCanvas(canvasRef.current, token, {
+      width: 220,
+      margin: 1,
+      color: { dark: '#111111', light: '#ffffff' },
+    });
+  }, []);
+
+  const loadQR = useCallback(async (force = false) => {
+    setError('');
+    if (force) setRefreshing(true);
+    try {
+      const data = await checkinService.generateQR(huddleId, force);
+      setQr(data);
+      await renderQRCanvas(data.token);
+    } catch {
+      setError('Could not load QR. Are you the huddle creator or circle owner?');
+    } finally {
+      if (force) setRefreshing(false);
+    }
+  }, [huddleId, renderQRCanvas]);
 
   const pollStatus = useCallback(async () => {
     try {
       const data = await checkinService.getCheckinStatus(huddleId);
-      setQr(data);
+      setQr(prev => ({ ...data, token: prev?.token ?? data.token }));
     } catch { /* ignore */ }
   }, [huddleId]);
 
+  // Initial load + count poll
   useEffect(() => {
-    loadQR();
-
-    // Refresh QR every 15 min
-    refreshTimer.current = setInterval(loadQR, REFRESH_MS);
-
-    // Poll check-in count every 10s
-    pollTimer.current = setInterval(pollStatus, 10_000);
-
-    return () => {
-      clearInterval(refreshTimer.current);
-      clearInterval(countdownTimer.current);
-      clearInterval(pollTimer.current);
-    };
+    loadQR(false);
+    const pollId = setInterval(pollStatus, 10_000);
+    return () => clearInterval(pollId);
   }, [loadQR, pollStatus]);
 
-  // Countdown tick
+  // Countdown derived from expiresAt — ticks every second, auto-rotates on expiry
   useEffect(() => {
-    countdownTimer.current = setInterval(() => {
-      setSecondsLeft(s => (s > 0 ? s - 1 : 0));
-    }, 1000);
-    return () => clearInterval(countdownTimer.current);
-  }, []);
+    if (!qr?.expiresAt) return;
+    const expires = new Date(qr.expiresAt).getTime();
+
+    const tick = () => {
+      const left = Math.max(0, Math.floor((expires - Date.now()) / 1000));
+      setSecondsLeft(left);
+      if (left === 0) {
+        // Token expired — auto-refresh
+        loadQR(true);
+      }
+    };
+
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, [qr?.expiresAt, loadQR]);
+
+  // Re-render canvas if token changes (e.g., after force refresh)
+  useEffect(() => {
+    if (qr?.token) renderQRCanvas(qr.token);
+  }, [qr?.token, renderQRCanvas]);
 
   const formatTime = (s: number) => {
     const m = String(Math.floor(s / 60)).padStart(2, '0');
@@ -171,7 +199,7 @@ export const HuddleQRScreen: React.FC<Props> = ({
         )}
 
         {/* Countdown */}
-        <div style={{ marginTop: 16, marginBottom: 20 }}>
+        <div style={{ marginTop: 16, marginBottom: 12 }}>
           <div style={{
             fontFamily: "'Bebas Neue', sans-serif",
             fontSize: 34, color: secondsLeft < 60 ? '#ef4444' : '#fc4c02', lineHeight: 1,
@@ -180,6 +208,34 @@ export const HuddleQRScreen: React.FC<Props> = ({
             QR refreshes in
           </div>
         </div>
+
+        {/* Token + Copy (fallback for cameras that don't decode) */}
+        {qr?.token && (
+          <div style={{
+            marginBottom: 18,
+            display: 'inline-flex', alignItems: 'center', gap: 8,
+            background: 'rgba(255,255,255,0.05)',
+            border: '1px solid rgba(255,255,255,0.1)',
+            borderRadius: 10, padding: '8px 12px',
+            maxWidth: '90%',
+          }}>
+            <span style={{
+              color: 'rgba(255,255,255,0.5)', fontSize: 11, fontWeight: 600,
+              fontFamily: 'monospace', letterSpacing: 0.3,
+              overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+              maxWidth: 160,
+            }}>{qr.token}</span>
+            <button onClick={copyToken} style={{
+              background: copied ? 'rgba(39,174,96,0.2)' : 'rgba(252,76,2,0.15)',
+              border: `1px solid ${copied ? 'rgba(39,174,96,0.4)' : 'rgba(252,76,2,0.3)'}`,
+              borderRadius: 8, padding: '4px 10px',
+              color: copied ? '#27ae60' : '#fc4c02',
+              fontSize: 11, fontWeight: 700, cursor: 'pointer',
+            }}>
+              {copied ? '✓ Copied' : '📋 Copy'}
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Check-in count */}
@@ -229,15 +285,17 @@ export const HuddleQRScreen: React.FC<Props> = ({
         }}>↻</button>
       </div>
 
-      <button onClick={loadQR} style={{
+      <button onClick={() => loadQR(true)} disabled={refreshing} style={{
         margin: '0 20px',
         background: 'rgba(255,255,255,0.04)',
         border: '1px solid rgba(255,255,255,0.08)',
         borderRadius: 14, color: 'rgba(255,255,255,0.4)',
         fontFamily: "'DM Sans', sans-serif",
-        fontSize: 13, fontWeight: 600, padding: 13, cursor: 'pointer',
+        fontSize: 13, fontWeight: 600, padding: 13,
+        cursor: refreshing ? 'not-allowed' : 'pointer',
+        opacity: refreshing ? 0.5 : 1,
       }}>
-        ⟳ &nbsp; Refresh QR manually
+        {refreshing ? '⟳  Refreshing...' : '⟳  Refresh QR manually'}
       </button>
     </div>
   );

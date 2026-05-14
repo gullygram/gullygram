@@ -46,6 +46,7 @@ public class HuddleService {
     private final NotificationService notificationService;
     private final UserProfileRepository userProfileRepository;
     private final PushNotificationService pushNotificationService;
+    private final StreakService streakService;
 
     @Transactional
     public HuddleResponse createHuddle(UUID userId, CreateHuddleRequest request) {
@@ -64,11 +65,36 @@ public class HuddleService {
         if (request.getCircleId() != null) {
             circle = circleRepository.findById(request.getCircleId())
                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Circle not found"));
+
+            // Only operators (OWNER or ADMIN) can schedule a huddle for a circle.
+            // Plain MEMBERs RSVP and check in; the OWNER may delegate operational
+            // duties by promoting trusted members to ADMIN. This matches the
+            // edit/cancel gate so the create/edit lifecycle stays consistent.
+            boolean creatorIsOperator = circleMemberRepository
+                    .findByCircleIdAndUserId(circle.getId(), creator.getId())
+                    .map(m -> isOperatorRole(m.getRole()))
+                    .orElse(false);
+            if (!creatorIsOperator) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                        "Only the circle owner or an admin can schedule a huddle for this circle");
+            }
+        }
+
+        // Resolve optional per-huddle host. Must be a member of the circle
+        // (when the huddle belongs to a circle) — prevents promoting outsiders.
+        User host = null;
+        if (request.getHostUserId() != null) {
+            host = userRepository.findById(request.getHostUserId())
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Host user not found"));
+            if (circle != null && !circleMemberRepository.existsByCircleIdAndUserId(circle.getId(), host.getId())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Host must be a member of the circle");
+            }
         }
 
         Huddle huddle = Huddle.builder()
                 .creator(creator)
                 .circle(circle)
+                .host(host)
                 .title(request.getTitle())
                 .description(request.getDescription())
                 .lat(request.getLat())
@@ -148,19 +174,28 @@ public class HuddleService {
         return convertToResponse(huddle, currentUserId, huddle.getLat(), huddle.getLon());
     }
 
+    /** All huddles for a circle (any status), newest first — for the circle's huddle history. */
+    @Transactional(readOnly = true)
+    public List<HuddleResponse> getCircleHuddles(UUID circleId, UUID currentUserId) {
+        return huddleRepository.findByCircleId(circleId).stream()
+                .map(h -> convertToResponse(h, currentUserId, h.getLat(), h.getLon()))
+                .collect(Collectors.toList());
+    }
+
     @Transactional
     public HuddleResponse updateHuddle(UUID huddleId, UUID userId, com.gullygram.backend.dto.request.UpdateHuddleRequest request) {
         Huddle huddle = huddleRepository.findById(huddleId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Huddle not found"));
 
         boolean isCreator = huddle.getCreator().getId().equals(userId);
-        boolean isCircleOwner = huddle.getCircle() != null &&
+        boolean isHost = huddle.getHost() != null && huddle.getHost().getId().equals(userId);
+        boolean isCircleOperator = huddle.getCircle() != null &&
                 circleMemberRepository.findByCircleIdAndUserId(huddle.getCircle().getId(), userId)
-                        .map(m -> m.getRole() == com.gullygram.backend.entity.CircleMember.CircleRole.OWNER)
+                        .map(m -> isOperatorRole(m.getRole()))
                         .orElse(false);
 
-        if (!isCreator && !isCircleOwner) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the huddle creator or circle owner can edit this huddle");
+        if (!isCreator && !isHost && !isCircleOperator) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the huddle creator, host, or a circle owner/admin can edit this huddle");
         }
 
         if (huddle.getStatus() != Huddle.HuddleStatus.OPEN) {
@@ -275,6 +310,11 @@ public class HuddleService {
                         }
                 );
                 
+        // RSVP counts as a streak-qualifying action. Swallow failures — streak
+        // is a nice-to-have and must never break the primary join flow.
+        try { streakService.tick(userId); }
+        catch (Exception e) { log.warn("Streak tick failed for user {} on join: {}", userId, e.getMessage()); }
+
         // Check if we hit capacity AFTER this join
         long newCount = huddleParticipantRepository.countByHuddleIdAndStatus(huddleId, HuddleParticipant.ParticipantStatus.JOINED);
         if (newCount >= huddle.getMaxParticipants() && huddle.getStatus() == Huddle.HuddleStatus.OPEN) {
@@ -338,9 +378,12 @@ public class HuddleService {
 
         huddle.setStatus(Huddle.HuddleStatus.COMPLETED);
         huddleRepository.save(huddle);
-        
+
         // Trigger Karma Calculation
         karmaService.processHuddleCompletion(huddleId);
+
+        // After-action report notification (in-app + push)
+        notifyHuddleCompleted(huddle);
     }
 
     @Transactional
@@ -409,6 +452,10 @@ public class HuddleService {
                                 .filter(m -> m.getRole() == com.gullygram.backend.entity.CircleMember.CircleRole.OWNER)
                                 .map(m -> m.getUser().getId())
                                 .findFirst().orElse(null)
+                        : null)
+                .hostId(huddle.getHost() != null ? huddle.getHost().getId() : null)
+                .hostAlias(huddle.getHost() != null && huddle.getHost().getProfile() != null
+                        ? huddle.getHost().getProfile().getAlias()
                         : null)
                 .entryFee(huddle.getEntryFee())
                 .build();
@@ -506,15 +553,20 @@ public class HuddleService {
 
     @Transactional
     public com.gullygram.backend.dto.response.QRResponse generateQR(UUID huddleId, UUID userId) {
+        return generateQR(huddleId, userId, false);
+    }
+
+    @Transactional
+    public com.gullygram.backend.dto.response.QRResponse generateQR(UUID huddleId, UUID userId, boolean force) {
         Huddle huddle = huddleRepository.findById(huddleId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Huddle not found"));
 
-        if (!huddle.getCreator().getId().equals(userId)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the owner can generate the check-in QR");
+        if (!isHuddleAdmin(huddle, userId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the huddle creator or circle owner can generate the check-in QR");
         }
 
         LocalDateTime now = LocalDateTime.now();
-        if (huddle.getQrToken() != null && huddle.getQrExpiresAt() != null && huddle.getQrExpiresAt().isAfter(now)) {
+        if (!force && huddle.getQrToken() != null && huddle.getQrExpiresAt() != null && huddle.getQrExpiresAt().isAfter(now)) {
             return buildQRResponse(huddle);
         }
 
@@ -536,9 +588,6 @@ public class HuddleService {
         if (huddle.getQrExpiresAt() == null || huddle.getQrExpiresAt().isBefore(now)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "QR code has expired — ask the owner to refresh");
         }
-        if (now.isBefore(huddle.getStartTime().minusHours(2))) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Check-in opens 2 hours before the huddle starts");
-        }
 
         HuddleParticipant participant = huddleParticipantRepository
                 .findByHuddleIdAndUserId(huddleId, userId)
@@ -550,11 +599,14 @@ public class HuddleService {
 
         if (Boolean.TRUE.equals(participant.getCheckedIn())) {
             long total = huddleParticipantRepository.countByHuddleIdAndCheckedInTrue(huddleId);
+            int currentStreak = userRepository.findById(userId)
+                    .map(u -> u.getStreakCount() == null ? 0 : u.getStreakCount())
+                    .orElse(0);
             return com.gullygram.backend.dto.response.CheckInResponse.builder()
                     .arrivalPosition((int) total)
                     .totalCheckedIn((int) total)
                     .checkedInAt(participant.getCheckedInAt())
-                    .streakDays(1)
+                    .streakDays(currentStreak)
                     .build();
         }
 
@@ -562,13 +614,19 @@ public class HuddleService {
         participant.setCheckedInAt(now);
         huddleParticipantRepository.save(participant);
 
+        // Check-in is the strongest streak-qualifying action (it proves the
+        // user physically attended). Failures don't block the response.
+        int streakAfter = 1;
+        try { streakAfter = streakService.tick(userId); }
+        catch (Exception e) { log.warn("Streak tick failed for user {} on check-in: {}", userId, e.getMessage()); }
+
         long checkedInCount = huddleParticipantRepository.countByHuddleIdAndCheckedInTrue(huddleId);
 
         return com.gullygram.backend.dto.response.CheckInResponse.builder()
                 .arrivalPosition((int) checkedInCount)
                 .totalCheckedIn((int) checkedInCount)
                 .checkedInAt(now)
-                .streakDays(1)
+                .streakDays(streakAfter)
                 .build();
     }
 
@@ -576,11 +634,31 @@ public class HuddleService {
         Huddle huddle = huddleRepository.findById(huddleId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Huddle not found"));
 
-        if (!huddle.getCreator().getId().equals(userId)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the owner can view check-in status");
+        if (!isHuddleAdmin(huddle, userId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the huddle creator or circle owner can view check-in status");
         }
 
         return buildQRResponse(huddle);
+    }
+
+    private boolean isHuddleAdmin(Huddle huddle, UUID userId) {
+        if (huddle.getCreator().getId().equals(userId)) return true;
+        if (huddle.getHost() != null && huddle.getHost().getId().equals(userId)) return true;
+        if (huddle.getCircle() == null) return false;
+        return circleMemberRepository.findByCircleId(huddle.getCircle().getId()).stream()
+                .anyMatch(m -> m.getUser().getId().equals(userId)
+                        && isOperatorRole(m.getRole()));
+    }
+
+    /**
+     * Roles that grant operational rights on circle huddles (edit, QR generation,
+     * recap recipient, etc). OWNER and ADMIN are treated identically here so
+     * absentee owners can hand off day-to-day management without losing
+     * founder status.
+     */
+    private static boolean isOperatorRole(com.gullygram.backend.entity.CircleMember.CircleRole role) {
+        return role == com.gullygram.backend.entity.CircleMember.CircleRole.OWNER
+                || role == com.gullygram.backend.entity.CircleMember.CircleRole.ADMIN;
     }
 
     private com.gullygram.backend.dto.response.QRResponse buildQRResponse(Huddle huddle) {
@@ -592,5 +670,149 @@ public class HuddleService {
                 .checkedInCount((int) checkedIn)
                 .totalParticipants((int) total)
                 .build();
+    }
+
+    // ── AFTER-ACTION REPORT ──
+
+    @Transactional(readOnly = true)
+    public com.gullygram.backend.dto.response.HuddleReportResponse getHuddleReport(UUID huddleId, UUID userId) {
+        Huddle huddle = huddleRepository.findById(huddleId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Huddle not found"));
+
+        if (huddle.getStatus() != Huddle.HuddleStatus.COMPLETED) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Report is available after the huddle ends");
+        }
+
+        boolean viewerIsAdmin = isHuddleAdmin(huddle, userId);
+
+        List<HuddleParticipant> joined = huddleParticipantRepository.findByHuddleId(huddleId).stream()
+                .filter(p -> p.getStatus() == HuddleParticipant.ParticipantStatus.JOINED)
+                .collect(Collectors.toList());
+
+        List<HuddleParticipant> checkedIn = joined.stream()
+                .filter(p -> Boolean.TRUE.equals(p.getCheckedIn()))
+                .sorted(java.util.Comparator.comparing(
+                        HuddleParticipant::getCheckedInAt,
+                        java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder())))
+                .collect(Collectors.toList());
+
+        List<com.gullygram.backend.dto.response.HuddleReportResponse.Attendee> attendees =
+                new java.util.ArrayList<>();
+        for (int i = 0; i < checkedIn.size(); i++) {
+            attendees.add(toAttendee(checkedIn.get(i), i + 1));
+        }
+
+        java.util.Set<UUID> checkedInUserIds = checkedIn.stream()
+                .map(p -> p.getUser().getId())
+                .collect(Collectors.toSet());
+
+        List<com.gullygram.backend.dto.response.HuddleReportResponse.Attendee> noShows;
+        if (viewerIsAdmin) {
+            noShows = joined.stream()
+                    .filter(p -> !checkedInUserIds.contains(p.getUser().getId()))
+                    .map(p -> toAttendee(p, null))
+                    .collect(Collectors.toList());
+        } else {
+            noShows = java.util.Collections.emptyList();
+        }
+
+        boolean viewerCheckedIn = false;
+        Integer viewerArrivalPosition = null;
+        for (int i = 0; i < checkedIn.size(); i++) {
+            if (checkedIn.get(i).getUser().getId().equals(userId)) {
+                viewerCheckedIn = true;
+                viewerArrivalPosition = i + 1;
+                break;
+            }
+        }
+
+        int totalJoined = joined.size();
+        int totalCheckedIn = checkedIn.size();
+        int attendanceRatePercent = totalJoined == 0 ? 0
+                : (int) Math.round(100.0 * totalCheckedIn / totalJoined);
+
+        return com.gullygram.backend.dto.response.HuddleReportResponse.builder()
+                .huddleId(huddle.getId())
+                .title(huddle.getTitle())
+                .circleName(huddle.getCircle() != null ? huddle.getCircle().getName() : null)
+                .locationName(huddle.getLocationName())
+                .startTime(huddle.getStartTime())
+                .endTime(huddle.getEndTime())
+                .totalJoined(totalJoined)
+                .totalCheckedIn(totalCheckedIn)
+                .attendanceRatePercent(attendanceRatePercent)
+                .attendees(attendees)
+                .noShows(noShows)
+                .viewerIsAdmin(viewerIsAdmin)
+                .viewerCheckedIn(viewerCheckedIn)
+                .viewerArrivalPosition(viewerArrivalPosition)
+                .streakDays(1)
+                .karmaAwarded(null)
+                .build();
+    }
+
+    private com.gullygram.backend.dto.response.HuddleReportResponse.Attendee toAttendee(
+            HuddleParticipant p, Integer arrivalPosition) {
+        UserProfile profile = p.getUser().getProfile();
+        return com.gullygram.backend.dto.response.HuddleReportResponse.Attendee.builder()
+                .userId(p.getUser().getId())
+                .alias(profile != null ? profile.getAlias() : "Unknown")
+                .avatarUrl(profile != null ? profile.getAvatarUrlAlias() : null)
+                .checkedInAt(p.getCheckedInAt())
+                .arrivalPosition(arrivalPosition)
+                .build();
+    }
+
+    /**
+     * Sends the "huddle ended — your report is ready" notification (in-app + push, via
+     * {@link NotificationService#createNotification}) to the creator and every JOINED
+     * participant. Idempotency across re-runs is not enforced — call once per completion.
+     */
+    @Transactional
+    public void notifyHuddleCompleted(Huddle huddle) {
+        UUID creatorId = huddle.getCreator().getId();
+        String title = huddle.getTitle();
+
+        java.util.LinkedHashSet<UUID> recipients = new java.util.LinkedHashSet<>();
+        recipients.add(creatorId);
+        // The per-huddle host (if set, distinct from creator) is the operational
+        // owner of this huddle and must receive the after-action report.
+        if (huddle.getHost() != null) {
+            recipients.add(huddle.getHost().getId());
+        }
+        // Circle owners AND admins both manage the circle's operational life,
+        // so both receive the recap. Absentee-owner / co-host scenario relies
+        // on this so the active manager is never left out.
+        if (huddle.getCircle() != null) {
+            circleMemberRepository.findByCircleId(huddle.getCircle().getId()).stream()
+                    .filter(m -> isOperatorRole(m.getRole()))
+                    .map(m -> m.getUser().getId())
+                    .forEach(recipients::add);
+        }
+        huddleParticipantRepository.findByHuddleId(huddle.getId()).stream()
+                .filter(p -> p.getStatus() == HuddleParticipant.ParticipantStatus.JOINED)
+                .map(p -> p.getUser().getId())
+                .forEach(recipients::add);
+
+        for (UUID uid : recipients) {
+            String message = uid.equals(creatorId)
+                    ? "Your huddle report is ready: \"" + title + "\""
+                    : "\"" + title + "\" wrapped up — see who showed up";
+            try {
+                notificationService.createNotification(
+                        uid,
+                        Notification.NotificationType.HUDDLE_ENDED,
+                        null,
+                        "Huddle",
+                        huddle.getId(),
+                        message
+                );
+            } catch (Exception e) {
+                log.warn("Failed to send HUDDLE_ENDED notification to {} for huddle {}: {}",
+                        uid, huddle.getId(), e.getMessage());
+            }
+        }
+        log.info("Sent HUDDLE_ENDED notifications for huddle {} to {} recipient(s)",
+                huddle.getId(), recipients.size());
     }
 }

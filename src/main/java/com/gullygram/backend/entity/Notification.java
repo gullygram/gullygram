@@ -59,6 +59,7 @@ public class Notification {
         NEW_MESSAGE,
         HUDDLE_NEARBY,
         HUDDLE_CREATED,
-        HUDDLE_UPDATE
+        HUDDLE_UPDATE,
+        HUDDLE_ENDED
     }
 }

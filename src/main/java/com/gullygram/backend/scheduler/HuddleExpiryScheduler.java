@@ -2,6 +2,7 @@ package com.gullygram.backend.scheduler;
 
 import com.gullygram.backend.entity.Huddle;
 import com.gullygram.backend.repository.HuddleRepository;
+import com.gullygram.backend.service.HuddleService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -22,6 +23,7 @@ import java.util.List;
 public class HuddleExpiryScheduler {
 
     private final HuddleRepository huddleRepository;
+    private final HuddleService huddleService;
 
     @Scheduled(fixedDelay = 5 * 60 * 1000) // every 5 minutes
     @Transactional
@@ -35,5 +37,14 @@ public class HuddleExpiryScheduler {
             log.debug("  → Auto-closed huddle '{}' (id={})", huddle.getTitle(), huddle.getId());
         }
         huddleRepository.saveAll(expired);
+
+        // Send after-action report notifications for each huddle just closed
+        for (Huddle huddle : expired) {
+            try {
+                huddleService.notifyHuddleCompleted(huddle);
+            } catch (Exception e) {
+                log.warn("Failed to notify completion for huddle {}: {}", huddle.getId(), e.getMessage());
+            }
+        }
     }
 }

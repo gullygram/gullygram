@@ -14,6 +14,7 @@ export interface Circle {
     memberCount?: number;
     isMember?: boolean;
     userRole?: string; // 'OWNER' | 'ADMIN' | 'MEMBER'
+    communityInviteUrl?: string; // only present after first RSVP
 }
 
 export interface CircleMember {
