@@ -1017,5 +1017,172 @@ public class HuddleIntegrationTest {
                 .andExpect(jsonPath("$[0].title", is("Future Huddle")))
                 .andExpect(jsonPath("$[1].title", is("Past Huddle")));
     }
+
+    // ============================================================
+    // A1 + A2 — ADMIN role + per-huddle host (co-host model)
+    // ============================================================
+
+    /** Builds a circle with creator=OWNER and the given users in the given roles. */
+    private com.gullygram.backend.entity.Circle circleWith(
+            String name,
+            User owner,
+            java.util.Map<User, com.gullygram.backend.entity.CircleMember.CircleRole> extras) {
+        com.gullygram.backend.entity.Circle circle = circleRepository.save(
+                com.gullygram.backend.entity.Circle.builder()
+                        .name(name + " " + UUID.randomUUID())
+                        .description("test")
+                        .isPublic(true)
+                        .pricePerMonth(java.math.BigDecimal.ZERO)
+                        .lat(12.9716).lon(77.5946)
+                        .createdBy(owner)
+                        .build());
+        circleMemberRepository.save(com.gullygram.backend.entity.CircleMember.builder()
+                .circle(circle).user(owner)
+                .role(com.gullygram.backend.entity.CircleMember.CircleRole.OWNER)
+                .subscriptionStatus(com.gullygram.backend.entity.CircleMember.SubscriptionStatus.ACTIVE)
+                .build());
+        for (var e : extras.entrySet()) {
+            circleMemberRepository.save(com.gullygram.backend.entity.CircleMember.builder()
+                    .circle(circle).user(e.getKey()).role(e.getValue())
+                    .subscriptionStatus(com.gullygram.backend.entity.CircleMember.SubscriptionStatus.FREE)
+                    .build());
+        }
+        return circle;
+    }
+
+    private com.gullygram.backend.dto.request.UpdateHuddleRequest validUpdate(String title) {
+        com.gullygram.backend.dto.request.UpdateHuddleRequest r = new com.gullygram.backend.dto.request.UpdateHuddleRequest();
+        r.setTitle(title);
+        r.setDescription("updated");
+        r.setLocationName("Updated Park");
+        r.setStartTime(LocalDateTime.now().plusHours(3));
+        r.setEndTime(LocalDateTime.now().plusHours(4));
+        r.setMaxParticipants(20);
+        r.setGenderFilter(Huddle.GenderFilter.EVERYONE);
+        return r;
+    }
+
+    /** A1: a circle ADMIN — not the creator, not the host — can edit any huddle in their circle. */
+    @Test
+    public void testUpdateHuddle_CircleAdmin_CanEditAnotherUsersHuddle() throws Exception {
+        // creator owns the circle, joiner is ADMIN, outsider is just a MEMBER
+        com.gullygram.backend.entity.Circle circle = circleWith("A1 Circle", creator, java.util.Map.of(
+                joiner, com.gullygram.backend.entity.CircleMember.CircleRole.ADMIN,
+                outsider, com.gullygram.backend.entity.CircleMember.CircleRole.MEMBER));
+
+        Huddle huddle = huddleRepository.save(Huddle.builder()
+                .creator(creator).title("Creator's Huddle").circle(circle)
+                .lat(12.9716).lon(77.5946).locationName("Park")
+                .startTime(LocalDateTime.now().plusHours(1)).endTime(LocalDateTime.now().plusHours(2))
+                .status(Huddle.HuddleStatus.OPEN).maxParticipants(10).genderFilter(Huddle.GenderFilter.EVERYONE)
+                .build());
+
+        mockUser(joiner); // ADMIN, not creator, not host
+
+        mockMvc.perform(put("/api/huddles/" + huddle.getId())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(validUpdate("Edited by ADMIN"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title", is("Edited by ADMIN")));
+    }
+
+    /** A2: the per-huddle host can edit even though they're a plain MEMBER on the circle. */
+    @Test
+    public void testUpdateHuddle_Host_CanEditEvenIfPlainMember() throws Exception {
+        com.gullygram.backend.entity.Circle circle = circleWith("A2 Circle", creator, java.util.Map.of(
+                joiner, com.gullygram.backend.entity.CircleMember.CircleRole.MEMBER));
+
+        // joiner is the host on this huddle
+        Huddle huddle = huddleRepository.save(Huddle.builder()
+                .creator(creator).host(joiner).title("Host Huddle").circle(circle)
+                .lat(12.9716).lon(77.5946).locationName("Park")
+                .startTime(LocalDateTime.now().plusHours(1)).endTime(LocalDateTime.now().plusHours(2))
+                .status(Huddle.HuddleStatus.OPEN).maxParticipants(10).genderFilter(Huddle.GenderFilter.EVERYONE)
+                .build());
+
+        mockUser(joiner); // host, plain MEMBER on the circle
+
+        mockMvc.perform(put("/api/huddles/" + huddle.getId())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(validUpdate("Edited by Host"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title", is("Edited by Host")));
+    }
+
+    /** Plain MEMBER who is neither creator nor host gets 403. */
+    @Test
+    public void testUpdateHuddle_PlainMember_Forbidden() throws Exception {
+        com.gullygram.backend.entity.Circle circle = circleWith("A1 Member Guard", creator, java.util.Map.of(
+                outsider, com.gullygram.backend.entity.CircleMember.CircleRole.MEMBER));
+
+        Huddle huddle = huddleRepository.save(Huddle.builder()
+                .creator(creator).title("Creator's Huddle").circle(circle)
+                .lat(12.9716).lon(77.5946).locationName("Park")
+                .startTime(LocalDateTime.now().plusHours(1)).endTime(LocalDateTime.now().plusHours(2))
+                .status(Huddle.HuddleStatus.OPEN).maxParticipants(10).genderFilter(Huddle.GenderFilter.EVERYONE)
+                .build());
+
+        mockUser(outsider); // plain MEMBER, not creator, not host, not ADMIN
+
+        mockMvc.perform(put("/api/huddles/" + huddle.getId())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(validUpdate("Hacked Title"))))
+                .andExpect(status().isForbidden());
+    }
+
+    /** A2 validation: hostUserId pointing at a non-circle-member → 400. */
+    @Test
+    public void testCreateHuddle_HostUserIdMustBeCircleMember() throws Exception {
+        // creator owns the circle; outsider is NOT a member
+        com.gullygram.backend.entity.Circle circle = circleWith("A2 Host Guard", creator, java.util.Map.of());
+
+        mockUser(creator);
+
+        CreateHuddleRequest request = new CreateHuddleRequest();
+        request.setTitle("Saturday Run");
+        request.setDescription("First open weekend");
+        request.setLat(12.9716);
+        request.setLon(77.5946);
+        request.setLocationName("Cubbon Park");
+        request.setStartTime(LocalDateTime.now().plusHours(2));
+        request.setEndTime(LocalDateTime.now().plusHours(4));
+        request.setMaxParticipants(10);
+        request.setGenderFilter(Huddle.GenderFilter.EVERYONE);
+        request.setCircleId(circle.getId());
+        request.setHostUserId(outsider.getId()); // outsider is not a circle member
+
+        mockMvc.perform(post("/api/huddles")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest());
+    }
+
+    /** A2 happy path: creating with hostUserId of a valid circle member → 200 + host echoed in response. */
+    @Test
+    public void testCreateHuddle_WithValidHostUserId_PersistsHost() throws Exception {
+        com.gullygram.backend.entity.Circle circle = circleWith("A2 Host Happy", creator, java.util.Map.of(
+                joiner, com.gullygram.backend.entity.CircleMember.CircleRole.MEMBER));
+
+        mockUser(creator);
+
+        CreateHuddleRequest request = new CreateHuddleRequest();
+        request.setTitle("Saturday Run");
+        request.setDescription("Solemate weekly");
+        request.setLat(12.9716);
+        request.setLon(77.5946);
+        request.setLocationName("Cubbon Park");
+        request.setStartTime(LocalDateTime.now().plusHours(2));
+        request.setEndTime(LocalDateTime.now().plusHours(4));
+        request.setMaxParticipants(10);
+        request.setGenderFilter(Huddle.GenderFilter.EVERYONE);
+        request.setCircleId(circle.getId());
+        request.setHostUserId(joiner.getId());
+
+        mockMvc.perform(post("/api/huddles")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.hostId", is(joiner.getId().toString())));
+    }
 }
 
