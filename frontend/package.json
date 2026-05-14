@@ -26,6 +26,7 @@
     "axios": "^1.6.7",
     "clsx": "^2.1.0",
     "date-fns": "^3.6.0",
+    "firebase": "^12.13.0",
     "leaflet": "^1.9.4",
     "lucide-react": "^0.323.0",
     "moment": "^2.30.1",

@@ -19,4 +19,9 @@ public class AuthResponse {
     private UUID userId;
     private String alias;
     private boolean profileComplete;
+    @Builder.Default
+    private boolean emailVerified = false;
+    // When true, accessToken is absent — frontend must submit OTP to /api/auth/login/verify-otp
+    @Builder.Default
+    private boolean otpRequired = false;
 }

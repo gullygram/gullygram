@@ -1,12 +1,16 @@
 package com.gullygram.backend.service;
 
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseToken;
 import com.gullygram.backend.dto.request.*;
 import com.gullygram.backend.dto.response.AuthResponse;
+import com.gullygram.backend.entity.LoginOtp;
 import com.gullygram.backend.entity.OtpVerification;
 import com.gullygram.backend.entity.User;
 import com.gullygram.backend.entity.UserProfile;
 import com.gullygram.backend.exception.BadRequestException;
 import com.gullygram.backend.exception.UnauthorizedException;
+import com.gullygram.backend.repository.LoginOtpRepository;
 import com.gullygram.backend.repository.OtpVerificationRepository;
 import com.gullygram.backend.repository.UserProfileRepository;
 import com.gullygram.backend.repository.UserRepository;
@@ -21,6 +25,7 @@ import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
 import java.util.Random;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -30,8 +35,10 @@ public class AuthService {
     private final UserRepository userRepository;
     private final UserProfileRepository userProfileRepository;
     private final OtpVerificationRepository otpVerificationRepository;
+    private final LoginOtpRepository loginOtpRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
+    private final EmailService emailService;
 
     @Value("${app.otp.expiration-minutes}")
     private int otpExpirationMinutes;
@@ -39,13 +46,17 @@ public class AuthService {
     @Value("${app.otp.length}")
     private int otpLength;
 
+    @Value("${app.email.verification-expiry-hours:24}")
+    private int verificationExpiryHours;
+
+    @Value("${app.email.reset-expiry-minutes:15}")
+    private int resetExpiryMinutes;
+
     @Transactional
     public AuthResponse signup(SignupRequest request) {
-        // Normalize inputs
         String email = StringUtils.hasText(request.getEmail()) ? request.getEmail().trim().toLowerCase() : null;
         String phone = StringUtils.hasText(request.getPhone()) ? request.getPhone().trim() : null;
 
-        // Validate input
         if (email == null && phone == null) {
             throw new BadRequestException("Either email or phone is required");
         }
@@ -54,7 +65,6 @@ public class AuthService {
             throw new BadRequestException("Password is required for signup");
         }
 
-        // Check if user already exists
         if (email != null && userRepository.existsByEmail(email)) {
             throw new BadRequestException("Email already registered");
         }
@@ -67,24 +77,30 @@ public class AuthService {
             throw new BadRequestException("Alias already taken");
         }
 
-        // Create user
+        String verificationToken = email != null ? UUID.randomUUID().toString() : null;
+        LocalDateTime verificationExpiresAt = email != null
+            ? LocalDateTime.now().plusHours(verificationExpiryHours)
+            : null;
+
         User user = User.builder()
             .email(email)
             .phone(phone)
             .passwordHash(passwordEncoder.encode(request.getPassword()))
             .status(User.UserStatus.ACTIVE)
-            .karmaScore(100) // Explicitly set default karma score
+            .karmaScore(100)
             .accountType(
-                "COMPANY".equalsIgnoreCase(request.getAccountType()) 
-                ? User.AccountType.COMPANY 
+                "COMPANY".equalsIgnoreCase(request.getAccountType())
+                ? User.AccountType.COMPANY
                 : User.AccountType.INDIVIDUAL
             )
             .marketingCategory(request.getMarketingCategory())
+            .emailVerified(email == null)
+            .emailVerificationToken(verificationToken)
+            .emailVerificationExpiresAt(verificationExpiresAt)
             .build();
 
         user = userRepository.save(user);
 
-        // Create profile (matching week_1goal working implementation)
         UserProfile profile = UserProfile.builder()
             .user(user)
             .alias(request.getAlias())
@@ -94,8 +110,14 @@ public class AuthService {
 
         userProfileRepository.save(profile);
 
+        if (email != null && verificationToken != null) {
+            try {
+                emailService.sendVerificationEmail(email, verificationToken);
+            } catch (Exception e) {
+                log.error("Verification email failed for {}, user can resend later", email, e);
+            }
+        }
 
-        // Generate JWT
         String token = jwtUtil.generateToken(user.getId());
 
         return AuthResponse.builder()
@@ -103,53 +125,199 @@ public class AuthService {
             .userId(user.getId())
             .alias(profile.getAlias())
             .profileComplete(StringUtils.hasText(profile.getRealName()))
-            .build();
-    }
-
-    public AuthResponse login(LoginRequest request) {
-        // Normalize inputs
-        String email = StringUtils.hasText(request.getEmail()) ? request.getEmail().trim().toLowerCase() : null;
-        String phone = StringUtils.hasText(request.getPhone()) ? request.getPhone().trim() : null;
-
-        // Validate input
-        if (email == null && phone == null) {
-            throw new BadRequestException("Either email or phone is required");
-        }
-
-        // Find user
-        User user = null;
-        if (email != null) {
-            user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new UnauthorizedException("Invalid credentials"));
-        } else if (phone != null) {
-            user = userRepository.findByPhone(phone)
-                .orElseThrow(() -> new UnauthorizedException("Invalid credentials"));
-        }
-
-        // Verify password
-        if (user.getPasswordHash() == null || 
-            !passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
-            throw new UnauthorizedException("Invalid credentials");
-        }
-
-        // Get profile
-        UserProfile profile = userProfileRepository.findById(user.getId())
-            .orElseThrow(() -> new BadRequestException("Profile not found"));
-
-        // Generate JWT
-        String token = jwtUtil.generateToken(user.getId());
-
-        return AuthResponse.builder()
-            .accessToken(token)
-            .userId(user.getId())
-            .alias(profile.getAlias())
-            .profileComplete(StringUtils.hasText(profile.getRealName()))
+            .emailVerified(user.getEmailVerified())
             .build();
     }
 
     @Transactional
+    public void verifyEmail(String token) {
+        if (!StringUtils.hasText(token)) {
+            throw new BadRequestException("Verification token is required");
+        }
+
+        User user = userRepository.findByEmailVerificationToken(token)
+            .orElseThrow(() -> new BadRequestException("Invalid or expired verification link"));
+
+        if (Boolean.TRUE.equals(user.getEmailVerified())) {
+            return;
+        }
+
+        if (user.getEmailVerificationExpiresAt() == null
+                || user.getEmailVerificationExpiresAt().isBefore(LocalDateTime.now())) {
+            throw new BadRequestException("This verification link has expired. Please request a new one.");
+        }
+
+        user.setEmailVerified(true);
+        user.setEmailVerificationToken(null);
+        user.setEmailVerificationExpiresAt(null);
+        userRepository.save(user);
+
+        log.info("Email verified for user {}", user.getId());
+    }
+
+    @Transactional
+    public void resendVerificationEmail(String email) {
+        if (!StringUtils.hasText(email)) {
+            throw new BadRequestException("Email is required");
+        }
+
+        String normalizedEmail = email.trim().toLowerCase();
+        User user = userRepository.findByEmail(normalizedEmail)
+            .orElseThrow(() -> new BadRequestException("No account found with this email"));
+
+        if (Boolean.TRUE.equals(user.getEmailVerified())) {
+            throw new BadRequestException("This email is already verified");
+        }
+
+        String newToken = UUID.randomUUID().toString();
+        user.setEmailVerificationToken(newToken);
+        user.setEmailVerificationExpiresAt(LocalDateTime.now().plusHours(verificationExpiryHours));
+        userRepository.save(user);
+
+        emailService.sendVerificationEmail(normalizedEmail, newToken);
+    }
+
+    /**
+     * Step 1 of 2FA login: validate credentials, send OTP to email + SMS, return otpRequired=true.
+     */
+    @Transactional
+    public AuthResponse login(LoginRequest request) {
+        String email = StringUtils.hasText(request.getEmail()) ? request.getEmail().trim().toLowerCase() : null;
+        String phone = StringUtils.hasText(request.getPhone()) ? request.getPhone().trim() : null;
+
+        if (email == null && phone == null) {
+            throw new BadRequestException("Either email or phone is required");
+        }
+
+        User user;
+        if (email != null) {
+            user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new UnauthorizedException("Invalid credentials"));
+        } else {
+            user = userRepository.findByPhone(phone)
+                .orElseThrow(() -> new UnauthorizedException("Invalid credentials"));
+        }
+
+        if (user.getPasswordHash() == null ||
+            !passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
+            throw new UnauthorizedException("Invalid credentials");
+        }
+
+        // Rate limit: max 3 login OTPs per 5 minutes per user
+        LocalDateTime fiveMinutesAgo = LocalDateTime.now().minusMinutes(5);
+        if (loginOtpRepository.findByUserIdAndCreatedAtAfter(user.getId(), fiveMinutesAgo).size() >= 3) {
+            throw new BadRequestException("Too many OTP requests. Please try again in a few minutes.");
+        }
+
+        String otpCode = generateOtp();
+        LocalDateTime expiresAt = LocalDateTime.now().plusMinutes(otpExpirationMinutes);
+
+        loginOtpRepository.save(LoginOtp.builder()
+            .userId(user.getId())
+            .otpCode(otpCode)
+            .expiresAt(expiresAt)
+            .build());
+
+        // Send OTP via email (always, free and reliable)
+        if (StringUtils.hasText(user.getEmail())) {
+            try {
+                emailService.sendOtpEmail(user.getEmail(), otpCode);
+            } catch (Exception e) {
+                log.error("Failed to send login OTP email to user {}", user.getId(), e);
+            }
+        }
+
+        // Send OTP via SMS through Firebase phone auth trigger (logged for now)
+        // Firebase Phone Auth is frontend-initiated; for backend SMS use a gateway like MSG91
+        if (StringUtils.hasText(user.getPhone())) {
+            log.info("Login OTP for phone {}: {} (wire up SMS gateway here)", user.getPhone(), otpCode);
+        }
+
+        return AuthResponse.builder()
+            .otpRequired(true)
+            .userId(user.getId())
+            .build();
+    }
+
+    /**
+     * Step 2 of 2FA login: validate OTP, return JWT.
+     */
+    @Transactional
+    public AuthResponse verifyLoginOtp(LoginOtpVerifyRequest request) {
+        LoginOtp otp = loginOtpRepository
+            .findTopByUserIdAndVerifiedFalseAndExpiresAtAfterOrderByCreatedAtDesc(
+                request.getUserId(), LocalDateTime.now()
+            )
+            .orElseThrow(() -> new BadRequestException("Invalid or expired OTP"));
+
+        if (!otp.getOtpCode().equals(request.getOtpCode())) {
+            throw new BadRequestException("Invalid OTP code");
+        }
+
+        otp.setVerified(true);
+        otp.setVerifiedAt(LocalDateTime.now());
+        loginOtpRepository.save(otp);
+
+        User user = userRepository.findById(request.getUserId())
+            .orElseThrow(() -> new UnauthorizedException("User not found"));
+
+        UserProfile profile = userProfileRepository.findById(user.getId())
+            .orElseThrow(() -> new BadRequestException("Profile not found"));
+
+        String token = jwtUtil.generateToken(user.getId());
+
+        return AuthResponse.builder()
+            .accessToken(token)
+            .userId(user.getId())
+            .alias(profile.getAlias())
+            .profileComplete(StringUtils.hasText(profile.getRealName()))
+            .emailVerified(user.getEmailVerified() != null && user.getEmailVerified())
+            .build();
+    }
+
+    /**
+     * Firebase Phone Auth: frontend completes phone verification, sends ID token here.
+     * Backend verifies the token and issues a GullyGram JWT.
+     */
+    @Transactional
+    public AuthResponse loginWithFirebaseToken(FirebaseTokenRequest request) {
+        try {
+            FirebaseToken decoded = FirebaseAuth.getInstance().verifyIdToken(request.getIdToken());
+            String phone = (String) decoded.getClaims().get("phone_number");
+
+            if (!StringUtils.hasText(phone)) {
+                throw new BadRequestException("Firebase token does not contain a phone number");
+            }
+
+            User user = userRepository.findByPhone(phone)
+                .orElseThrow(() -> new UnauthorizedException("No account linked to this phone number. Please sign up first."));
+
+            UserProfile profile = userProfileRepository.findById(user.getId())
+                .orElseThrow(() -> new BadRequestException("Profile not found"));
+
+            String token = jwtUtil.generateToken(user.getId());
+
+            return AuthResponse.builder()
+                .accessToken(token)
+                .userId(user.getId())
+                .alias(profile.getAlias())
+                .profileComplete(StringUtils.hasText(profile.getRealName()))
+                .emailVerified(user.getEmailVerified() != null && user.getEmailVerified())
+                .build();
+
+        } catch (BadRequestException | UnauthorizedException e) {
+            throw e;
+        } catch (Exception e) {
+            log.error("Firebase token verification failed", e);
+            throw new UnauthorizedException("Invalid Firebase token");
+        }
+    }
+
+    /**
+     * Existing phone-OTP sign-in flow (unchanged).
+     */
+    @Transactional
     public void requestOtp(OtpRequest request) {
-        // Check rate limiting (max 3 OTPs per 5 minutes)
         LocalDateTime fiveMinutesAgo = LocalDateTime.now().minusMinutes(5);
         var recentOtps = otpVerificationRepository.findByPhoneAndCreatedAtAfter(
             request.getPhone(), fiveMinutesAgo
@@ -159,7 +327,6 @@ public class AuthService {
             throw new BadRequestException("Too many OTP requests. Please try again later.");
         }
 
-        // Generate OTP
         String otpCode = generateOtp();
         LocalDateTime expiresAt = LocalDateTime.now().plusMinutes(otpExpirationMinutes);
 
@@ -172,34 +339,28 @@ public class AuthService {
 
         otpVerificationRepository.save(otp);
 
-        // TODO: Integrate with SMS service (Twilio, AWS SNS, etc.)
         log.info("OTP for {}: {}", request.getPhone(), otpCode);
     }
 
     @Transactional
     public AuthResponse verifyOtp(OtpVerifyRequest request) {
-        // Find valid OTP
         OtpVerification otp = otpVerificationRepository
             .findTopByPhoneAndVerifiedFalseAndExpiresAtAfterOrderByCreatedAtDesc(
                 request.getPhone(), LocalDateTime.now()
             )
             .orElseThrow(() -> new BadRequestException("Invalid or expired OTP"));
 
-        // Verify OTP code
         if (!otp.getOtpCode().equals(request.getOtpCode())) {
             throw new BadRequestException("Invalid OTP code");
         }
 
-        // Mark OTP as verified
         otp.setVerified(true);
         otp.setVerifiedAt(LocalDateTime.now());
         otpVerificationRepository.save(otp);
 
-        // Check if user exists
         User user = userRepository.findByPhone(request.getPhone()).orElse(null);
 
         if (user == null) {
-            // Create new user
             if (userProfileRepository.existsByAlias(request.getAlias())) {
                 throw new BadRequestException("Alias already taken");
             }
@@ -207,12 +368,11 @@ public class AuthService {
             user = User.builder()
                 .phone(request.getPhone())
                 .status(User.UserStatus.ACTIVE)
-                .karmaScore(100) // Explicitly set default karma score
+                .karmaScore(100)
                 .build();
 
             user = userRepository.save(user);
 
-            // Create profile (matching week_1goal working implementation)
             UserProfile profile = UserProfile.builder()
                 .user(user)
                 .alias(request.getAlias())
@@ -221,14 +381,11 @@ public class AuthService {
                 .build();
 
             userProfileRepository.save(profile);
-
         }
 
-        // Get profile
         UserProfile profile = userProfileRepository.findById(user.getId())
             .orElseThrow(() -> new BadRequestException("Profile not found"));
 
-        // Generate JWT
         String token = jwtUtil.generateToken(user.getId());
 
         return AuthResponse.builder()
@@ -236,7 +393,50 @@ public class AuthService {
             .userId(user.getId())
             .alias(profile.getAlias())
             .profileComplete(StringUtils.hasText(profile.getRealName()))
+            .emailVerified(user.getEmailVerified() != null && user.getEmailVerified())
             .build();
+    }
+
+    /**
+     * Forgot password: generates a reset token and emails it.
+     * Always succeeds even if the email is not registered (anti-enumeration).
+     */
+    @Transactional
+    public void requestPasswordReset(ForgotPasswordRequest request) {
+        String email = request.getEmail().trim().toLowerCase();
+        userRepository.findByEmail(email).ifPresent(user -> {
+            String token = UUID.randomUUID().toString();
+            user.setPasswordResetToken(token);
+            user.setPasswordResetExpiresAt(LocalDateTime.now().plusMinutes(resetExpiryMinutes));
+            userRepository.save(user);
+
+            try {
+                emailService.sendPasswordResetEmail(email, token);
+            } catch (Exception e) {
+                log.error("Failed to send password reset email to {}", email, e);
+            }
+        });
+    }
+
+    /**
+     * Reset password: validates the token and sets the new password.
+     */
+    @Transactional
+    public void resetPassword(ResetPasswordRequest request) {
+        User user = userRepository.findByPasswordResetToken(request.getToken())
+            .orElseThrow(() -> new BadRequestException("Invalid or expired reset link"));
+
+        if (user.getPasswordResetExpiresAt() == null
+                || user.getPasswordResetExpiresAt().isBefore(LocalDateTime.now())) {
+            throw new BadRequestException("This reset link has expired. Please request a new one.");
+        }
+
+        user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
+        user.setPasswordResetToken(null);
+        user.setPasswordResetExpiresAt(null);
+        userRepository.save(user);
+
+        log.info("Password reset for user {}", user.getId());
     }
 
     private String generateOtp() {

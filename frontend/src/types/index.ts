@@ -33,11 +33,27 @@ export interface Interest {
 }
 
 export interface AuthResponse {
-    accessToken: string;
-    tokenType: string;
+    accessToken?: string;
+    tokenType?: string;
     userId: string;
-    alias: string;
-    profileComplete: boolean;
+    alias?: string;
+    profileComplete?: boolean;
+    emailVerified?: boolean;
+    otpRequired?: boolean;
+}
+
+export interface LoginOtpVerifyRequest {
+    userId: string;
+    otpCode: string;
+}
+
+export interface ForgotPasswordRequest {
+    email: string;
+}
+
+export interface ResetPasswordRequest {
+    token: string;
+    newPassword: string;
 }
 
 export interface ProfileResponse {
@@ -126,10 +142,13 @@ export interface AuthState {
     isAuthenticated: boolean;
     isNewUser?: boolean;
     profileComplete: boolean;
+    emailVerified: boolean;
+    pendingEmail: string | null;
     fcmToken: string | null;
-    login: (response: AuthResponse, isSignup?: boolean) => void;
+    login: (response: AuthResponse, isSignup?: boolean, email?: string) => void;
     logout: () => void;
     setProfileComplete: (complete: boolean) => void;
+    setEmailVerified: (verified: boolean) => void;
     setFcmToken: (token: string | null) => void;
 }
 
