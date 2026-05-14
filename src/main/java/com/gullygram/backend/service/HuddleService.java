@@ -65,6 +65,19 @@ public class HuddleService {
         if (request.getCircleId() != null) {
             circle = circleRepository.findById(request.getCircleId())
                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Circle not found"));
+
+            // Only operators (OWNER or ADMIN) can schedule a huddle for a circle.
+            // Plain MEMBERs RSVP and check in; the OWNER may delegate operational
+            // duties by promoting trusted members to ADMIN. This matches the
+            // edit/cancel gate so the create/edit lifecycle stays consistent.
+            boolean creatorIsOperator = circleMemberRepository
+                    .findByCircleIdAndUserId(circle.getId(), creator.getId())
+                    .map(m -> isOperatorRole(m.getRole()))
+                    .orElse(false);
+            if (!creatorIsOperator) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                        "Only the circle owner or an admin can schedule a huddle for this circle");
+            }
         }
 
         // Resolve optional per-huddle host. Must be a member of the circle
