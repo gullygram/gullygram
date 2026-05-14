@@ -61,6 +61,12 @@ export const circleService = {
         return response.data;
     },
 
+    // OWNER promotes a MEMBER → ADMIN, or demotes ADMIN → MEMBER
+    async updateMemberRole(circleId: string, userId: string, role: 'ADMIN' | 'MEMBER'): Promise<CircleMemberSummary> {
+        const response = await api.patch(`/circles/${circleId}/members/${userId}/role`, { role });
+        return response.data;
+    },
+
     // Get invite link + stats for the current user in a circle
     async getInviteStats(id: string): Promise<InviteStats> {
         const response = await api.get(`/circles/${id}/invite`);
@@ -85,6 +91,14 @@ export interface InviteStats {
     link: string;
     successfulInstalls: number;
     availableCredits: number;
+}
+
+export interface CircleMemberSummary {
+    userId: string;
+    alias: string | null;
+    realName: string | null;
+    role: 'OWNER' | 'ADMIN' | 'MEMBER';
+    joinedAt: string;
 }
 
 export interface LeaderboardEntryBase {

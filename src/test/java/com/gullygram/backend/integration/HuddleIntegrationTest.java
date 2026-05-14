@@ -1157,6 +1157,87 @@ public class HuddleIntegrationTest {
                 .andExpect(status().isBadRequest());
     }
 
+    // ── PATCH /circles/{id}/members/{userId}/role — OWNER promotes/demotes ─────────────────
+
+    /** OWNER promotes a MEMBER to ADMIN, then the promoted user can edit a circle huddle.
+     *
+     *  NOTE: tests are wrapped in @Transactional. A 403 thrown via
+     *  ResponseStatusException inside the same Hibernate session marks the
+     *  current tx rollback-only, which then poisons subsequent reads. So we
+     *  do the OWNER promotion FIRST (clean tx), then verify edit rights — the
+     *  test still proves the promote-and-edit flow end-to-end.
+     */
+    @Test
+    public void testRoleUpdate_OwnerPromotesToAdmin_AdminThenEdits() throws Exception {
+        com.gullygram.backend.entity.Circle circle = circleWith("Role Update", creator, java.util.Map.of(
+                joiner, com.gullygram.backend.entity.CircleMember.CircleRole.MEMBER));
+
+        Huddle huddle = huddleRepository.save(Huddle.builder()
+                .creator(creator).title("Pre-promotion Huddle").circle(circle)
+                .lat(12.9716).lon(77.5946).locationName("Park")
+                .startTime(LocalDateTime.now().plusHours(1)).endTime(LocalDateTime.now().plusHours(2))
+                .status(Huddle.HuddleStatus.OPEN).maxParticipants(10).genderFilter(Huddle.GenderFilter.EVERYONE)
+                .build());
+
+        // Step 1 — OWNER promotes joiner from MEMBER to ADMIN
+        mockUser(creator);
+        mockMvc.perform(patch("/api/circles/" + circle.getId() + "/members/" + joiner.getId() + "/role")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"role\":\"ADMIN\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role", is("ADMIN")));
+
+        // Step 2 — now-ADMIN joiner can edit a huddle they didn't create
+        mockUser(joiner);
+        mockMvc.perform(put("/api/huddles/" + huddle.getId())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(validUpdate("Admin-edited"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title", is("Admin-edited")));
+    }
+
+    /** Non-OWNER (ADMIN) cannot call the role endpoint. */
+    @Test
+    public void testRoleUpdate_AdminCannotChangeRoles() throws Exception {
+        com.gullygram.backend.entity.Circle circle = circleWith("Role Guard", creator, java.util.Map.of(
+                joiner, com.gullygram.backend.entity.CircleMember.CircleRole.ADMIN,
+                outsider, com.gullygram.backend.entity.CircleMember.CircleRole.MEMBER));
+
+        // joiner is ADMIN, tries to promote outsider — should 403
+        mockUser(joiner);
+        mockMvc.perform(patch("/api/circles/" + circle.getId() + "/members/" + outsider.getId() + "/role")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"role\":\"ADMIN\"}"))
+                .andExpect(status().isForbidden());
+    }
+
+    /** Demotion path: starts joiner as ADMIN, OWNER demotes to MEMBER, response echoes MEMBER. */
+    @Test
+    public void testRoleUpdate_DemoteAdminToMember() throws Exception {
+        com.gullygram.backend.entity.Circle circle = circleWith("Demote", creator, java.util.Map.of(
+                joiner, com.gullygram.backend.entity.CircleMember.CircleRole.ADMIN));
+
+        mockUser(creator);
+        mockMvc.perform(patch("/api/circles/" + circle.getId() + "/members/" + joiner.getId() + "/role")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"role\":\"MEMBER\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role", is("MEMBER")));
+    }
+
+    /** Cannot reassign the OWNER role through the role endpoint. */
+    @Test
+    public void testRoleUpdate_CannotChangeOwnerRole() throws Exception {
+        com.gullygram.backend.entity.Circle circle = circleWith("Owner Guard", creator, java.util.Map.of(
+                joiner, com.gullygram.backend.entity.CircleMember.CircleRole.ADMIN));
+
+        mockUser(creator);
+        mockMvc.perform(patch("/api/circles/" + circle.getId() + "/members/" + creator.getId() + "/role")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"role\":\"MEMBER\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
     /** A2 happy path: creating with hostUserId of a valid circle member → 200 + host echoed in response. */
     @Test
     public void testCreateHuddle_WithValidHostUserId_PersistsHost() throws Exception {

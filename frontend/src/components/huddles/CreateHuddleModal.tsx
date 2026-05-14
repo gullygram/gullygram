@@ -5,8 +5,11 @@ import { useLocationStore } from '@/store/locationStore';
 import { huddleService } from '@/services/huddleService';
 import { geocodingService } from '@/services/geocodingService';
 import { api } from '@/services/api';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { LocationSettings } from '@/components/LocationSettings';
+import { useAuthStore } from '@/store/authStore';
+import { Crown, Shield } from 'lucide-react';
+import type { CircleMemberSummary } from '@/services/circleService';
 
 interface CreateHuddleModalProps {
     isOpen: boolean;
@@ -19,6 +22,26 @@ interface CreateHuddleModalProps {
 export const CreateHuddleModal: React.FC<CreateHuddleModalProps> = ({ isOpen, onClose, circleId, circleName }) => {
     const { coords, addressLabel } = useLocationStore();
     const queryClient = useQueryClient();
+    const { userId: currentUserId } = useAuthStore();
+
+    // Per-huddle host — only meaningful for circle huddles. Defaults to the
+    // creator; OWNER/ADMIN can pick any other circle member to run the Saturday.
+    const [hostUserId, setHostUserId] = useState<string>('');
+
+    // Fetch circle members so the host picker can render avatars + aliases.
+    const { data: circleMembers = [] } = useQuery({
+        queryKey: ['circleMembers', circleId],
+        queryFn: async () => {
+            const res = await api.get(`/circles/${circleId}/members`);
+            return res.data as CircleMemberSummary[];
+        },
+        enabled: !!circleId && isOpen,
+    });
+
+    // Reset host selection when the modal opens or the circle changes.
+    React.useEffect(() => {
+        if (!isOpen) setHostUserId('');
+    }, [isOpen, circleId]);
 
     const [title, setTitle] = useState('');
     const [customLocationName, setCustomLocationName] = useState('');
@@ -153,6 +176,7 @@ export const CreateHuddleModal: React.FC<CreateHuddleModalProps> = ({ isOpen, on
                 maxParticipants: squadSize,
                 genderFilter: womenOnly ? 'WOMEN_ONLY' : 'EVERYONE',
                 ...(circleId ? { circleId } : {}),
+                ...(circleId && hostUserId && hostUserId !== currentUserId ? { hostUserId } : {}),
                 ...(photoUrl ? { photoUrl } : {}),
                 ...(externalLink.trim() ? { externalLink: externalLink.trim() } : {}),
             } as any);
@@ -458,6 +482,80 @@ export const CreateHuddleModal: React.FC<CreateHuddleModalProps> = ({ isOpen, on
                                 </div>
                             </div>
                         </div>
+
+                        {/* ─── Host picker (circle huddles only) ─── */}
+                        {circleId && circleMembers.length > 1 && (
+                            <div>
+                                <label className="block text-sm font-semibold theme-text-sec mb-3 uppercase tracking-wider flex items-center gap-2">
+                                    <Crown className="w-4 h-4" /> Saturday host
+                                    <span className="ml-auto normal-case tracking-normal text-[10px] font-medium theme-text-mut">
+                                        Optional — defaults to you
+                                    </span>
+                                </label>
+                                <div
+                                    className="px-3 py-3 rounded-xl flex gap-2 overflow-x-auto no-scrollbar"
+                                    style={{ backgroundColor: 'var(--bg-input)', border: '1px solid var(--border-subtle)' }}
+                                >
+                                    {/* "You (default)" pill */}
+                                    <button
+                                        type="button"
+                                        onClick={() => setHostUserId('')}
+                                        className="flex-shrink-0 flex items-center gap-2 px-3 py-2 rounded-full text-xs font-bold transition-all"
+                                        style={hostUserId === '' ? {
+                                            background: 'linear-gradient(135deg, #6B46C1 0%, #3B82F6 100%)',
+                                            color: '#FFFFFF',
+                                            boxShadow: '0 0 15px rgba(168,85,247,0.5)',
+                                        } : {
+                                            backgroundColor: 'var(--badge-bg)',
+                                            color: 'var(--text-muted)',
+                                            border: '1px solid var(--badge-border)',
+                                        }}
+                                    >
+                                        <Crown className="w-3.5 h-3.5" />
+                                        You
+                                    </button>
+                                    {circleMembers
+                                        .filter(m => m.userId !== currentUserId && m.role !== 'OWNER')
+                                        // Promote ADMINs to the front of the strip — they're already
+                                        // recognised operators, so most likely to be picked as host.
+                                        .sort((a, b) => (a.role === 'ADMIN' ? -1 : 1) - (b.role === 'ADMIN' ? -1 : 1))
+                                        .map(m => {
+                                            const selected = hostUserId === m.userId;
+                                            return (
+                                                <button
+                                                    key={m.userId}
+                                                    type="button"
+                                                    onClick={() => setHostUserId(m.userId)}
+                                                    title={m.realName || m.alias || ''}
+                                                    className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-bold transition-all"
+                                                    style={selected ? {
+                                                        background: 'linear-gradient(135deg, #6B46C1 0%, #3B82F6 100%)',
+                                                        color: '#FFFFFF',
+                                                        boxShadow: '0 0 15px rgba(168,85,247,0.5)',
+                                                    } : {
+                                                        backgroundColor: 'var(--badge-bg)',
+                                                        color: 'var(--text-primary)',
+                                                        border: '1px solid var(--badge-border)',
+                                                    }}
+                                                >
+                                                    {m.role === 'ADMIN' && (
+                                                        <Shield
+                                                            className="w-3 h-3"
+                                                            style={{ color: selected ? '#FFFFFF' : '#8B5CF6' }}
+                                                        />
+                                                    )}
+                                                    {m.alias || 'member'}
+                                                </button>
+                                            );
+                                        })}
+                                </div>
+                                {hostUserId && (
+                                    <p className="mt-2 text-[11px] theme-text-mut px-1">
+                                        Selected host gets QR rights and the recap-approval prompt for this huddle.
+                                    </p>
+                                )}
+                            </div>
+                        )}
 
                         {/* ─── Filters row ─── */}
                         <div className="flex gap-4">

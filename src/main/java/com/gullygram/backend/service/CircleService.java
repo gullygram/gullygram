@@ -305,6 +305,64 @@ public class CircleService {
         return mapToResponse(circle, user);
     }
 
+    /**
+     * OWNER can promote a MEMBER to ADMIN, or demote an ADMIN back to MEMBER.
+     * The OWNER cannot demote themselves; OWNER role cannot be reassigned through
+     * this endpoint (a separate "transfer ownership" flow would handle that).
+     */
+    @Transactional
+    public CircleService.CircleMemberResponse updateMemberRole(
+            User caller, UUID circleId, UUID targetUserId, String newRoleStr) {
+        circleRepository.findById(circleId)
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.NOT_FOUND, "Circle not found"));
+
+        CircleMember callerMembership = circleMemberRepository
+                .findByCircleIdAndUserId(circleId, caller.getId())
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.FORBIDDEN, "Not a circle member"));
+
+        if (callerMembership.getRole() != CircleMember.CircleRole.OWNER) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.FORBIDDEN, "Only the OWNER can change member roles");
+        }
+
+        CircleMember target = circleMemberRepository
+                .findByCircleIdAndUserId(circleId, targetUserId)
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.NOT_FOUND, "Member not found in this circle"));
+
+        if (target.getRole() == CircleMember.CircleRole.OWNER) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "Cannot change the OWNER's role through this endpoint");
+        }
+
+        CircleMember.CircleRole newRole;
+        try {
+            newRole = CircleMember.CircleRole.valueOf(newRoleStr);
+        } catch (Exception e) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST, "Invalid role: " + newRoleStr);
+        }
+        if (newRole == CircleMember.CircleRole.OWNER) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST, "Use transfer-ownership for OWNER");
+        }
+
+        target.setRole(newRole);
+        target = circleMemberRepository.save(target);
+
+        var profile = target.getUser().getProfile();
+        return CircleMemberResponse.builder()
+                .userId(target.getUser().getId())
+                .alias(profile != null ? profile.getAlias() : null)
+                .realName(profile != null ? profile.getRealName() : null)
+                .role(target.getRole().name())
+                .joinedAt(target.getJoinedAt())
+                .build();
+    }
+
     /** OWNER or ADMIN can set/update the WhatsApp community invite URL. */
     @Transactional
     public CircleResponse setCommunityInviteUrl(User user, UUID circleId, String url) {
