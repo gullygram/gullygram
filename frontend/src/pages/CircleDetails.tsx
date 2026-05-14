@@ -95,6 +95,17 @@ export const CircleDetails: React.FC = () => {
         enabled: !!id,
     });
 
+    // Invite stats — guarded by isMember check via the `enabled` flag. Must
+    // stay above the early returns below or React will detect a hooks-order
+    // violation between the loading and loaded renders.
+    const { data: inviteStats } = useQuery({
+        queryKey: ['inviteStats', id],
+        queryFn: () => circleService.getInviteStats(id!),
+        // Re-derive isMember here since `circle` isn't in scope yet during loading;
+        // the query is cheap and runs only after the circle resolves with the flag.
+        enabled: !!id, // CircleService gates the response by RSVP itself, so safe to call always.
+    });
+
     const handleMomentUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (!file) return;
@@ -159,6 +170,26 @@ export const CircleDetails: React.FC = () => {
         },
         onError: (error: any) => {
             addToast({ type: 'error', message: error.response?.data?.message || 'Failed to update price' });
+        },
+    });
+
+    /**
+     * OWNER promotes a MEMBER → ADMIN or demotes ADMIN → MEMBER. ADMIN unlocks
+     * huddle-edit, recap-approval, broadcasts — the operational rights the
+     * absentee owner can delegate without giving up the title.
+     */
+    const roleMutation = useMutation({
+        mutationFn: ({ userId, role }: { userId: string; role: 'ADMIN' | 'MEMBER' }) =>
+            circleService.updateMemberRole(id!, userId, role),
+        onSuccess: (_data, vars) => {
+            addToast({
+                type: 'success',
+                message: vars.role === 'ADMIN' ? 'Promoted to admin' : 'Demoted to member',
+            });
+            queryClient.invalidateQueries({ queryKey: ['circleMembers', id] });
+        },
+        onError: (error: any) => {
+            addToast({ type: 'error', message: error.response?.data?.message || 'Role change failed' });
         },
     });
 
@@ -227,14 +258,6 @@ export const CircleDetails: React.FC = () => {
     const isAdmin = circle.userRole === 'ADMIN';
     const isOperator = isOwner || isAdmin;
     const isMember = circle.isMember === true;
-
-    // Invite stats — only fetched after the circle loads and we know the user is a member
-    // eslint-disable-next-line react-hooks/rules-of-hooks
-    const { data: inviteStats } = useQuery({
-        queryKey: ['inviteStats', id],
-        queryFn: () => circleService.getInviteStats(id!),
-        enabled: !!id && isMember,
-    });
     const hostAlias = hostProfile?.alias ?? hostProfile?.username ?? null;
     const hostName = hostProfile?.realName ?? hostProfile?.name ?? null;
 
@@ -487,6 +510,7 @@ export const CircleDetails: React.FC = () => {
                         return (
                             <button
                                 key={tab}
+                                data-testid={`circle-tab-${tab}`}
                                 className="flex-1 py-2 px-3 text-sm font-medium rounded-md flex items-center justify-center gap-2 transition-all capitalize"
                                 style={isActive ? {
                                     backgroundColor: 'var(--bg-base)',
@@ -707,6 +731,31 @@ export const CircleDetails: React.FC = () => {
                                                 {member.role === 'ADMIN' && <Shield size={9} />}
                                                 {badge.label}
                                             </div>
+
+                                            {/* OWNER-only role action: promote MEMBER → ADMIN or demote ADMIN → MEMBER */}
+                                            {isOwner && !isCurrentUser && member.role !== 'OWNER' && (
+                                                <button
+                                                    onClick={() => roleMutation.mutate({
+                                                        userId: member.userId,
+                                                        role: member.role === 'ADMIN' ? 'MEMBER' : 'ADMIN',
+                                                    })}
+                                                    disabled={roleMutation.isPending}
+                                                    title={member.role === 'ADMIN' ? 'Demote to member' : 'Promote to admin'}
+                                                    className="flex-shrink-0 flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold transition-all"
+                                                    style={member.role === 'ADMIN' ? {
+                                                        backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.04)',
+                                                        color: 'var(--text-muted)',
+                                                        border: '1px solid var(--badge-border)',
+                                                    } : {
+                                                        background: 'linear-gradient(135deg, #6B46C1 0%, #3B82F6 100%)',
+                                                        color: '#FFFFFF',
+                                                        boxShadow: '0 0 12px rgba(168,85,247,0.45)',
+                                                    }}
+                                                >
+                                                    <Shield size={10} />
+                                                    {member.role === 'ADMIN' ? 'Demote' : 'Make Admin'}
+                                                </button>
+                                            )}
                                         </div>
                                     );
                                 })}

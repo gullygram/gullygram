@@ -647,6 +647,102 @@ public class CircleServiceTest {
     }
 
     // ═══════════════════════════════════════════════════════════
+    //  A1 — OWNER promotes/demotes ADMIN role
+    // ═══════════════════════════════════════════════════════════
+
+    @Nested
+    @DisplayName("Member role updates — A1 promote/demote")
+    class UpdateMemberRoleTests {
+
+        private User regular;
+
+        @org.junit.jupiter.api.BeforeEach
+        void seed() {
+            regular = User.builder().id(UUID.randomUUID()).build();
+        }
+
+        @Test
+        @DisplayName("OWNER promotes MEMBER → ADMIN")
+        void ownerPromotesMember() {
+            CircleMember ownerMembership = CircleMember.builder()
+                    .circle(publicCircle).user(owner).role(CircleMember.CircleRole.OWNER).build();
+            CircleMember targetMembership = CircleMember.builder()
+                    .circle(publicCircle).user(regular).role(CircleMember.CircleRole.MEMBER)
+                    .joinedAt(java.time.LocalDateTime.now()).build();
+
+            when(circleRepository.findById(publicCircleId)).thenReturn(Optional.of(publicCircle));
+            when(circleMemberRepository.findByCircleIdAndUserId(publicCircleId, owner.getId()))
+                    .thenReturn(Optional.of(ownerMembership));
+            when(circleMemberRepository.findByCircleIdAndUserId(publicCircleId, regular.getId()))
+                    .thenReturn(Optional.of(targetMembership));
+            when(circleMemberRepository.save(any(CircleMember.class))).thenAnswer(inv -> inv.getArgument(0));
+
+            var resp = circleService.updateMemberRole(owner, publicCircleId, regular.getId(), "ADMIN");
+
+            assertEquals("ADMIN", resp.getRole());
+            assertEquals(CircleMember.CircleRole.ADMIN, targetMembership.getRole());
+        }
+
+        @Test
+        @DisplayName("ADMIN cannot change another member's role → 403")
+        void adminCannotChangeRoles() {
+            User adminUser = User.builder().id(UUID.randomUUID()).build();
+            CircleMember adminMembership = CircleMember.builder()
+                    .circle(publicCircle).user(adminUser).role(CircleMember.CircleRole.ADMIN).build();
+            CircleMember targetMembership = CircleMember.builder()
+                    .circle(publicCircle).user(regular).role(CircleMember.CircleRole.MEMBER).build();
+
+            when(circleRepository.findById(publicCircleId)).thenReturn(Optional.of(publicCircle));
+            when(circleMemberRepository.findByCircleIdAndUserId(publicCircleId, adminUser.getId()))
+                    .thenReturn(Optional.of(adminMembership));
+            lenient().when(circleMemberRepository.findByCircleIdAndUserId(publicCircleId, regular.getId()))
+                    .thenReturn(Optional.of(targetMembership));
+
+            ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                    () -> circleService.updateMemberRole(adminUser, publicCircleId, regular.getId(), "ADMIN"));
+
+            assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
+            verify(circleMemberRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("OWNER cannot reassign the OWNER role through this endpoint")
+        void cannotChangeOwnerRole() {
+            CircleMember ownerMembership = CircleMember.builder()
+                    .circle(publicCircle).user(owner).role(CircleMember.CircleRole.OWNER).build();
+
+            when(circleRepository.findById(publicCircleId)).thenReturn(Optional.of(publicCircle));
+            when(circleMemberRepository.findByCircleIdAndUserId(publicCircleId, owner.getId()))
+                    .thenReturn(Optional.of(ownerMembership));
+
+            ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                    () -> circleService.updateMemberRole(owner, publicCircleId, owner.getId(), "MEMBER"));
+
+            assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        }
+
+        @Test
+        @DisplayName("Garbage role string → 400")
+        void invalidRoleRejected() {
+            CircleMember ownerMembership = CircleMember.builder()
+                    .circle(publicCircle).user(owner).role(CircleMember.CircleRole.OWNER).build();
+            CircleMember targetMembership = CircleMember.builder()
+                    .circle(publicCircle).user(regular).role(CircleMember.CircleRole.MEMBER).build();
+
+            when(circleRepository.findById(publicCircleId)).thenReturn(Optional.of(publicCircle));
+            when(circleMemberRepository.findByCircleIdAndUserId(publicCircleId, owner.getId()))
+                    .thenReturn(Optional.of(ownerMembership));
+            when(circleMemberRepository.findByCircleIdAndUserId(publicCircleId, regular.getId()))
+                    .thenReturn(Optional.of(targetMembership));
+
+            ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                    () -> circleService.updateMemberRole(owner, publicCircleId, regular.getId(), "SUPERHERO"));
+
+            assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        }
+    }
+
+    // ═══════════════════════════════════════════════════════════
     //  B1 — communityInviteUrl gated behind first RSVP
     // ═══════════════════════════════════════════════════════════
 

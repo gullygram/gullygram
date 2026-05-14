@@ -92,6 +92,16 @@ public class CircleController {
                 circleService.updatePrice(currentUser.getCurrentUserEntity(), id, request.getPricePerMonth()));
     }
 
+    @PatchMapping("/{id}/members/{userId}/role")
+    public ResponseEntity<CircleService.CircleMemberResponse> updateMemberRole(
+            @PathVariable UUID id,
+            @PathVariable UUID userId,
+            @RequestBody Map<String, String> body) {
+        return ResponseEntity.ok(
+                circleService.updateMemberRole(
+                        currentUser.getCurrentUserEntity(), id, userId, body.get("role")));
+    }
+
     @PatchMapping("/{id}/community-invite")
     public ResponseEntity<CircleResponse> setCommunityInviteUrl(
             @PathVariable UUID id,
