@@ -15,6 +15,8 @@ export const useAuthStore = create<AuthStoreWithHydration>()(
             token: null,
             isAuthenticated: false,
             profileComplete: false,
+            emailVerified: true,
+            pendingEmail: null,
             _hasHydrated: false,
             isNewUser: false,
             fcmToken: null,
@@ -27,13 +29,15 @@ export const useAuthStore = create<AuthStoreWithHydration>()(
                 set({ fcmToken: token });
             },
 
-            login: (response: AuthResponse, isSignup: boolean = false) => {
+            login: (response: AuthResponse, isSignup: boolean = false, email?: string) => {
                 set({
                     userId: response.userId,
                     alias: response.alias,
                     token: response.accessToken,
                     isAuthenticated: true,
                     profileComplete: response.profileComplete,
+                    emailVerified: response.emailVerified ?? true,
+                    pendingEmail: email ?? null,
                     isNewUser: isSignup,
                 });
             },
@@ -45,6 +49,8 @@ export const useAuthStore = create<AuthStoreWithHydration>()(
                     token: null,
                     isAuthenticated: false,
                     profileComplete: false,
+                    emailVerified: true,
+                    pendingEmail: null,
                     isNewUser: false,
                     fcmToken: null,
                 });
@@ -52,6 +58,10 @@ export const useAuthStore = create<AuthStoreWithHydration>()(
 
             setProfileComplete: (complete: boolean) => {
                 set({ profileComplete: complete });
+            },
+
+            setEmailVerified: (verified: boolean) => {
+                set({ emailVerified: verified });
             },
         }),
         {

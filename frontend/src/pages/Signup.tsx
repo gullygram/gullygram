@@ -30,7 +30,7 @@ export const Signup: React.FC = () => {
     const signupMutation = useMutation({
         mutationFn: authService.signup,
         onSuccess: (data) => {
-            login(data, true);
+            login(data, true, formData.email);
             // Fire-and-forget attribution — failure is silent so it never blocks signup.
             const code = localStorage.getItem('pendingInviteRef');
             if (code) {
