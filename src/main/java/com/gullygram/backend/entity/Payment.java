@@ -49,8 +49,8 @@ public class Payment {
     @Builder.Default
     private PaymentStatus status = PaymentStatus.CREATED;
 
-    /** What the user is paying for — e.g. "PRO_MONTHLY", "PRO_YEARLY" */
-    @Column(length = 50)
+    /** What the user is paying for — e.g. "PRO_MONTHLY", "CIRCLE_&lt;uuid&gt;_MONTHLY" */
+    @Column(length = 80)
     private String plan;
 
     @CreationTimestamp

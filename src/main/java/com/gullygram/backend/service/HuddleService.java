@@ -634,6 +634,11 @@ public class HuddleService {
         try { streakAfter = streakService.tick(userId); }
         catch (Exception e) { log.warn("Streak tick failed for user {} on check-in: {}", userId, e.getMessage()); }
 
+        // A trial member burns one trial session per attended session. Once the
+        // allowance runs out they drop to TRIAL_EXPIRED and get a pay nudge.
+        try { trackTrialSessionUsage(huddle, userId); }
+        catch (Exception e) { log.warn("Trial-session tracking failed for user {}: {}", userId, e.getMessage()); }
+
         long checkedInCount = huddleParticipantRepository.countByHuddleIdAndCheckedInTrue(huddleId);
 
         return com.gullygram.backend.dto.response.CheckInResponse.builder()
@@ -653,6 +658,39 @@ public class HuddleService {
         }
 
         return buildQRResponse(huddle);
+    }
+
+    /**
+     * Burns one trial session for a TRIAL member checking into a paid circle's
+     * huddle. When the allowance is exhausted the member drops to TRIAL_EXPIRED
+     * and receives a push nudging them to pay.
+     */
+    private void trackTrialSessionUsage(Huddle huddle, UUID userId) {
+        Circle circle = huddle.getCircle();
+        if (circle == null || !circle.isPaid()) return;
+
+        var memberOpt = circleMemberRepository.findByCircleIdAndUserId(circle.getId(), userId);
+        if (memberOpt.isEmpty()) return;
+        com.gullygram.backend.entity.CircleMember member = memberOpt.get();
+        if (member.getSubscriptionStatus() != com.gullygram.backend.entity.CircleMember.SubscriptionStatus.TRIAL) {
+            return;
+        }
+
+        int used = (member.getTrialSessionsUsed() == null ? 0 : member.getTrialSessionsUsed()) + 1;
+        member.setTrialSessionsUsed(used);
+
+        int allowed = circle.getTrialSessionsAllowed() == null ? 1 : circle.getTrialSessionsAllowed();
+        if (used >= allowed) {
+            member.setSubscriptionStatus(
+                    com.gullygram.backend.entity.CircleMember.SubscriptionStatus.TRIAL_EXPIRED);
+            pushNotificationService.sendPushToUser(userId,
+                    "Loved " + circle.getName() + "? 🎉",
+                    "Your free trial is done. Pay ₹" + circle.getPricePerMonth().intValue()
+                            + " to keep your spot and unlock the community.",
+                    java.util.Map.of("type", "CIRCLE_TRIAL_EXPIRED",
+                            "circleId", circle.getId().toString()));
+        }
+        circleMemberRepository.save(member);
     }
 
     private boolean isHuddleAdmin(Huddle huddle, UUID userId) {

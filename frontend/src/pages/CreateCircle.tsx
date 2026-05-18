@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Users, FileText, Globe, Lock, IndianRupee, Sparkles } from 'lucide-react';
+import { ArrowLeft, Users, FileText, Globe, Lock, IndianRupee, Sparkles, Gift, CreditCard, MessageCircle, Landmark } from 'lucide-react';
 import { circleService } from '@/services/circleService';
 import type { CreateCircleRequest } from '@/types/circle';
 import { useToastStore } from '@/store/toastStore';
@@ -13,6 +13,7 @@ export const CreateCircle: React.FC = () => {
     const { theme } = useThemeStore();
     const isDark = theme === 'dark';
 
+    const [isPaid, setIsPaid] = useState(false);
     const [formData, setFormData] = useState<CreateCircleRequest>({
         name: '',
         description: '',
@@ -20,6 +21,12 @@ export const CreateCircle: React.FC = () => {
         pricePerMonth: 0,
         lat: 0,
         lon: 0,
+        trialSessionsAllowed: 1,
+        coachWhatsappNumber: '',
+        coachBankAccountHolder: '',
+        coachBankAccountNumber: '',
+        coachBankIfsc: '',
+        communityInviteUrl: '',
     });
 
     const createMutation = useMutation({
@@ -62,6 +69,32 @@ export const CreateCircle: React.FC = () => {
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
+
+        if (!isPaid) {
+            createMutation.mutate({
+                name: formData.name,
+                description: formData.description,
+                isPublic: formData.isPublic,
+                pricePerMonth: 0,
+                lat: formData.lat,
+                lon: formData.lon,
+                communityInviteUrl: formData.communityInviteUrl || undefined,
+            });
+            return;
+        }
+
+        if (!formData.pricePerMonth || formData.pricePerMonth <= 0) {
+            addToast({ type: 'error', message: 'Set a monthly price for a paid circle' });
+            return;
+        }
+        if (!formData.coachWhatsappNumber?.trim()) {
+            addToast({ type: 'error', message: 'Add your WhatsApp number so trial members can reach you' });
+            return;
+        }
+        if (!formData.coachBankAccountNumber?.trim() || !formData.coachBankIfsc?.trim()) {
+            addToast({ type: 'error', message: 'Add bank payout details (account number + IFSC)' });
+            return;
+        }
         createMutation.mutate(formData);
     };
 
@@ -241,32 +274,201 @@ export const CreateCircle: React.FC = () => {
                             </div>
                         </div>
 
-                        {/* Monthly Subscription */}
+                        {/* Circle Type — Free / Paid */}
                         <div>
                             <label style={labelStyle}>
                                 <IndianRupee size={15} style={{ color: 'var(--accent)' }} />
-                                Monthly Subscription
-                                <span className="text-xs font-normal" style={{ color: 'var(--text-muted)' }}>(optional)</span>
+                                Circle Type
                             </label>
-                            <div className="flex items-center gap-2">
-                                <span className="text-base font-medium" style={{ color: 'var(--text-secondary)' }}>₹</span>
-                                <input
-                                    type="number"
-                                    name="pricePerMonth"
-                                    value={formData.pricePerMonth}
-                                    onChange={handleChange}
-                                    min="0"
-                                    placeholder="0"
-                                    style={{ ...inputStyle, width: '120px' }}
-                                    onFocus={(e) => (e.currentTarget.style.borderColor = 'var(--accent)')}
-                                    onBlur={(e) => (e.currentTarget.style.borderColor = 'var(--border-subtle)')}
-                                />
-                                <span className="text-sm" style={{ color: 'var(--text-secondary)' }}>/month</span>
+                            <div className="grid grid-cols-2 gap-3">
+                                {/* Free */}
+                                <button
+                                    type="button"
+                                    onClick={() => { setIsPaid(false); setFormData({ ...formData, pricePerMonth: 0 }); }}
+                                    className="flex items-center gap-3 p-4 rounded-xl transition-all active:scale-[0.98]"
+                                    style={{
+                                        border: !isPaid ? '2px solid var(--accent)' : '1px solid var(--border-subtle)',
+                                        backgroundColor: !isPaid
+                                            ? 'var(--badge-bg)'
+                                            : isDark ? 'rgba(255,255,255,0.03)' : 'var(--bg-hover)',
+                                    }}
+                                >
+                                    <Gift size={20} style={{ color: !isPaid ? 'var(--accent)' : 'var(--text-muted)', flexShrink: 0 }} />
+                                    <div className="text-left">
+                                        <div className="text-sm font-bold" style={{ color: !isPaid ? 'var(--accent)' : 'var(--text-primary)' }}>
+                                            Free
+                                        </div>
+                                        <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                                            No payment, open join
+                                        </div>
+                                    </div>
+                                </button>
+
+                                {/* Paid */}
+                                <button
+                                    type="button"
+                                    onClick={() => setIsPaid(true)}
+                                    className="flex items-center gap-3 p-4 rounded-xl transition-all active:scale-[0.98]"
+                                    style={{
+                                        border: isPaid ? '2px solid var(--accent)' : '1px solid var(--border-subtle)',
+                                        backgroundColor: isPaid
+                                            ? 'var(--badge-bg)'
+                                            : isDark ? 'rgba(255,255,255,0.03)' : 'var(--bg-hover)',
+                                    }}
+                                >
+                                    <CreditCard size={20} style={{ color: isPaid ? 'var(--accent)' : 'var(--text-muted)', flexShrink: 0 }} />
+                                    <div className="text-left">
+                                        <div className="text-sm font-bold" style={{ color: isPaid ? 'var(--accent)' : 'var(--text-primary)' }}>
+                                            Paid
+                                        </div>
+                                        <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                                            Trial, then ₹/month
+                                        </div>
+                                    </div>
+                                </button>
                             </div>
-                            <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
-                                Set to 0 for a free circle
-                            </p>
                         </div>
+
+                        {/* Paid-circle config */}
+                        {isPaid && (
+                            <div
+                                className="space-y-5 rounded-xl p-4"
+                                style={{
+                                    backgroundColor: 'var(--badge-bg)',
+                                    border: '1px solid var(--border-subtle)',
+                                }}
+                            >
+                                {/* Monthly price */}
+                                <div>
+                                    <label style={labelStyle}>
+                                        <IndianRupee size={15} style={{ color: 'var(--accent)' }} />
+                                        Monthly Price *
+                                    </label>
+                                    <div className="flex items-center gap-2">
+                                        <span className="text-base font-medium" style={{ color: 'var(--text-secondary)' }}>₹</span>
+                                        <input
+                                            type="number"
+                                            name="pricePerMonth"
+                                            value={formData.pricePerMonth || ''}
+                                            onChange={handleChange}
+                                            min="1"
+                                            placeholder="500"
+                                            style={{ ...inputStyle, width: '120px' }}
+                                            onFocus={(e) => (e.currentTarget.style.borderColor = 'var(--accent)')}
+                                            onBlur={(e) => (e.currentTarget.style.borderColor = 'var(--border-subtle)')}
+                                        />
+                                        <span className="text-sm" style={{ color: 'var(--text-secondary)' }}>/month</span>
+                                    </div>
+                                </div>
+
+                                {/* Trial sessions */}
+                                <div>
+                                    <label style={labelStyle}>
+                                        <Gift size={15} style={{ color: 'var(--accent)' }} />
+                                        Free Trial Sessions
+                                    </label>
+                                    <select
+                                        name="trialSessionsAllowed"
+                                        value={formData.trialSessionsAllowed}
+                                        onChange={(e) => setFormData({ ...formData, trialSessionsAllowed: parseInt(e.target.value, 10) })}
+                                        style={{ ...inputStyle, cursor: 'pointer' }}
+                                    >
+                                        <option value={0}>No trial — pay to join</option>
+                                        <option value={1}>1 free session</option>
+                                        <option value={2}>2 free sessions</option>
+                                        <option value={3}>3 free sessions</option>
+                                    </select>
+                                    <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
+                                        New members try this many sessions before paying
+                                    </p>
+                                </div>
+
+                                {/* Coach WhatsApp */}
+                                <div>
+                                    <label style={labelStyle}>
+                                        <MessageCircle size={15} style={{ color: 'var(--accent)' }} />
+                                        Your WhatsApp Number *
+                                    </label>
+                                    <input
+                                        type="tel"
+                                        name="coachWhatsappNumber"
+                                        value={formData.coachWhatsappNumber}
+                                        onChange={handleChange}
+                                        placeholder="+91 9XXXXXXXXX"
+                                        style={inputStyle}
+                                        onFocus={(e) => (e.currentTarget.style.borderColor = 'var(--accent)')}
+                                        onBlur={(e) => (e.currentTarget.style.borderColor = 'var(--border-subtle)')}
+                                    />
+                                    <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
+                                        Trial members DM you here with questions
+                                    </p>
+                                </div>
+
+                                {/* Community invite URL */}
+                                <div>
+                                    <label style={labelStyle}>
+                                        <Users size={15} style={{ color: 'var(--accent)' }} />
+                                        WhatsApp Community Link
+                                    </label>
+                                    <input
+                                        type="url"
+                                        name="communityInviteUrl"
+                                        value={formData.communityInviteUrl}
+                                        onChange={handleChange}
+                                        placeholder="https://chat.whatsapp.com/..."
+                                        style={inputStyle}
+                                        onFocus={(e) => (e.currentTarget.style.borderColor = 'var(--accent)')}
+                                        onBlur={(e) => (e.currentTarget.style.borderColor = 'var(--border-subtle)')}
+                                    />
+                                    <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
+                                        Unlocks for members only after they pay
+                                    </p>
+                                </div>
+
+                                {/* Bank payout */}
+                                <div>
+                                    <label style={labelStyle}>
+                                        <Landmark size={15} style={{ color: 'var(--accent)' }} />
+                                        Payout Bank Details *
+                                    </label>
+                                    <div className="space-y-2">
+                                        <input
+                                            type="text"
+                                            name="coachBankAccountHolder"
+                                            value={formData.coachBankAccountHolder}
+                                            onChange={handleChange}
+                                            placeholder="Account holder name"
+                                            style={inputStyle}
+                                            onFocus={(e) => (e.currentTarget.style.borderColor = 'var(--accent)')}
+                                            onBlur={(e) => (e.currentTarget.style.borderColor = 'var(--border-subtle)')}
+                                        />
+                                        <input
+                                            type="text"
+                                            name="coachBankAccountNumber"
+                                            value={formData.coachBankAccountNumber}
+                                            onChange={handleChange}
+                                            placeholder="Account number"
+                                            style={inputStyle}
+                                            onFocus={(e) => (e.currentTarget.style.borderColor = 'var(--accent)')}
+                                            onBlur={(e) => (e.currentTarget.style.borderColor = 'var(--border-subtle)')}
+                                        />
+                                        <input
+                                            type="text"
+                                            name="coachBankIfsc"
+                                            value={formData.coachBankIfsc}
+                                            onChange={handleChange}
+                                            placeholder="IFSC code"
+                                            style={inputStyle}
+                                            onFocus={(e) => (e.currentTarget.style.borderColor = 'var(--accent)')}
+                                            onBlur={(e) => (e.currentTarget.style.borderColor = 'var(--border-subtle)')}
+                                        />
+                                    </div>
+                                    <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
+                                        We pay out 70% of collected fees here each month
+                                    </p>
+                                </div>
+                            </div>
+                        )}
 
                         {/* Submit */}
                         <button

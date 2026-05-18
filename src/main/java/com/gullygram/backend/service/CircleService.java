@@ -43,11 +43,35 @@ public class CircleService {
             throw new IllegalArgumentException("Circle with name " + request.getName() + " already exists");
         }
 
+        java.math.BigDecimal price = request.getPricePerMonth() != null
+                ? request.getPricePerMonth() : java.math.BigDecimal.ZERO;
+        boolean paid = price.compareTo(java.math.BigDecimal.ZERO) > 0;
+
+        if (paid) {
+            if (request.getCoachWhatsappNumber() == null || request.getCoachWhatsappNumber().isBlank()) {
+                throw new IllegalArgumentException("A paid circle needs a coach WhatsApp number");
+            }
+            if (request.getCoachBankAccountNumber() == null || request.getCoachBankAccountNumber().isBlank()
+                    || request.getCoachBankIfsc() == null || request.getCoachBankIfsc().isBlank()) {
+                throw new IllegalArgumentException("A paid circle needs bank payout details");
+            }
+        }
+        int trialAllowed = request.getTrialSessionsAllowed() == null ? 1
+                : Math.max(0, Math.min(3, request.getTrialSessionsAllowed()));
+
         Circle circle = Circle.builder()
                 .name(request.getName())
                 .description(request.getDescription())
                 .isPublic(request.isPublic())
-                .pricePerMonth(request.getPricePerMonth())
+                .pricePerMonth(price)
+                .coachWhatsappNumber(paid ? request.getCoachWhatsappNumber().trim() : null)
+                .trialSessionsAllowed(trialAllowed)
+                .coachBankAccountHolder(paid ? request.getCoachBankAccountHolder() : null)
+                .coachBankAccountNumber(paid ? request.getCoachBankAccountNumber() : null)
+                .coachBankIfsc(paid ? request.getCoachBankIfsc() : null)
+                .communityInviteUrl(request.getCommunityInviteUrl() == null
+                        || request.getCommunityInviteUrl().isBlank()
+                        ? null : request.getCommunityInviteUrl().trim())
                 .lat(request.getLat())
                 .lon(request.getLon())
                 .geohash(GeoUtil.generateGeohash(request.getLat(), request.getLon()))
@@ -101,11 +125,16 @@ public class CircleService {
                 org.springframework.http.HttpStatus.CONFLICT, "User is already a member of this circle");
         }
 
+        // Paid circle → land in TRIAL. Free circle → permanent FREE.
+        CircleMember.SubscriptionStatus status = circle.isPaid()
+                ? CircleMember.SubscriptionStatus.TRIAL
+                : CircleMember.SubscriptionStatus.FREE;
+
         CircleMember member = CircleMember.builder()
                 .circle(circle)
                 .user(user)
                 .role(CircleMember.CircleRole.MEMBER)
-                .subscriptionStatus(CircleMember.SubscriptionStatus.FREE)
+                .subscriptionStatus(status)
                 .build();
 
         circleMemberRepository.save(member);
@@ -205,6 +234,8 @@ public class CircleService {
                 .isPublic(circle.isPublic())
                 .bannerUrl(circle.getBannerUrl())
                 .pricePerMonth(circle.getPricePerMonth())
+                .paid(circle.isPaid())
+                .trialSessionsAllowed(circle.getTrialSessionsAllowed())
                 .lat(circle.getLat())
                 .lon(circle.getLon())
                 .geohash(circle.getGeohash())
@@ -220,12 +251,18 @@ public class CircleService {
         Optional<CircleMember> membership = circleMemberRepository
                 .findByCircleIdAndUserId(circle.getId(), user.getId());
 
-        // Only reveal the WhatsApp community link after the user has RSVP'd to
-        // at least one huddle — closes the bypass where people get the link via
-        // WhatsApp and never install the app.
+        CircleMember.SubscriptionStatus status = membership
+                .map(CircleMember::getSubscriptionStatus).orElse(null);
+
+        // The WhatsApp community link is revealed only after the user has
+        // RSVP'd to a huddle (install-leak fix) AND holds an entitled status:
+        // FREE, ACTIVE or EXPIRED. TRIAL / TRIAL_EXPIRED stay locked until they pay.
         boolean hasRsvpd = huddleParticipantRepository
                 .existsByCircleIdAndUserId(circle.getId(), user.getId());
-        String inviteUrl = hasRsvpd ? circle.getCommunityInviteUrl() : null;
+        boolean statusUnlocksInvite = status == CircleMember.SubscriptionStatus.FREE
+                || status == CircleMember.SubscriptionStatus.ACTIVE
+                || status == CircleMember.SubscriptionStatus.EXPIRED;
+        String inviteUrl = (hasRsvpd && statusUnlocksInvite) ? circle.getCommunityInviteUrl() : null;
 
         return CircleResponse.builder()
                 .id(circle.getId())
@@ -234,6 +271,9 @@ public class CircleService {
                 .isPublic(circle.isPublic())
                 .bannerUrl(circle.getBannerUrl())
                 .pricePerMonth(circle.getPricePerMonth())
+                .paid(circle.isPaid())
+                .coachWhatsappNumber(membership.isPresent() ? circle.getCoachWhatsappNumber() : null)
+                .trialSessionsAllowed(circle.getTrialSessionsAllowed())
                 .lat(circle.getLat())
                 .lon(circle.getLon())
                 .geohash(circle.getGeohash())
@@ -244,6 +284,9 @@ public class CircleService {
                 .isMember(membership.isPresent())
                 .userRole(membership.map(m -> m.getRole().name()).orElse(null))
                 .communityInviteUrl(inviteUrl)
+                .subscriptionStatus(status != null ? status.name() : null)
+                .trialSessionsUsed(membership.map(CircleMember::getTrialSessionsUsed).orElse(null))
+                .subscriptionExpiresAt(membership.map(CircleMember::getSubscriptionExpiresAt).orElse(null))
                 .build();
     }
 
@@ -384,6 +427,43 @@ public class CircleService {
         circle.setCommunityInviteUrl(url == null || url.isBlank() ? null : url.trim());
         circle = circleRepository.save(circle);
         return mapToResponse(circle, user);
+    }
+
+    /**
+     * Flips a member to ACTIVE for 30 days after a successful Razorpay payment.
+     * A renewal extends from the later of "now" or the existing expiry so a
+     * member who pays early in their renewal window keeps the unused days.
+     * Called by {@link PaymentService} once the payment signature verifies.
+     */
+    @Transactional
+    public void activateCircleSubscription(UUID circleId, UUID userId) {
+        CircleMember member = circleMemberRepository
+                .findByCircleIdAndUserId(circleId, userId)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "No membership to activate for circle " + circleId));
+
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime base = member.getSubscriptionExpiresAt() != null
+                && member.getSubscriptionExpiresAt().isAfter(now)
+                ? member.getSubscriptionExpiresAt() : now;
+
+        member.setSubscriptionStatus(CircleMember.SubscriptionStatus.ACTIVE);
+        member.setSubscriptionExpiresAt(base.plusDays(30));
+        circleMemberRepository.save(member);
+
+        Circle circle = member.getCircle();
+        pushNotificationService.sendPushToUser(userId,
+                "You're in! 🎉",
+                "Welcome to " + circle.getName() + " — your membership is active.",
+                Map.of("type", "CIRCLE_SUBSCRIPTION_ACTIVE", "circleId", circleId.toString()));
+
+        UUID ownerId = circle.getCreatedBy().getId();
+        if (!ownerId.equals(userId)) {
+            pushNotificationService.sendPushToUser(ownerId,
+                    "New paid member 💰",
+                    "Someone subscribed to " + circle.getName() + ".",
+                    Map.of("type", "CIRCLE_SUBSCRIPTION_NEW", "circleId", circleId.toString()));
+        }
     }
 
     // ── Circle Moments ──

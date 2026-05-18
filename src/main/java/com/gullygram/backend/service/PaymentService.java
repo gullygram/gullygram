@@ -25,6 +25,7 @@ public class PaymentService {
 
     private final PaymentRepository paymentRepository;
     private final UserRepository userRepository;
+    private final CircleService circleService;
     private final RazorpayClient razorpayClient;
     private final String keySecret;
 
@@ -37,10 +38,12 @@ public class PaymentService {
     public PaymentService(
             PaymentRepository paymentRepository,
             UserRepository userRepository,
+            CircleService circleService,
             @Value("${razorpay.key-id}") String keyId,
             @Value("${razorpay.key-secret}") String keySecret) throws RazorpayException {
         this.paymentRepository = paymentRepository;
         this.userRepository = userRepository;
+        this.circleService = circleService;
         this.keyId = keyId;
         this.keySecret = keySecret;
         this.razorpayClient = new RazorpayClient(keyId, keySecret);
@@ -115,6 +118,11 @@ public class PaymentService {
             payment.setStatus(Payment.PaymentStatus.SUCCESS);
             paymentRepository.save(payment);
 
+            // Route circle subscriptions: plan "CIRCLE_<uuid>_MONTHLY" flips the
+            // payer's membership to ACTIVE. A failure here must not undo the
+            // verified payment — log loudly so it can be reconciled by hand.
+            activateCircleIfApplicable(payment);
+
             log.info("Payment {} verified successfully for user {}", request.getRazorpayPaymentId(), userEmail);
             return true;
 
@@ -126,6 +134,22 @@ public class PaymentService {
 
             log.warn("Payment verification failed for order {}: {}", request.getRazorpayOrderId(), e.getMessage());
             return false;
+        }
+    }
+
+    /** Plan format for circle subscriptions: CIRCLE_&lt;circleId&gt;_MONTHLY. */
+    private void activateCircleIfApplicable(Payment payment) {
+        String plan = payment.getPlan();
+        if (plan == null || !plan.startsWith("CIRCLE_") || !plan.endsWith("_MONTHLY")) {
+            return;
+        }
+        String circleIdStr = plan.substring("CIRCLE_".length(), plan.length() - "_MONTHLY".length());
+        try {
+            java.util.UUID circleId = java.util.UUID.fromString(circleIdStr);
+            circleService.activateCircleSubscription(circleId, payment.getUser().getId());
+        } catch (Exception e) {
+            log.error("PAYMENT RECONCILE NEEDED — payment {} verified but circle activation failed (plan={}): {}",
+                    payment.getId(), plan, e.getMessage());
         }
     }
 

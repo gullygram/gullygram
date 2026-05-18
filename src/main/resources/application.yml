@@ -48,6 +48,6 @@ cloudinary:
   api-secret: ${CLOUDINARY_API_SECRET:placeholder}
 
 razorpay:
-  key-id: ${RAZORPAY_KEY_ID:rzp_test_SlPT5PxNoO2K0g}
-  key-secret: ${RAZORPAY_KEY_SECRET:bqMCV1eAmcHgZxzMZC1OnpIm}
+  key-id: ${RAZORPAY_KEY_ID:rzp_test_Sqs4AgooMfHjVG}
+  key-secret: ${RAZORPAY_KEY_SECRET:hsmE8ob42En5qW0WGmMbyH3t}
   currency: INR

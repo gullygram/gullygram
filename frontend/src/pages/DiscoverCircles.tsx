@@ -121,9 +121,22 @@ const DiscoverCard: React.FC<{ circle: Circle }> = ({ circle }) => {
                 <span className="text-xs text-gray-500 dark:text-gray-400">
                     {circle.isPublic ? '🌍 Public' : '🔒 Private'}
                 </span>
-                {circle.pricePerMonth > 0 && (
-                    <span className="text-sm font-semibold text-primary-600">
-                        ₹{circle.pricePerMonth}/mo
+                {circle.pricePerMonth > 0 ? (
+                    <span className="flex items-center gap-1.5">
+                        {(circle.trialSessionsAllowed ?? 0) > 0 && (
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full"
+                                style={{ color: 'var(--accent)', backgroundColor: 'var(--badge-bg)' }}>
+                                {circle.trialSessionsAllowed} free trial
+                            </span>
+                        )}
+                        <span className="text-sm font-semibold" style={{ color: 'var(--accent)' }}>
+                            ₹{circle.pricePerMonth}/mo
+                        </span>
+                    </span>
+                ) : (
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full"
+                        style={{ color: '#10B981', backgroundColor: 'rgba(16,185,129,0.1)' }}>
+                        FREE
                     </span>
                 )}
             </div>
