@@ -33,6 +33,18 @@ public class CircleResponse {
     private String lastBroadcastContent;
     private LocalDateTime lastBroadcastAt;
 
-    /** Only populated after the user has RSVP'd to their first huddle in this circle. */
+    /** Only populated once the requesting member is entitled to see it (FREE/ACTIVE/EXPIRED). */
     private String communityInviteUrl;
+
+    // ── Paid-circle fields ──
+    /** True when pricePerMonth > 0. */
+    private boolean paid;
+    /** Coach WhatsApp DM number — surfaced to trial+ members. */
+    private String coachWhatsappNumber;
+    private Integer trialSessionsAllowed;
+
+    /** The requesting user's subscription status: FREE/TRIAL/TRIAL_EXPIRED/ACTIVE/EXPIRED, or null if not a member. */
+    private String subscriptionStatus;
+    private Integer trialSessionsUsed;
+    private LocalDateTime subscriptionExpiresAt;
 }

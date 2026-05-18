@@ -20,6 +20,18 @@ public class CreateCircleRequest {
     
     private BigDecimal pricePerMonth = BigDecimal.ZERO;
 
+    /** Coach WhatsApp DM number — required when the circle is paid. */
+    private String coachWhatsappNumber;
+
+    /** Free trial sessions for a paid circle (1–3). Ignored for free circles. */
+    private Integer trialSessionsAllowed = 1;
+
+    private String coachBankAccountHolder;
+    private String coachBankAccountNumber;
+    private String coachBankIfsc;
+
+    private String communityInviteUrl;
+
     @NotNull(message = "Latitude is required")
     private Double lat;
 

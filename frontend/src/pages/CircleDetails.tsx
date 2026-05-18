@@ -5,11 +5,13 @@ import { useParams, useNavigate } from 'react-router-dom';
 import {
     ArrowLeft, Users, TrendingUp, Calendar, Plus,
     CheckCircle, Loader2, AlertCircle, Star, Lock, Globe, Crown, Image as ImageIcon,
-    Megaphone, Send, X, Shield, Share2, Camera, Settings, Wallet
+    Megaphone, Send, X, Shield, Share2, Camera, Settings, Wallet, MessageCircle, Sparkles
 } from 'lucide-react';
 import { Share } from '@capacitor/share';
 import { Capacitor } from '@capacitor/core';
 import { circleService } from '@/services/circleService';
+import { SubscriptionStatus } from '@/types/circle';
+import { useRazorpay } from '@/hooks/useRazorpay';
 import { useAuthStore } from '@/store/authStore';
 import { useToastStore } from '@/store/toastStore';
 import { CreateHuddleModal } from '@/components/huddles/CreateHuddleModal';
@@ -24,8 +26,10 @@ export const CircleDetails: React.FC = () => {
     const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
-    const { userId: currentUserId } = useAuthStore();
+    const { userId: currentUserId, alias } = useAuthStore();
     const { addToast } = useToastStore();
+    const { initiatePayment } = useRazorpay();
+    const [isPaying, setIsPaying] = useState(false);
     const [showCreateHuddle, setShowCreateHuddle] = useState(false);
     const [showBroadcastModal, setShowBroadcastModal] = useState(false);
     const [broadcastContent, setBroadcastContent] = useState('');
@@ -262,6 +266,42 @@ export const CircleDetails: React.FC = () => {
     const hostAlias = hostProfile?.alias ?? hostProfile?.username ?? null;
     const hostName = hostProfile?.realName ?? hostProfile?.name ?? null;
 
+    // ── Paid-circle subscription state ──
+    const isPaidCircle = circle.paid === true || circle.pricePerMonth > 0;
+    const subStatus = circle.subscriptionStatus;
+    const isTrial = subStatus === SubscriptionStatus.TRIAL;
+    const isTrialExpired = subStatus === SubscriptionStatus.TRIAL_EXPIRED;
+    const isExpired = subStatus === SubscriptionStatus.EXPIRED;
+    const isActiveSub = subStatus === SubscriptionStatus.ACTIVE;
+    // A paid member must pay when their trial is done or their month lapsed.
+    const needsPayment = isPaidCircle && isMember && !isOwner && (isTrialExpired || isExpired);
+    const trialsLeft = Math.max(
+        0,
+        (circle.trialSessionsAllowed ?? 0) - (circle.trialSessionsUsed ?? 0),
+    );
+
+    const handlePayment = () => {
+        if (!circle || !id) return;
+        setIsPaying(true);
+        initiatePayment({
+            plan: `CIRCLE_${id}_MONTHLY`,
+            amount: Math.round(circle.pricePerMonth * 100), // rupees → paise
+            userName: alias ?? undefined,
+            onSuccess: () => {
+                setIsPaying(false);
+                addToast({ type: 'success', message: `You're in! Welcome to ${circle.name} 🎉` });
+                queryClient.invalidateQueries({ queryKey: ['circle', id] });
+                queryClient.invalidateQueries({ queryKey: ['myCircles'] });
+            },
+            onFailure: () => setIsPaying(false),
+        });
+    };
+
+    const coachWhatsappLink = circle.coachWhatsappNumber
+        ? `https://wa.me/${circle.coachWhatsappNumber.replace(/[^0-9]/g, '')}` +
+          `?text=${encodeURIComponent(`Hi! I'm trying out ${circle.name} on GullyGram. Quick question: `)}`
+        : null;
+
     // Theme-aware card style
     const cardStyle = {
         backgroundColor: isDark ? 'rgba(26, 26, 46, 0.4)' : 'var(--bg-card)',
@@ -361,6 +401,50 @@ export const CircleDetails: React.FC = () => {
                     <StatCard icon={<TrendingUp size={18} />} label="Reliability" value="–" color="#10B981" isDark={isDark} />
                     <StatCard icon={<Calendar size={18} />} label="Huddles" value={String(circleHuddles.length)} color="#8B5CF6" isDark={isDark} />
                 </div>
+
+                {/* ── Paid-circle subscription banner ── */}
+                {isPaidCircle && isMember && !isOwner && (
+                    <div
+                        className="rounded-xl p-4 flex items-start gap-3"
+                        style={{
+                            backgroundColor: isActiveSub
+                                ? 'rgba(16,185,129,0.08)'
+                                : isTrial
+                                    ? 'var(--badge-bg)'
+                                    : 'rgba(249,115,22,0.08)',
+                            border: `1px solid ${
+                                isActiveSub
+                                    ? 'rgba(16,185,129,0.25)'
+                                    : isTrial
+                                        ? 'var(--badge-border)'
+                                        : 'rgba(249,115,22,0.25)'
+                            }`,
+                        }}
+                    >
+                        {isActiveSub ? (
+                            <CheckCircle size={18} style={{ color: '#10B981', flexShrink: 0, marginTop: 2 }} />
+                        ) : isTrial ? (
+                            <Sparkles size={18} style={{ color: 'var(--accent)', flexShrink: 0, marginTop: 2 }} />
+                        ) : (
+                            <Lock size={18} style={{ color: '#F97316', flexShrink: 0, marginTop: 2 }} />
+                        )}
+                        <div className="flex-1">
+                            <p className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
+                                {isActiveSub && 'Membership active'}
+                                {isTrial && `Free trial — ${trialsLeft} session${trialsLeft !== 1 ? 's' : ''} left`}
+                                {isTrialExpired && 'Trial complete'}
+                                {isExpired && 'Membership expired'}
+                            </p>
+                            <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                                {isActiveSub && circle.subscriptionExpiresAt &&
+                                    `Renews after ${new Date(circle.subscriptionExpiresAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`}
+                                {isTrial && 'Attend sessions to use up your trial, then pay to continue.'}
+                                {isTrialExpired && `Pay ₹${circle.pricePerMonth} to unlock the community and all sessions.`}
+                                {isExpired && `Renew ₹${circle.pricePerMonth} to get back your spot.`}
+                            </p>
+                        </div>
+                    </div>
+                )}
 
                 {/* ── Host Card ── */}
                 <div className="rounded-xl p-5" style={cardStyle}>
@@ -791,12 +875,60 @@ export const CircleDetails: React.FC = () => {
                             : '0 -4px 24px rgba(59,130,246,0.08)',
                     }}>
 
-                        {/* Already a member (non-owner) */}
-                        {isMember && !isOwner && (
+                        {/* Already a member (non-owner) — free circle or active paid sub */}
+                        {isMember && !isOwner && (!isPaidCircle || isActiveSub) && (
                             <div className="flex items-center justify-center gap-2 text-sm font-semibold py-2" style={{ color: '#10B981' }}>
                                 <CheckCircle size={18} />
                                 You're a member of this circle
                             </div>
+                        )}
+
+                        {/* Paid circle: Pay / Renew CTA when trial is done or month lapsed */}
+                        {needsPayment && (
+                            <button
+                                onClick={handlePayment}
+                                disabled={isPaying}
+                                className="w-full py-4 rounded-xl font-extrabold text-base uppercase tracking-widest transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+                                style={{
+                                    backgroundColor: 'var(--accent)',
+                                    color: '#FFFFFF',
+                                    boxShadow: isDark
+                                        ? '0 0 20px rgba(139,92,246,0.4)'
+                                        : '0 0 20px rgba(59,130,246,0.3)',
+                                }}
+                            >
+                                {isPaying ? (
+                                    <><Loader2 size={18} className="animate-spin" /> Opening…</>
+                                ) : (
+                                    <><Wallet size={18} /> {isExpired ? 'Renew' : 'Pay'} ₹{circle.pricePerMonth}/mo</>
+                                )}
+                            </button>
+                        )}
+
+                        {/* Trial member: status line */}
+                        {isTrial && (
+                            <div className="flex items-center justify-center gap-2 text-sm font-semibold py-2" style={{ color: 'var(--accent)' }}>
+                                <Sparkles size={18} />
+                                Free trial — {trialsLeft} session{trialsLeft !== 1 ? 's' : ''} left
+                            </div>
+                        )}
+
+                        {/* Paid circle: WhatsApp the coach (trial+ members) */}
+                        {isPaidCircle && isMember && !isOwner && coachWhatsappLink && (
+                            <a
+                                href={coachWhatsappLink}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="flex items-center justify-center gap-2 w-full py-3 rounded-2xl text-sm font-semibold transition-all"
+                                style={{
+                                    backgroundColor: isDark ? 'rgba(37,211,102,0.15)' : 'rgba(37,211,102,0.1)',
+                                    color: '#25D166',
+                                    border: '1px solid rgba(37,211,102,0.3)',
+                                }}
+                            >
+                                <MessageCircle size={16} />
+                                Message the coach
+                            </a>
                         )}
 
                         {/* OWNER or ADMIN: Create Huddle CTA — backend gates on the same. */}
@@ -837,7 +969,11 @@ export const CircleDetails: React.FC = () => {
                             >
                                 {joinMutation.isPending ? '⏳ Joining...' :
                                     !circle.isPublic ? '🔒 Private Circle' :
-                                        '🔵 Join Circle'}
+                                        isPaidCircle
+                                            ? ((circle.trialSessionsAllowed ?? 0) > 0
+                                                ? `✨ Try ${circle.trialSessionsAllowed} Session${circle.trialSessionsAllowed !== 1 ? 's' : ''} Free`
+                                                : `💳 Join · ₹${circle.pricePerMonth}/mo`)
+                                            : '🔵 Join Circle'}
                             </button>
                         )}
 

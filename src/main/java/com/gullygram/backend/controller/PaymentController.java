@@ -5,13 +5,12 @@ import com.gullygram.backend.dto.request.PaymentVerifyRequest;
 import com.gullygram.backend.dto.response.ApiResponse;
 import com.gullygram.backend.dto.response.PaymentOrderResponse;
 import com.gullygram.backend.entity.Payment;
+import com.gullygram.backend.security.CurrentUser;
 import com.gullygram.backend.service.PaymentService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -23,6 +22,7 @@ import java.util.Map;
 public class PaymentController {
 
     private final PaymentService paymentService;
+    private final CurrentUser currentUser;
 
     /**
      * POST /api/payments/create-order
@@ -30,10 +30,10 @@ public class PaymentController {
      */
     @PostMapping("/create-order")
     public ResponseEntity<ApiResponse<PaymentOrderResponse>> createOrder(
-            @AuthenticationPrincipal UserDetails userDetails,
             @Valid @RequestBody PaymentOrderRequest request) {
 
-        PaymentOrderResponse response = paymentService.createOrder(userDetails.getUsername(), request);
+        String email = currentUser.getCurrentUserEntity().getEmail();
+        PaymentOrderResponse response = paymentService.createOrder(email, request);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success("Order created", response));
     }
@@ -44,10 +44,10 @@ public class PaymentController {
      */
     @PostMapping("/verify")
     public ResponseEntity<ApiResponse<Map<String, Boolean>>> verifyPayment(
-            @AuthenticationPrincipal UserDetails userDetails,
             @Valid @RequestBody PaymentVerifyRequest request) {
 
-        boolean verified = paymentService.verifyPayment(userDetails.getUsername(), request);
+        String email = currentUser.getCurrentUserEntity().getEmail();
+        boolean verified = paymentService.verifyPayment(email, request);
 
         if (verified) {
             return ResponseEntity.ok(
@@ -63,10 +63,9 @@ public class PaymentController {
      * Returns all payments for the authenticated user.
      */
     @GetMapping("/history")
-    public ResponseEntity<ApiResponse<List<Payment>>> getHistory(
-            @AuthenticationPrincipal UserDetails userDetails) {
-
-        List<Payment> history = paymentService.getPaymentHistory(userDetails.getUsername());
+    public ResponseEntity<ApiResponse<List<Payment>>> getHistory() {
+        String email = currentUser.getCurrentUserEntity().getEmail();
+        List<Payment> history = paymentService.getPaymentHistory(email);
         return ResponseEntity.ok(ApiResponse.success("Payment history", history));
     }
 }

@@ -48,6 +48,29 @@ public class Circle {
     @Column(name = "community_invite_url", length = 500)
     private String communityInviteUrl;
 
+    /** Coach's WhatsApp number for 1-on-1 DMs — visible to trial+ members. */
+    @Column(name = "coach_whatsapp_number", length = 20)
+    private String coachWhatsappNumber;
+
+    /** Free trial sessions a paid circle grants before payment is required. */
+    @Column(name = "trial_sessions_allowed", nullable = false)
+    @Builder.Default
+    private Integer trialSessionsAllowed = 1;
+
+    @Column(name = "coach_bank_account_holder", length = 120)
+    private String coachBankAccountHolder;
+
+    @Column(name = "coach_bank_account_number", length = 40)
+    private String coachBankAccountNumber;
+
+    @Column(name = "coach_bank_ifsc", length = 15)
+    private String coachBankIfsc;
+
+    /** A circle is paid when it carries a positive monthly price. */
+    public boolean isPaid() {
+        return pricePerMonth != null && pricePerMonth.compareTo(BigDecimal.ZERO) > 0;
+    }
+
     // Location (for discoverability)
     private Double lat;
     private Double lon;

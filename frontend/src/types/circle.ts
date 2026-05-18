@@ -14,7 +14,15 @@ export interface Circle {
     memberCount?: number;
     isMember?: boolean;
     userRole?: string; // 'OWNER' | 'ADMIN' | 'MEMBER'
-    communityInviteUrl?: string; // only present after first RSVP
+    communityInviteUrl?: string; // only present after first RSVP + entitled status
+
+    // Paid-circle fields
+    paid?: boolean;
+    coachWhatsappNumber?: string;
+    trialSessionsAllowed?: number;
+    subscriptionStatus?: SubscriptionStatus; // requesting user's status, null if not a member
+    trialSessionsUsed?: number;
+    subscriptionExpiresAt?: string;
 }
 
 export interface CircleMember {
@@ -35,6 +43,8 @@ export enum CircleRole {
 
 export enum SubscriptionStatus {
     FREE = 'FREE',
+    TRIAL = 'TRIAL',
+    TRIAL_EXPIRED = 'TRIAL_EXPIRED',
     ACTIVE = 'ACTIVE',
     EXPIRED = 'EXPIRED',
 }
@@ -46,6 +56,12 @@ export interface CreateCircleRequest {
     pricePerMonth?: number;
     lat: number;
     lon: number;
+    coachWhatsappNumber?: string;
+    trialSessionsAllowed?: number;
+    coachBankAccountHolder?: string;
+    coachBankAccountNumber?: string;
+    coachBankIfsc?: string;
+    communityInviteUrl?: string;
 }
 
 export interface CircleWithMembers extends Circle {

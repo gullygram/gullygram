@@ -40,6 +40,15 @@ public class CircleMember {
     @Builder.Default
     private SubscriptionStatus subscriptionStatus = SubscriptionStatus.FREE;
 
+    /** Trial sessions attended so far — only meaningful while status = TRIAL. */
+    @Column(name = "trial_sessions_used", nullable = false)
+    @Builder.Default
+    private Integer trialSessionsUsed = 0;
+
+    /** When the current paid month lapses. Null for FREE / TRIAL members. */
+    @Column(name = "subscription_expires_at")
+    private LocalDateTime subscriptionExpiresAt;
+
     @CreationTimestamp
     @Column(name = "joined_at", updatable = false)
     private LocalDateTime joinedAt;
@@ -53,6 +62,10 @@ public class CircleMember {
     }
 
     public enum SubscriptionStatus {
-        FREE, ACTIVE, EXPIRED
+        FREE,           // member of a free circle — permanent
+        TRIAL,          // paid circle, in the free trial window
+        TRIAL_EXPIRED,  // trial sessions used up, not yet paid
+        ACTIVE,         // paid and within the 30-day window
+        EXPIRED         // paid window lapsed without renewal
     }
 }
