@@ -314,6 +314,68 @@ public class AuthService {
     }
 
     /**
+     * Firebase Phone Auth signup: frontend completes phone verification, sends the ID
+     * token + chosen alias here. Creates a phone-only account (no email, no password).
+     * Mirrors {@link #loginWithFirebaseToken} for the token-verify leg, but creates
+     * instead of rejecting when the phone is new — this is what opens the WhatsApp
+     * share-link funnel to recipients.
+     */
+    @Transactional
+    public AuthResponse signupWithFirebaseToken(FirebasePhoneSignupRequest request) {
+        String phone;
+        try {
+            FirebaseToken decoded = FirebaseAuth.getInstance().verifyIdToken(request.getIdToken());
+            phone = (String) decoded.getClaims().get("phone_number");
+        } catch (Exception e) {
+            log.error("Firebase token verification failed during phone signup", e);
+            throw new UnauthorizedException("Invalid Firebase token");
+        }
+
+        if (!StringUtils.hasText(phone)) {
+            throw new BadRequestException("Firebase token does not contain a phone number");
+        }
+
+        if (userRepository.findByPhone(phone).isPresent()) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.CONFLICT,
+                "An account already uses this phone — please log in.");
+        }
+
+        if (userProfileRepository.existsByAlias(request.getAlias())) {
+            throw new BadRequestException("Alias already taken");
+        }
+
+        User user = User.builder()
+            .phone(phone)
+            .status(User.UserStatus.ACTIVE)
+            .karmaScore(100)
+            .accountType(User.AccountType.INDIVIDUAL)
+            .emailVerified(true)
+            .build();
+
+        user = userRepository.save(user);
+
+        UserProfile profile = UserProfile.builder()
+            .user(user)
+            .alias(request.getAlias())
+            .realName(request.getRealName())
+            .defaultRadiusKm(10)
+            .build();
+
+        userProfileRepository.save(profile);
+
+        String token = jwtUtil.generateToken(user.getId());
+
+        return AuthResponse.builder()
+            .accessToken(token)
+            .userId(user.getId())
+            .alias(profile.getAlias())
+            .profileComplete(StringUtils.hasText(profile.getRealName()))
+            .emailVerified(true)
+            .build();
+    }
+
+    /**
      * Existing phone-OTP sign-in flow (unchanged).
      */
     @Transactional

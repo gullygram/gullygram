@@ -32,6 +32,15 @@ export const authService = {
         return response.data.data;
     },
 
+    async signupWithFirebaseToken(idToken: string, alias: string, realName?: string): Promise<AuthResponse> {
+        const response = await api.post<ApiResponse<AuthResponse>>('/auth/firebase/phone/signup', {
+            idToken,
+            alias,
+            realName,
+        });
+        return response.data.data;
+    },
+
     async requestOtp(data: OtpRequest): Promise<{ message: string }> {
         const response = await api.post<ApiResponse<void>>('/auth/otp/request', data);
         return { message: response.data.message };

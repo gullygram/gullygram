@@ -33,12 +33,35 @@ api.interceptors.response.use(
     (response) => response,
     (error: AxiosError<ApiError>) => {
         const originalRequest = error.config;
-        const isAuthRoute = originalRequest?.url?.includes('/auth/login') || originalRequest?.url?.includes('/auth/signup');
+        const isAuthRoute = originalRequest?.url?.includes('/auth/');
+        const status = error.response?.status;
 
-        if ((error.response?.status === 401 || error.response?.status === 403) && !isAuthRoute) {
-            // Token expired or invalid (but don't redirect if we are actively trying to log in/sign up)
-            localStorage.removeItem('gullygram-auth');
-            window.location.href = '/login';
+        if ((status === 401 || status === 403) && !isAuthRoute) {
+            let hadToken = false;
+            try {
+                hadToken = !!JSON.parse(localStorage.getItem('gullygram-auth') || '{}')?.state?.token;
+            } catch { /* malformed — treat as no token */ }
+
+            // A 403 while holding a valid token is a business-rule denial (e.g. "not a
+            // circle member"), NOT a session failure — let the calling page handle it.
+            const isBusinessForbidden = status === 403 && hadToken;
+
+            if (!isBusinessForbidden) {
+                localStorage.removeItem('gullygram-auth');
+                const path = window.location.pathname;
+                const authPages = ['/login', '/signup', '/signup/phone', '/login/phone', '/'];
+                if (!authPages.includes(path)) {
+                    // Unauthenticated visitor on a huddle/circle deep link is almost always
+                    // a WhatsApp share-link recipient — send them to phone signup.
+                    const isShareSurface = path.startsWith('/huddles/') || path.startsWith('/circles/');
+                    if (isShareSurface && !hadToken) {
+                        localStorage.setItem('postAuthRedirect', path + window.location.search);
+                        window.location.href = '/signup/phone';
+                    } else {
+                        window.location.href = '/login';
+                    }
+                }
+            }
         }
 
         const apiError: ApiError = {

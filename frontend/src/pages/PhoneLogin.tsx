@@ -49,7 +49,13 @@ export const PhoneLogin: React.FC = () => {
             const idToken = await confirmPhoneOtp(confirmation, otp.trim());
             const authData = await authService.loginWithFirebaseToken(idToken);
             login(authData as any);
-            navigate('/profile');
+            const redirect = localStorage.getItem('postAuthRedirect');
+            if (redirect) {
+                localStorage.removeItem('postAuthRedirect');
+                navigate(redirect);
+            } else {
+                navigate('/profile');
+            }
         } catch (err: any) {
             setError(err.message || 'Invalid OTP. Please try again.');
         } finally {

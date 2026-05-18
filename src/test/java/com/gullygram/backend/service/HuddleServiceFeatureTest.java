@@ -169,13 +169,16 @@ class HuddleServiceFeatureTest {
     class NonMemberCircleJoin {
 
         @Test
-        @DisplayName("Non-member joining a circle's huddle → 403 FORBIDDEN with explanatory message")
+        @DisplayName("Non-member joining a PAID/private circle's huddle → 403 FORBIDDEN with explanatory message")
         void joinCircleHuddle_NonMember_ShouldReturn403() {
             UUID huddleId = UUID.randomUUID();
+            // Private circle: auto-join must NOT apply — non-member stays hard-gated.
+            Circle privateCircle = Circle.builder()
+                    .id(circleId).name("Invite-only Trekkers").isPublic(false).build();
             Huddle huddle = Huddle.builder()
                     .id(huddleId)
                     .creator(creator)
-                    .circle(circle)
+                    .circle(privateCircle)
                     .status(Huddle.HuddleStatus.OPEN)
                     .maxParticipants(10)
                     .build();

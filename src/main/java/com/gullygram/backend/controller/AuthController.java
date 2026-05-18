@@ -73,6 +73,13 @@ public class AuthController {
         return ResponseEntity.ok(ApiResponse.success("Login successful", response));
     }
 
+    @PostMapping("/firebase/phone/signup")
+    public ResponseEntity<ApiResponse<AuthResponse>> signupWithFirebaseToken(@Valid @RequestBody FirebasePhoneSignupRequest request) {
+        AuthResponse response = authService.signupWithFirebaseToken(request);
+        return ResponseEntity.status(HttpStatus.CREATED)
+            .body(ApiResponse.success("User registered successfully", response));
+    }
+
     @PostMapping("/forgot-password")
     public ResponseEntity<ApiResponse<Void>> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
         authService.requestPasswordReset(request);

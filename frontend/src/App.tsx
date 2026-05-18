@@ -41,6 +41,7 @@ const HelpSupport = React.lazy(() => import('@/pages/HelpSupport').then(module =
 const ForgotPassword = React.lazy(() => import('@/pages/ForgotPassword').then(module => ({ default: module.ForgotPassword })));
 const ResetPassword = React.lazy(() => import('@/pages/ResetPassword').then(module => ({ default: module.ResetPassword })));
 const PhoneLogin = React.lazy(() => import('@/pages/PhoneLogin').then(module => ({ default: module.PhoneLogin })));
+const PhoneSignup = React.lazy(() => import('@/pages/PhoneSignup').then(module => ({ default: module.PhoneSignup })));
 
 import { MainLayout } from '@/components/MainLayout';
 
@@ -53,8 +54,20 @@ const queryClient = new QueryClient({
     },
 });
 
+// Single source of truth for where to land after auth. If ProtectedRoute (or the
+// api interceptor) stashed a deep link in `postAuthRedirect`, honor it; otherwise
+// fall back. Used by the /signup, /signup/phone and /login route guards so the
+// guard and the page never disagree on the destination.
+const PostAuthRedirect: React.FC<{ fallback: string }> = ({ fallback }) => {
+    // Capture the destination once in a pure initializer (safe under StrictMode's
+    // double-render), then clear the stash in an effect so it isn't reused.
+    const [dest] = React.useState(() => localStorage.getItem('postAuthRedirect') || fallback);
+    useEffect(() => { localStorage.removeItem('postAuthRedirect'); }, []);
+    return <Navigate to={dest} replace />;
+};
+
 const AppRoutes: React.FC = () => {
-    const { isAuthenticated, _hasHydrated, isNewUser, emailVerified } = useAuthStore();
+    const { isAuthenticated, _hasHydrated, isNewUser } = useAuthStore();
     const { theme } = useThemeStore();
     const navigate = useNavigate();
 
@@ -141,21 +154,25 @@ const AppRoutes: React.FC = () => {
                     path="/signup"
                     element={
                         isAuthenticated ? (
-                            !emailVerified ? (
-                                <Navigate to="/check-email" replace />
-                            ) : isNewUser ? (
-                                <Navigate to="/onboarding/interests" replace />
-                            ) : (
-                                <Navigate to="/profile" replace />
-                            )
+                            <PostAuthRedirect fallback={isNewUser ? '/onboarding/interests' : '/profile'} />
                         ) : (
                             <Signup />
                         )
                     }
                 />
                 <Route
+                    path="/signup/phone"
+                    element={
+                        isAuthenticated ? (
+                            <PostAuthRedirect fallback={isNewUser ? '/onboarding/interests' : '/profile'} />
+                        ) : (
+                            <PhoneSignup />
+                        )
+                    }
+                />
+                <Route
                     path="/login"
-                    element={isAuthenticated ? <Navigate to="/profile" replace /> : <Login />}
+                    element={isAuthenticated ? <PostAuthRedirect fallback="/profile" /> : <Login />}
                 />
                 <Route path="/verify-email" element={<VerifyEmail />} />
                 <Route path="/forgot-password" element={<ForgotPassword />} />

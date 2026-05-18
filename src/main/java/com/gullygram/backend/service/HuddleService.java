@@ -25,6 +25,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -47,6 +48,7 @@ public class HuddleService {
     private final UserProfileRepository userProfileRepository;
     private final PushNotificationService pushNotificationService;
     private final StreakService streakService;
+    private final CircleService circleService;
 
     @Transactional
     public HuddleResponse createHuddle(UUID userId, CreateHuddleRequest request) {
@@ -260,13 +262,25 @@ public class HuddleService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Huddle is not open");
         }
 
-        // Circle membership gate: non-members cannot join a circle's huddle
+        // Circle membership gate. Non-members joining a FREE + public circle's huddle
+        // are auto-joined into the circle (this is what makes the WhatsApp share-link
+        // funnel work — a recipient RSVPs and lands inside the circle in one tap).
+        // Paid or private circles keep the hard 403: auto-join must never bypass payment.
         if (huddle.getCircle() != null) {
-            boolean isMember = circleMemberRepository.existsByCircleIdAndUserId(
-                    huddle.getCircle().getId(), userId);
+            Circle circle = huddle.getCircle();
+            boolean isMember = circleMemberRepository.existsByCircleIdAndUserId(circle.getId(), userId);
             if (!isMember) {
-                throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                        "You must be a member of the circle to join this huddle");
+                boolean isFree = circle.getPricePerMonth() == null
+                        || circle.getPricePerMonth().compareTo(BigDecimal.ZERO) == 0;
+                if (circle.isPublic() && isFree) {
+                    User joiningUser = userRepository.findById(userId)
+                            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+                    circleService.joinCircle(joiningUser, circle.getId());
+                    log.info("Auto-joined user {} into free public circle {} via huddle RSVP", userId, circle.getId());
+                } else {
+                    throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                            "You must be a member of the circle to join this huddle");
+                }
             }
         }
 
