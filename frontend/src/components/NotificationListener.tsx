@@ -32,23 +32,8 @@ export const NotificationListener: React.FC = () => {
                     // Skip toasts on first load (so we don't spam user on refresh)
                     if (isFirstPoll.current) return;
 
-                    // Skip if current user is on the chat page with this person
-                    // (Primitive check: if URL contains sender ID, don't toast message)
-                    if (notif.type === 'NEW_MESSAGE' && location.pathname.includes(notif.actor?.userId || 'xxxx')) {
-                        return;
-                    }
-
-                    // Only toast MESSAGES as per user request
-                    if (notif.type === 'NEW_MESSAGE') {
-                        addToast({
-                            type: 'message',
-                            message: notif.message,
-                            title: notif.actor?.alias || 'New Message',
-                            avatarUrl: notif.actor?.avatarUrl,
-                            actionPath: `/messages`, // Or specific conversation if we had ID
-                            duration: 5000
-                        });
-                    }
+                    // Chat surface archived 2026-05-18 — swallow NEW_MESSAGE toasts.
+                    if (notif.type === 'NEW_MESSAGE') return;
                 });
 
                 isFirstPoll.current = false;

@@ -74,6 +74,12 @@ public class LeaderboardService {
         Map<UUID, Integer> attendanceByUser = new HashMap<>();
         Map<UUID, User> userById = new HashMap<>();
 
+        // Extra Crew-lane aggregations computed from the same `rows` fetch:
+        //   weekendCheckinsByUser → Weekend Warrior rule needs 100% Sat/Sun.
+        //   totalCheckinsByUser   → denominator for that rule.
+        Map<UUID, Integer> weekendCheckinsByUser = new HashMap<>();
+        Map<UUID, Integer> totalCheckinsByUser = new HashMap<>();
+
         for (HuddleParticipant p : rows) {
             User u = p.getUser();
             UUID uid = u.getId();
@@ -82,6 +88,14 @@ public class LeaderboardService {
             // Attendance counts every checked-in huddle for this circle this week.
             if (Boolean.TRUE.equals(p.getCheckedIn())) {
                 attendanceByUser.merge(uid, 1, Integer::sum);
+                totalCheckinsByUser.merge(uid, 1, Integer::sum);
+                LocalDateTime checkInAt = p.getCheckedInAt();
+                if (checkInAt != null) {
+                    DayOfWeek dow = checkInAt.getDayOfWeek();
+                    if (dow == DayOfWeek.SATURDAY || dow == DayOfWeek.SUNDAY) {
+                        weekendCheckinsByUser.merge(uid, 1, Integer::sum);
+                    }
+                }
             }
 
             // Distance + pace require a run submission. Non-Strava members
@@ -102,9 +116,27 @@ public class LeaderboardService {
             userById.putIfAbsent(m.getUser().getId(), m.getUser());
         }
 
+        // For New Face / Welcome Back labels, fetch each member's first-ever
+        // join and most recent pre-window check-in in one batched query.
+        Map<UUID, HuddleParticipantRepository.UserActivityWindow> windowByUser = new HashMap<>();
+        if (!userById.isEmpty()) {
+            huddleParticipantRepository
+                    .findActivityWindows(userById.keySet(), weekStart.atStartOfDay())
+                    .forEach(w -> windowByUser.put(w.getUserId(), w));
+        }
+
+        List<LeaderboardResponse.CrewRow> crew = buildCrewLane(
+                members,
+                attendanceByUser,
+                weekendCheckinsByUser,
+                totalCheckinsByUser,
+                windowByUser,
+                weekStart.atStartOfDay());
+
         return LeaderboardResponse.builder()
                 .weekStart(weekStart)
                 .weekEnd(weekEnd.minusDays(1)) // inclusive Sunday for display
+                .crew(crew)
                 .distance(buildDistanceLane(distanceByUser, userById))
                 .pace(buildPaceLane(bestPaceByUser, userById))
                 .attendance(buildAttendanceLane(attendanceByUser, userById))
@@ -187,5 +219,118 @@ public class LeaderboardService {
                 .userId(u.getId())
                 .alias(profile != null ? profile.getAlias() : null)
                 .avatarUrl(profile != null ? profile.getAvatarUrlAlias() : null);
+    }
+
+    // ---- Crew lane (primary view) ------------------------------------------
+
+    /** 14-day windows used by the New Face and Welcome Back rules. */
+    private static final long NEW_FACE_WINDOW_DAYS = 14;
+    private static final long WELCOME_BACK_GAP_DAYS = 14;
+
+    /**
+     * Build the inclusive Crew lane. One row per member who has either a
+     * non-zero streak or at least one huddle this week. Each row gets exactly
+     * one label (priority-resolved; never null because SHOWED_UP is the floor).
+     */
+    private List<LeaderboardResponse.CrewRow> buildCrewLane(
+            List<CircleMember> members,
+            Map<UUID, Integer> huddlesThisWeekByUser,
+            Map<UUID, Integer> weekendCheckinsByUser,
+            Map<UUID, Integer> totalCheckinsByUser,
+            Map<UUID, HuddleParticipantRepository.UserActivityWindow> windowByUser,
+            LocalDateTime weekStart) {
+
+        record Scored(User user, int streak, int huddlesThisWeek,
+                      int weekendCheckins, int totalCheckins,
+                      LocalDateTime firstJoin, LocalDateTime lastBefore) {}
+
+        List<Scored> active = new ArrayList<>();
+        for (CircleMember m : members) {
+            User u = m.getUser();
+            int streak = u.getStreakCount() == null ? 0 : u.getStreakCount();
+            int huddles = huddlesThisWeekByUser.getOrDefault(u.getId(), 0);
+            if (streak <= 0 && huddles <= 0) continue; // hide inactive
+
+            HuddleParticipantRepository.UserActivityWindow w = windowByUser.get(u.getId());
+            active.add(new Scored(
+                    u,
+                    streak,
+                    huddles,
+                    weekendCheckinsByUser.getOrDefault(u.getId(), 0),
+                    totalCheckinsByUser.getOrDefault(u.getId(), 0),
+                    w == null ? null : w.getFirstJoin(),
+                    w == null ? null : w.getLastBefore()));
+        }
+
+        active.sort(Comparator
+                .comparingInt((Scored s) -> s.streak).reversed()
+                .thenComparing(Comparator.comparingInt((Scored s) -> s.huddlesThisWeek).reversed())
+                .thenComparing(s -> {
+                    UserProfile p = s.user.getProfile();
+                    return p == null || p.getAlias() == null ? "" : p.getAlias();
+                }));
+
+        List<LeaderboardResponse.CrewRow> out = new ArrayList<>(Math.min(active.size(), LANE_LIMIT));
+        int rank = 1;
+        for (Scored s : active) {
+            if (rank > LANE_LIMIT) break;
+            CrewLabel label = assignLabel(
+                    s.streak, s.huddlesThisWeek, s.weekendCheckins, s.totalCheckins,
+                    s.firstJoin, s.lastBefore, weekStart);
+            UserProfile profile = s.user.getProfile();
+            out.add(LeaderboardResponse.CrewRow.builder()
+                    .rank(rank++)
+                    .userId(s.user.getId())
+                    .alias(profile != null ? profile.getAlias() : null)
+                    .avatarUrl(profile != null ? profile.getAvatarUrlAlias() : null)
+                    .streakDays(s.streak)
+                    .huddlesThisWeek(s.huddlesThisWeek)
+                    .label(label.name())
+                    .labelEmoji(label.emoji)
+                    .labelText(label.text)
+                    .build());
+        }
+        return out;
+    }
+
+    /**
+     * Priority-resolved label assignment. First matching rule wins.
+     * Order: On Fire → Community Regular → Welcome Back → New Face →
+     * Weekend Warrior → Consistent → Showed Up (fallback).
+     */
+    static CrewLabel assignLabel(int streak, int huddlesThisWeek,
+                                  int weekendCheckins, int totalCheckins,
+                                  LocalDateTime firstJoin, LocalDateTime lastBefore,
+                                  LocalDateTime weekStart) {
+        if (streak >= 7) return CrewLabel.ON_FIRE;
+        if (huddlesThisWeek >= 4) return CrewLabel.COMMUNITY_REGULAR;
+        if (huddlesThisWeek >= 1 && lastBefore != null
+                && lastBefore.isBefore(weekStart.minusDays(WELCOME_BACK_GAP_DAYS))) {
+            return CrewLabel.WELCOME_BACK;
+        }
+        if (firstJoin != null
+                && firstJoin.isAfter(weekStart.minusDays(NEW_FACE_WINDOW_DAYS))) {
+            return CrewLabel.NEW_FACE;
+        }
+        if (huddlesThisWeek >= 2 && totalCheckins > 0 && weekendCheckins == totalCheckins) {
+            return CrewLabel.WEEKEND_WARRIOR;
+        }
+        if (streak >= 2) return CrewLabel.CONSISTENT;
+        return CrewLabel.SHOWED_UP;
+    }
+
+    /** Crew identity labels — emoji + display text live with the rule. */
+    enum CrewLabel {
+        ON_FIRE("🔥", "On Fire"),
+        COMMUNITY_REGULAR("💪", "Community Regular"),
+        WELCOME_BACK("👋", "Welcome Back"),
+        NEW_FACE("🌱", "New Face"),
+        WEEKEND_WARRIOR("🏃", "Weekend Warrior"),
+        CONSISTENT("⚡", "Consistent"),
+        SHOWED_UP("✨", "Showed Up");
+
+        final String emoji;
+        final String text;
+        CrewLabel(String emoji, String text) { this.emoji = emoji; this.text = text; }
     }
 }

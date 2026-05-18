@@ -28,4 +28,17 @@ public interface HuddleRepository extends JpaRepository<Huddle, UUID> {
 
     @Query("SELECT h FROM Huddle h WHERE h.status = 'OPEN' AND h.endTime > CURRENT_TIMESTAMP AND (LOWER(h.title) LIKE LOWER(CONCAT('%', :query, '%')) OR LOWER(h.description) LIKE LOWER(CONCAT('%', :query, '%'))) ORDER BY h.startTime ASC")
     List<Huddle> searchHuddles(@Param("query") String query);
+
+    /**
+     * Huddles eligible for the T-2h owner reminder: still OPEN, start_time
+     * lands inside the configured pre-start window, and no reminder has fired
+     * yet. The partial index from V37 keeps this cheap.
+     */
+    @Query("SELECT h FROM Huddle h "
+            + "WHERE h.status = 'OPEN' "
+            + "AND h.reminderSentAt IS NULL "
+            + "AND h.startTime >= :from "
+            + "AND h.startTime < :to")
+    List<Huddle> findHuddlesForReminder(@Param("from") LocalDateTime from,
+                                        @Param("to") LocalDateTime to);
 }

@@ -25,9 +25,8 @@ const PostDetail = React.lazy(() => import('@/pages/PostDetail').then(module => 
 const Discover = React.lazy(() => import('@/pages/Discover').then(module => ({ default: module.Discover })));
 const Search = React.lazy(() => import('@/pages/Search')); // Default export
 const UserProfile = React.lazy(() => import('@/pages/UserProfile').then(module => ({ default: module.UserProfile })));
-const Messages = React.lazy(() => import('@/pages/Messages').then(module => ({ default: module.Messages })));
-const Chat = React.lazy(() => import('@/pages/Chat').then(module => ({ default: module.Chat })));
-const NewChat = React.lazy(() => import('@/pages/NewChat').then(module => ({ default: module.NewChat })));
+// Messages/Chat/NewChat: archived 2026-05-18 — DM surface removed in favor of WhatsApp share flows.
+// Backend (Conversation/Message + WebSocket) stays live; revive these imports + routes to bring back.
 const Notifications = React.lazy(() => import('@/pages/Notifications')); // Default export
 const LaunchDashboard = React.lazy(() => import('@/pages/LaunchDashboard').then(module => ({ default: module.LaunchDashboard })));
 const DashboardHub = React.lazy(() => import('@/pages/DashboardHub').then(module => ({ default: module.DashboardHub })));
@@ -333,30 +332,9 @@ const AppRoutes: React.FC = () => {
                             </ProtectedRoute>
                         }
                     />
-                    <Route
-                        path="/messages"
-                        element={
-                            <ProtectedRoute>
-                                <Messages />
-                            </ProtectedRoute>
-                        }
-                    />
-                    <Route
-                        path="/messages/:conversationId"
-                        element={
-                            <ProtectedRoute>
-                                <Chat />
-                            </ProtectedRoute>
-                        }
-                    />
-                    <Route
-                        path="/messages/new/:userId"
-                        element={
-                            <ProtectedRoute>
-                                <NewChat />
-                            </ProtectedRoute>
-                        }
-                    />
+                    {/* /messages, /messages/:conversationId, /messages/new/:userId — archived 2026-05-18.
+                        Chat surface removed in favor of WhatsApp. Re-add these <Route>s plus the lazy imports
+                        at the top of this file to restore. Backend conversation/message endpoints still live. */}
                     <Route
                         path="/notifications"
                         element={

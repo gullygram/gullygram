@@ -112,11 +112,34 @@ export interface PaceLeaderboardEntry extends LeaderboardEntryBase { bestPaceSec
 export interface AttendanceLeaderboardEntry extends LeaderboardEntryBase { huddlesAttended: number; }
 export interface StreakLeaderboardEntry extends LeaderboardEntryBase { streakDays: number; }
 
+export type CrewLabel =
+    | 'ON_FIRE'
+    | 'COMMUNITY_REGULAR'
+    | 'WELCOME_BACK'
+    | 'NEW_FACE'
+    | 'WEEKEND_WARRIOR'
+    | 'CONSISTENT'
+    | 'SHOWED_UP';
+
+export interface CrewRow extends LeaderboardEntryBase {
+    streakDays: number;
+    huddlesThisWeek: number;
+    label: CrewLabel;
+    labelEmoji: string;
+    labelText: string;
+}
+
 export interface CircleLeaderboard {
     weekStart: string;
     weekEnd: string;
+    /** Primary lane — the inclusive Crew view rendered by the UI. */
+    crew: CrewRow[];
+    /** @deprecated kept for back-compat with older clients; the UI no longer reads this. */
     distance: DistanceLeaderboardEntry[];
+    /** @deprecated */
     pace: PaceLeaderboardEntry[];
+    /** @deprecated */
     attendance: AttendanceLeaderboardEntry[];
+    /** @deprecated */
     streak: StreakLeaderboardEntry[];
 }

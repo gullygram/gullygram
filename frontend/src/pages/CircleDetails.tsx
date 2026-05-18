@@ -14,6 +14,7 @@ import { useAuthStore } from '@/store/authStore';
 import { useToastStore } from '@/store/toastStore';
 import { CreateHuddleModal } from '@/components/huddles/CreateHuddleModal';
 import { CircleLeaderboard } from '@/components/circles/CircleLeaderboard';
+import { WhatsAppShareButton, buildShareEntityUrl } from '@/components/share/WhatsAppShareButton';
 import { huddleService } from '@/services/huddleService';
 import { api } from '@/services/api';
 
@@ -578,14 +579,27 @@ export const CircleDetails: React.FC = () => {
                                         <p className="text-sm leading-relaxed mb-3" style={{ color: 'var(--text-primary)' }}>
                                             {broadcast.content}
                                         </p>
-                                        <div className="flex items-center gap-2">
-                                            <div className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold"
-                                                style={{ backgroundColor: 'var(--accent)', color: 'white' }}>
-                                                {broadcast.senderAlias?.[0]?.toUpperCase()}
+                                        <div className="flex items-center justify-between gap-2">
+                                            <div className="flex items-center gap-2">
+                                                <div className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold"
+                                                    style={{ backgroundColor: 'var(--accent)', color: 'white' }}>
+                                                    {broadcast.senderAlias?.[0]?.toUpperCase()}
+                                                </div>
+                                                <span className="text-[11px] font-semibold" style={{ color: 'var(--text-muted)' }}>
+                                                    {broadcast.senderAlias}
+                                                </span>
                                             </div>
-                                            <span className="text-[11px] font-semibold" style={{ color: 'var(--text-muted)' }}>
-                                                {broadcast.senderAlias}
-                                            </span>
+                                            {/* Owner/admin only: forward broadcast to their WhatsApp group. */}
+                                            {(circle?.userRole === 'OWNER' || circle?.userRole === 'ADMIN') && id && (
+                                                <WhatsAppShareButton
+                                                    text={`📢 ${circle?.name}\n\n${broadcast.content}`}
+                                                    url={buildShareEntityUrl('circle', id)}
+                                                    source="broadcast"
+                                                    sharerId={currentUserId || undefined}
+                                                    size="sm"
+                                                    label="Share to WhatsApp"
+                                                />
+                                            )}
                                         </div>
                                     </div>
                                 ))}

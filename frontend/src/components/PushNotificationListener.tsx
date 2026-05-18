@@ -5,12 +5,10 @@ import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/store/authStore';
 import notificationService from '@/services/notificationService';
 import { useToastStore } from '@/store/toastStore';
-import { useMessageStore } from '@/store/messageStore';
 
 export const PushNotificationListener: React.FC = () => {
     const { isAuthenticated, setFcmToken } = useAuthStore();
     const { addToast } = useToastStore();
-    const { activeConversationId } = useMessageStore();
     const navigate = useNavigate();
 
     useEffect(() => {
@@ -56,16 +54,17 @@ export const PushNotificationListener: React.FC = () => {
                 await PushNotifications.addListener('pushNotificationReceived', (notification) => {
                     console.info('Push notification received in foreground:', notification);
 
-                    // Suppress message push if user is already in an active chat
+                    // Chat surface archived 2026-05-18 — swallow NEW_MESSAGE pushes so we don't
+                    // toast users to a removed /messages route. Backend still emits them.
                     const isMessageNotif = notification.data?.type === 'NEW_MESSAGE' || notification.data?.entityType === 'MESSAGE';
-                    if (isMessageNotif && activeConversationId) return;
+                    if (isMessageNotif) return;
 
                     addToast({
                         type: 'message',
                         title: notification.title || 'Notification',
                         message: notification.body || '',
                         duration: 5000,
-                        actionPath: isMessageNotif ? '/messages' : '/notifications'
+                        actionPath: '/notifications'
                     });
                 });
 
@@ -83,7 +82,8 @@ export const PushNotificationListener: React.FC = () => {
                             navigate(actorId ? `/user/${actorId}` : '/notifications');
                             break;
                         case 'NEW_MESSAGE':
-                            navigate(actorId ? `/messages?userId=${actorId}` : '/messages');
+                            // Chat archived 2026-05-18 — no route to navigate to. Drop the tap-through.
+                            navigate('/notifications');
                             break;
                         case 'POST_LIKE':
                         case 'POST_COMMENT':
@@ -96,6 +96,13 @@ export const PushNotificationListener: React.FC = () => {
                         case 'HUDDLE_REMINDER': {
                             const hid = data.huddleId || entityId;
                             navigate(hid ? `/huddles/${hid}` : '/notifications');
+                            break;
+                        }
+                        case 'HUDDLE_REMINDER_OWNER': {
+                            // T-2h owner nudge — open the huddle with ?remind=1 so
+                            // HuddleDetail surfaces the WhatsApp-share modal.
+                            const hid = data.huddleId || entityId;
+                            navigate(hid ? `/huddles/${hid}?remind=1` : '/notifications');
                             break;
                         }
                         case 'HUDDLE_ENDED': {

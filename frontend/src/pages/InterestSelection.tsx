@@ -1,23 +1,7 @@
 import React, { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import {
-    Dumbbell,
-    BookOpen,
-    Music,
-    Camera,
-    Plane,
-    Pizza,
-    Gamepad2,
-    Palette,
-    Film,
-    Shirt,
-    ChefHat,
-    Heart,
-    Laptop,
-    CircleDot,
-    ArrowLeft
-} from 'lucide-react';
+import { CircleDot, Heart, ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { InterestCard } from '@/components/ui/InterestCard';
 import { interestService } from '@/services/interestService';
@@ -25,41 +9,17 @@ import { useOnboardingStore } from '@/store/onboardingStore';
 import { useAuthStore } from '@/store/authStore';
 import type { Interest } from '@/types';
 
-// Icon mapping for interests
+// Narrowed to Sports only — see plan part 4. Backend still serves all interests;
+// frontend filters to the one we want surfaced today. Add a name to ENABLED_INTERESTS
+// to re-enable it without touching anything else.
+const ENABLED_INTERESTS = new Set<string>(['Sports']);
+
 const iconMap: Record<string, React.ReactNode> = {
-    'Bodybuilding': <Dumbbell size={48} />,
-    'Books': <BookOpen size={48} />,
-    'Dance': <Heart size={48} />,
-    'Music': <Music size={48} />,
     'Sports': <CircleDot size={48} />,
-    'Technology': <Laptop size={48} />,
-    'Food': <Pizza size={48} />,
-    'Travel': <Plane size={48} />,
-    'Photography': <Camera size={48} />,
-    'Gaming': <Gamepad2 size={48} />,
-    'Art': <Palette size={48} />,
-    'Movies': <Film size={48} />,
-    'Fitness': <Heart size={48} />,
-    'Cooking': <ChefHat size={48} />,
-    'Fashion': <Shirt size={48} />,
 };
 
 const colorClassMap: Record<string, string> = {
-    'Bodybuilding': 'interest-bodybuilding',
-    'Books': 'interest-books',
-    'Dance': 'interest-dance',
-    'Music': 'interest-music',
     'Sports': 'interest-sports',
-    'Technology': 'interest-technology',
-    'Food': 'interest-food',
-    'Travel': 'interest-travel',
-    'Photography': 'interest-photography',
-    'Gaming': 'interest-gaming',
-    'Art': 'interest-art',
-    'Movies': 'interest-movies',
-    'Fitness': 'interest-fitness',
-    'Cooking': 'interest-cooking',
-    'Fashion': 'interest-fashion',
 };
 
 export const InterestSelection: React.FC = () => {
@@ -85,6 +45,16 @@ export const InterestSelection: React.FC = () => {
             setInterests(myInterests.map(i => i.id));
         }
     }, [isEditing, myInterests, setInterests]);
+
+    // Sports-only flow: auto-select the Sports interest for new users so they
+    // can advance with one tap. Editing users keep whatever they had.
+    useEffect(() => {
+        if (isEditing) return;
+        if (!interests) return;
+        if (selectedInterests.length > 0) return;
+        const sports = interests.find((i: Interest) => i.name === 'Sports');
+        if (sports) setInterests([sports.id]);
+    }, [isEditing, interests, selectedInterests.length, setInterests]);
 
     const updateInterestsMutation = useMutation({
         mutationFn: interestService.updateInterests,
@@ -141,18 +111,18 @@ export const InterestSelection: React.FC = () => {
                         </button>
                     )}
                     <h1 className="text-3xl font-bold text-gray-900 mb-2">
-                        {isEditing ? 'Edit Your Interests' : 'Pick Your Interests'}
+                        {isEditing ? 'Edit Your Interests' : 'Welcome to Gullygram'}
                     </h1>
                     <p className="text-gray-600">
                         {isEditing
                             ? 'Update what you want to see in your feed'
-                            : "We'll show you relevant local content"}
+                            : 'Your local sports community — tap continue to get started'}
                     </p>
                 </div>
 
-                {/* Interest Grid */}
-                <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-8">
-                    {interests?.filter((i: Interest) => !i.name.match(/[0-9_]/))?.map((interest: Interest) => (
+                {/* Interest Grid — Sports only for now */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8 max-w-md mx-auto">
+                    {interests?.filter((i: Interest) => ENABLED_INTERESTS.has(i.name))?.map((interest: Interest) => (
                         <InterestCard
                             key={interest.id}
                             name={interest.name}
