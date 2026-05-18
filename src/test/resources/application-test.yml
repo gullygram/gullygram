@@ -20,3 +20,6 @@ spring:
         jwt:
           issuer-uri: https://dummy-issuer.com
           jwk-set-uri: https://dummy-issuer.com/.well-known/jwks.json
+
+app:
+  frontend-url: http://localhost:5173

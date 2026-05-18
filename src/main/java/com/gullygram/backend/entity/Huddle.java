@@ -114,6 +114,11 @@ public class Huddle {
     @Column(name = "qr_expires_at")
     private LocalDateTime qrExpiresAt;
 
+    /** Stamped by {@code HuddleReminderScheduler} once the T-2h owner push has fired.
+     *  Null means "still eligible" (the scheduler's partial index keys off this). */
+    @Column(name = "reminder_sent_at")
+    private LocalDateTime reminderSentAt;
+
     @OneToMany(mappedBy = "huddle", cascade = CascadeType.ALL)
     @Builder.Default
     @com.fasterxml.jackson.annotation.JsonIgnore

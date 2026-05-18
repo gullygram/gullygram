@@ -1,3 +1,5 @@
+// ARCHIVED 2026-05-18: chat surface removed in favor of WhatsApp.
+// Backend still live; revive routes in App.tsx + Messages tab in BottomNav.tsx to bring back.
 import React, { useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';

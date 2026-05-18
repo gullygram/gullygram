@@ -23,6 +23,15 @@ services:
           property: password
       - key: JWT_SECRET
         generateValue: true
+      # India-only. Forces JVM TZ to IST so HuddleReminderScheduler's hour-of-day
+      # comparisons (early-morning fallback at < 8 AM, evening fallback at >= 8 PM)
+      # match user-local time rather than UTC.
+      - key: TZ
+        value: Asia/Kolkata
+      - key: APP_FRONTEND_URL
+        value: https://gullygram.net
+      - key: SHARE_WEB_BASE_URL
+        value: https://gullygram.net
       - key: FRONTEND_URL
         value: https://gullygram.pages.dev,https://gullygram.net,https://www.gullygram.net
       - key: STORAGE_TYPE

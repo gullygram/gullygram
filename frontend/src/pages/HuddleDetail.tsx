@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
     ArrowLeft, MapPin, Clock, Users, Calendar, Star,
@@ -18,6 +18,7 @@ import { HuddleScanScreen } from '@/components/huddles/HuddleScanScreen';
 import { CheckInSuccessScreen } from '@/components/huddles/CheckInSuccessScreen';
 import { CheckInResponse } from '@/services/checkinService';
 import { LogRunModal } from '@/components/huddles/LogRunModal';
+import { WhatsAppShareButton, buildShareEntityUrl } from '@/components/share/WhatsAppShareButton';
 
 // Status badge colors
 const statusConfig: Record<string, { label: string; color: string; bg: string }> = {
@@ -59,8 +60,12 @@ const getHuddleEmoji = (title: string): string => {
 export const HuddleDetail: React.FC = () => {
     const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
+    const [searchParams, setSearchParams] = useSearchParams();
     const queryClient = useQueryClient();
     const { userId: currentUserId } = useAuthStore();
+    // ?remind=1 set by the T-2h owner push (HUDDLE_REMINDER_OWNER). When present
+    // we open the WhatsApp-share modal so the owner can forward one tap.
+    const [showRemindModal, setShowRemindModal] = useState(searchParams.get('remind') === '1');
     const [showVibeCheck, setShowVibeCheck] = useState(false);
     const [isEditModalOpen, setIsEditModalOpen] = useState(false);
     const [participants, setParticipants] = useState<any[]>([]);
@@ -602,6 +607,18 @@ export const HuddleDetail: React.FC = () => {
                             </button>
                         )}
 
+                        {/* Joined + still open: invite a friend on WhatsApp. */}
+                        {h.isJoined && isOpen && (
+                            <WhatsAppShareButton
+                                text={`Yo, I'm going to ${h.title}${h.locationName ? ` at ${h.locationName}` : ''}${h.startTime ? `, ${format(new Date(h.startTime), 'EEE d MMM, h:mm a')}` : ''}. Join me:`}
+                                url={buildShareEntityUrl('huddle', h.id)}
+                                source="rsvp_invite"
+                                sharerId={currentUserId || undefined}
+                                label="Invite a friend on WhatsApp"
+                                fullWidth
+                            />
+                        )}
+
                         {/* Creator Actions */}
                         {(isCreator || isCircleOwner) && isOpen && (
                             <button
@@ -772,6 +789,61 @@ export const HuddleDetail: React.FC = () => {
                     onGeneratePost={() => setCheckInResult(null)}
                     onClose={() => setCheckInResult(null)}
                 />
+            )}
+
+            {/* T-2h owner reminder modal — fired by the HUDDLE_REMINDER_OWNER push.
+                Owner taps push → lands here with ?remind=1 → forwards to WhatsApp group. */}
+            {showRemindModal && (isCreator || isCircleOwner) && (
+                <div
+                    className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4"
+                    style={{ backgroundColor: 'rgba(0,0,0,0.55)' }}
+                    onClick={() => { setShowRemindModal(false); setSearchParams({}); }}
+                >
+                    <div
+                        className="w-full max-w-md rounded-2xl p-5 space-y-4"
+                        style={{ backgroundColor: 'var(--bg-base)', border: '1px solid var(--border-subtle)' }}
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="flex items-start justify-between gap-3">
+                            <div>
+                                <h3 className="text-lg font-extrabold" style={{ color: 'var(--text-primary)' }}>
+                                    Starts in 2 hours
+                                </h3>
+                                <p className="text-sm mt-1" style={{ color: 'var(--text-muted)' }}>
+                                    Forward a reminder to your WhatsApp group — most check-ins happen in the last 2 hours.
+                                </p>
+                            </div>
+                            <button
+                                onClick={() => { setShowRemindModal(false); setSearchParams({}); }}
+                                className="p-1 rounded-lg hover:bg-white/5"
+                                style={{ color: 'var(--text-muted)' }}
+                                aria-label="Close"
+                            >✕</button>
+                        </div>
+                        <div
+                            className="rounded-xl p-3 text-sm font-medium"
+                            style={{
+                                backgroundColor: 'var(--bg-input)',
+                                border: '1px solid var(--border-subtle)',
+                                color: 'var(--text-primary)',
+                            }}
+                        >
+                            ⏰ Reminder: {h.title}
+                            {h.locationName ? ` at ${h.locationName}` : ''}
+                            {h.startTime ? ` starts in 2 hours.` : ''}
+                            <br />
+                            Check in when you arrive 👇
+                        </div>
+                        <WhatsAppShareButton
+                            text={`⏰ Reminder: ${h.title}${h.locationName ? ` at ${h.locationName}` : ''} starts in 2 hours.\nCheck in when you arrive 👇`}
+                            url={buildShareEntityUrl('huddle', h.id)}
+                            source="reminder"
+                            sharerId={currentUserId || undefined}
+                            label="Forward to WhatsApp group"
+                            fullWidth
+                        />
+                    </div>
+                </div>
             )}
         </div>
     );

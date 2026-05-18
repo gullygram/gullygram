@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
     ArrowLeft, UserPlus, UserMinus, UserCheck, Ban, Shield,
-    Lock, MapPin, Clock, MoreVertical, AlertTriangle, MessageCircle
+    Lock, MapPin, Clock, MoreVertical, AlertTriangle
 } from 'lucide-react';
 import { relationshipService, peopleService } from '@/services/relationshipService';
 import { Button } from '@/components/ui/Button';
@@ -252,13 +252,7 @@ export const UserProfile: React.FC = () => {
 
                         {isFriend && (
                             <div className="flex gap-3 justify-center">
-                                <button
-                                    onClick={() => navigate(`/messages?userId=${userId}`)}
-                                    className="flex items-center gap-2 px-6 py-3 bg-white text-primary-purple rounded-full font-semibold hover:bg-gray-100 transition-colors"
-                                >
-                                    <MessageCircle className="w-5 h-5" />
-                                    <span>Send Message</span>
-                                </button>
+                                {/* "Send Message" DM button removed 2026-05-18 with the chat archive. */}
                                 <button
                                     onClick={() => removeFriendMutation.mutate()}
                                     disabled={removeFriendMutation.isPending}

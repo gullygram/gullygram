@@ -60,6 +60,10 @@ public class Notification {
         HUDDLE_NEARBY,
         HUDDLE_CREATED,
         HUDDLE_UPDATE,
-        HUDDLE_ENDED
+        HUDDLE_ENDED,
+        /** Sent to the huddle creator/host ~2h before start. The frontend opens
+         *  a modal with a pre-filled WhatsApp share so the owner can forward
+         *  the reminder to their WhatsApp group. */
+        HUDDLE_REMINDER_OWNER
     }
 }

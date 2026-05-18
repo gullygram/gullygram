@@ -47,6 +47,9 @@ public class SecurityConfig {
                 .requestMatchers("/api/admin/seed/**").permitAll()
                 .requestMatchers("/api/growth/**").permitAll()
                 .requestMatchers("/ws/**").permitAll()
+                // OG-preview SSR + anonymous share-click beacon (PR 4a/4c).
+                .requestMatchers("/share/**").permitAll()
+                .requestMatchers("/api/share/click").permitAll()
                 .anyRequest().authenticated()
             )
             .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);

@@ -8,6 +8,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -51,4 +52,27 @@ public interface HuddleParticipantRepository extends JpaRepository<HuddlePartici
             @Param("circleId") UUID circleId,
             @Param("windowStart") LocalDateTime windowStart,
             @Param("windowEnd") LocalDateTime windowEnd);
+
+    /**
+     * One row per user with their first-ever RSVP and most recent check-in
+     * that happened before {@code weekStart}. Drives the Crew leaderboard's
+     * "New Face" (first join within last 14d) and "Welcome Back" (no check-in
+     * for &gt;14d before this week) label rules in a single round-trip.
+     */
+    @Query("SELECT p.user.id AS userId, "
+            + "MIN(p.joinedAt) AS firstJoin, "
+            + "MAX(CASE WHEN p.checkedInAt < :weekStart THEN p.checkedInAt ELSE NULL END) AS lastBefore "
+            + "FROM HuddleParticipant p "
+            + "WHERE p.user.id IN :userIds "
+            + "GROUP BY p.user.id")
+    List<UserActivityWindow> findActivityWindows(
+            @Param("userIds") Collection<UUID> userIds,
+            @Param("weekStart") LocalDateTime weekStart);
+
+    /** Projection used by {@link #findActivityWindows}. */
+    interface UserActivityWindow {
+        UUID getUserId();
+        LocalDateTime getFirstJoin();
+        LocalDateTime getLastBefore();
+    }
 }
