@@ -25,12 +25,10 @@ export const Signup: React.FC = () => {
         realName: '',
     });
     const [errors, setErrors] = useState<Record<string, string>>({});
-    const [signupWithPhone, setSignupWithPhone] = useState(false);
 
     const signupMutation = useMutation({
         mutationFn: authService.signup,
         onSuccess: (data) => {
-            login(data, true, formData.email);
             // Fire-and-forget attribution — failure is silent so it never blocks signup.
             const code = localStorage.getItem('pendingInviteRef');
             if (code) {
@@ -38,7 +36,8 @@ export const Signup: React.FC = () => {
                     .catch(() => {/* silent */})
                     .finally(() => localStorage.removeItem('pendingInviteRef'));
             }
-            navigate('/onboarding/interests');
+            // Navigation is handled by the /signup route guard (PostAuthRedirect).
+            login(data, true, formData.email);
         },
         onError: (error: any) => {
             if (error.errors) {
@@ -139,27 +138,15 @@ export const Signup: React.FC = () => {
                         onChange={handleChange}
                     />
 
-                    {/* Phone Signup Toggle */}
-                    <div className="flex items-center justify-between py-2">
-                        <label className="flex items-center gap-2 cursor-pointer">
-                            <input
-                                type="checkbox"
-                                checked={signupWithPhone}
-                                onChange={(e) => setSignupWithPhone(e.target.checked)}
-                                className="w-5 h-5 accent-primary-purple"
-                            />
-                            <span className="text-sm">Sign up with phone</span>
-                        </label>
-                        {signupWithPhone && (
-                            <span className="text-xs text-primary-purple">OTP</span>
-                        )}
-                    </div>
-
-                    {signupWithPhone && (
-                        <div className="p-3 bg-blue-50 border border-blue-200 rounded-md text-blue-600 text-sm">
-                            Phone signup is available. Contact form will be shown in a future update.
-                        </div>
-                    )}
+                    {/* Phone Signup — no email/password, just an OTP */}
+                    <button
+                        type="button"
+                        onClick={() => navigate('/signup/phone')}
+                        className="w-full py-2.5 rounded-lg text-sm font-semibold transition-colors"
+                        style={{ border: '1px solid var(--accent)', color: 'var(--accent)' }}
+                    >
+                        Sign up with phone instead
+                    </button>
 
                     {/* Account Type Toggle */}
                     <div className="rounded-xl p-4" style={{ background: 'var(--badge-bg)', border: '1px solid var(--badge-border)' }}>

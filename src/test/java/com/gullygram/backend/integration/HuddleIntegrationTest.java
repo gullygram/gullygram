@@ -637,13 +637,13 @@ public class HuddleIntegrationTest {
 
     @Test
     public void testJoinCircleHuddle_NonMember_ShouldReturn403() throws Exception {
-        // Create a circle
+        // PAID circle: auto-join must never bypass payment — a non-member stays hard-gated.
         com.gullygram.backend.entity.Circle circle = circleRepository.save(
                 com.gullygram.backend.entity.Circle.builder()
                         .name("Test Circle " + UUID.randomUUID())
                         .description("Test circle")
                         .isPublic(true)
-                        .pricePerMonth(java.math.BigDecimal.ZERO)
+                        .pricePerMonth(new java.math.BigDecimal("199"))
                         .lat(12.9716).lon(77.5946)
                         .createdBy(creator)
                         .build());
@@ -666,11 +666,48 @@ public class HuddleIntegrationTest {
         huddleParticipantRepository.save(HuddleParticipant.builder()
                 .huddle(huddle).user(creator).status(HuddleParticipant.ParticipantStatus.JOINED).build());
 
-        // outsider is NOT a member of the circle → should get 403
+        // outsider is NOT a member of the paid circle → should get 403
         mockUser(outsider);
 
         mockMvc.perform(post("/api/huddles/" + huddle.getId() + "/join"))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    public void testJoinCircleHuddle_NonMemberFreePublicCircle_AutoJoinsAndSucceeds() throws Exception {
+        // FREE + public circle: a non-member RSVPing the huddle is auto-joined into the circle.
+        com.gullygram.backend.entity.Circle circle = circleRepository.save(
+                com.gullygram.backend.entity.Circle.builder()
+                        .name("Free Circle " + UUID.randomUUID())
+                        .description("Open to all")
+                        .isPublic(true)
+                        .pricePerMonth(java.math.BigDecimal.ZERO)
+                        .lat(12.9716).lon(77.5946)
+                        .createdBy(creator)
+                        .build());
+        circleMemberRepository.save(
+                com.gullygram.backend.entity.CircleMember.builder()
+                        .circle(circle).user(creator)
+                        .role(com.gullygram.backend.entity.CircleMember.CircleRole.OWNER)
+                        .subscriptionStatus(com.gullygram.backend.entity.CircleMember.SubscriptionStatus.ACTIVE)
+                        .build());
+
+        Huddle huddle = huddleRepository.save(Huddle.builder()
+                .creator(creator).title("Open Huddle").circle(circle)
+                .lat(12.9716).lon(77.5946)
+                .startTime(LocalDateTime.now().plusHours(1)).endTime(LocalDateTime.now().plusHours(2))
+                .status(Huddle.HuddleStatus.OPEN).maxParticipants(10).genderFilter(Huddle.GenderFilter.EVERYONE)
+                .build());
+        huddleParticipantRepository.save(HuddleParticipant.builder()
+                .huddle(huddle).user(creator).status(HuddleParticipant.ParticipantStatus.JOINED).build());
+
+        // outsider is NOT a member — RSVP should auto-join them into the free public circle
+        mockUser(outsider);
+        mockMvc.perform(post("/api/huddles/" + huddle.getId() + "/join"))
+                .andExpect(status().isOk());
+
+        assertTrue(circleMemberRepository.existsByCircleIdAndUserId(circle.getId(), outsider.getId()),
+                "RSVPing a free public circle huddle must create a circle_members row for the joiner");
     }
 
     @Test

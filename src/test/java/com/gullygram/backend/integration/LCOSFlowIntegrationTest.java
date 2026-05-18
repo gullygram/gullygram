@@ -135,14 +135,13 @@ public class LCOSFlowIntegrationTest {
             huddleService.joinHuddle(huddle.getId(), participantUser.getId())
         );
         
-        // Step 5: Participant transitions from Huddle to Circle (joins the Circle)
-        assertDoesNotThrow(() -> 
-            circleService.joinCircle(participantUser, circle.getId())
-        );
-
+        // Step 5: RSVPing the huddle of a free + public circle auto-joins the Circle —
+        // no explicit join needed (this is what makes the WhatsApp share funnel work).
         List<com.gullygram.backend.dto.response.CircleResponse> participantCircles = circleService.getMyCircles(participantUser);
         boolean isMember = participantCircles.stream()
                 .anyMatch(c -> c.getId().equals(circle.getId()));
-        assertThat(isMember).isTrue();
+        assertThat(isMember)
+                .as("RSVPing a free public circle huddle should auto-join the participant into the circle")
+                .isTrue();
     }
 }

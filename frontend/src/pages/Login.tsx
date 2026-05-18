@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { ArrowLeft, Mail, Lock, KeyRound } from 'lucide-react';
 import { useMutation } from '@tanstack/react-query';
@@ -12,13 +12,7 @@ type Step = 'credentials' | 'otp';
 
 export const Login: React.FC = () => {
     const navigate = useNavigate();
-    const { login, isAuthenticated } = useAuthStore();
-
-    useEffect(() => {
-        if (isAuthenticated) {
-            navigate('/profile');
-        }
-    }, [isAuthenticated, navigate]);
+    const { login } = useAuthStore();
 
     const [step, setStep] = useState<Step>('credentials');
     const [pendingUserId, setPendingUserId] = useState<string>('');
@@ -43,8 +37,8 @@ export const Login: React.FC = () => {
                 setStep('otp');
                 setError('');
             } else if (data.accessToken) {
+                // Navigation handled by the /login route guard (PostAuthRedirect).
                 login(data as any);
-                navigate('/profile');
             }
         },
         onError: (error: any) => {
@@ -59,8 +53,8 @@ export const Login: React.FC = () => {
     const verifyOtpMutation = useMutation({
         mutationFn: (req: LoginOtpVerifyRequest) => authService.verifyLoginOtp(req),
         onSuccess: (data) => {
+            // Navigation handled by the /login route guard (PostAuthRedirect).
             login(data as any);
-            navigate('/profile');
         },
         onError: (error: any) => {
             setError(error.message || 'Invalid or expired OTP. Please try again.');
