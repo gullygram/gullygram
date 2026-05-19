@@ -41,6 +41,11 @@ export const authService = {
         return response.data.data;
     },
 
+    async loginWithGoogle(idToken: string): Promise<AuthResponse> {
+        const response = await api.post<ApiResponse<AuthResponse>>('/auth/firebase/google', { idToken });
+        return response.data.data;
+    },
+
     async requestOtp(data: OtpRequest): Promise<{ message: string }> {
         const response = await api.post<ApiResponse<void>>('/auth/otp/request', data);
         return { message: response.data.message };

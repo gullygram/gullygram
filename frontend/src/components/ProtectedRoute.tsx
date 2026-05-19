@@ -15,11 +15,10 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
         localStorage.setItem('postAuthRedirect', location.pathname + location.search);
 
         // Huddle/circle deep links are almost always WhatsApp share-link recipients —
-        // send them straight to phone signup (no email/password wall). Everyone else
-        // goes to the email login screen.
+        // send them to signup (Google one-tap or email). Everyone else goes to login.
         const isShareSurface =
             location.pathname.startsWith('/huddles/') || location.pathname.startsWith('/circles/');
-        return <Navigate to={isShareSurface ? '/signup/phone' : '/login'} replace />;
+        return <Navigate to={isShareSurface ? '/signup' : '/login'} replace />;
     }
 
     return <>{children}</>;

@@ -18,6 +18,7 @@ import { HuddleScanScreen } from '@/components/huddles/HuddleScanScreen';
 import { CheckInSuccessScreen } from '@/components/huddles/CheckInSuccessScreen';
 import { CheckInResponse } from '@/services/checkinService';
 import { LogRunModal } from '@/components/huddles/LogRunModal';
+import { DiscoverNearbyCirclesModal } from '@/components/huddles/DiscoverNearbyCirclesModal';
 import { WhatsAppShareButton, buildShareEntityUrl } from '@/components/share/WhatsAppShareButton';
 
 // Status badge colors
@@ -108,6 +109,9 @@ export const HuddleDetail: React.FC = () => {
         enabled: !!huddle?.creator?.userId,
     });
 
+    // Post-RSVP nudge: on the user's first-ever huddle RSVP, suggest nearby circles.
+    const [showDiscoverModal, setShowDiscoverModal] = useState(false);
+
     // Join mutation
     const joinMutation = useMutation({
         mutationFn: () => huddleService.joinHuddle(id!),
@@ -115,6 +119,9 @@ export const HuddleDetail: React.FC = () => {
             refetch();
             queryClient.invalidateQueries({ queryKey: ['feed'] });
             queryClient.invalidateQueries({ queryKey: ['huddles'] });
+            if (localStorage.getItem('firstRsvpDiscoverShown') !== 'true') {
+                setShowDiscoverModal(true);
+            }
         },
         onError: (error: any) => {
             const msg = error?.response?.data?.message
@@ -750,6 +757,15 @@ export const HuddleDetail: React.FC = () => {
                     isCircleOwner={isCircleOwner}
                 />
             )}
+
+            <DiscoverNearbyCirclesModal
+                isOpen={showDiscoverModal}
+                onClose={() => setShowDiscoverModal(false)}
+                lat={h.lat}
+                lon={h.lon}
+                excludeCircleId={h.circleId}
+            />
+
 
             {showQR && (
                 <HuddleQRScreen
