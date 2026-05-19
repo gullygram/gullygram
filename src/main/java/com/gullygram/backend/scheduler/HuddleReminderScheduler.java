@@ -58,15 +58,23 @@ public class HuddleReminderScheduler {
 
     /** Reminder fires this many minutes before {@code startTime} on the normal path. */
     private static final long REMINDER_LEAD_MINUTES = 120;
-    /** Plus/minus slack on either side so a 5-minute scheduler cadence catches every huddle. */
-    private static final long WINDOW_HALF_WIDTH_MINUTES = 5;
+    /**
+     * Plus/minus slack on either side. Sized so consecutive scheduler ticks overlap
+     * (no huddle falls in a gap); {@code reminder_sent_at} idempotency prevents
+     * re-fires on the overlap. With a 15-min cadence, ±10 min gives a 20-min window
+     * that comfortably covers each 15-min slice.
+     */
+    private static final long WINDOW_HALF_WIDTH_MINUTES = 10;
 
     /** Huddles starting strictly before this local hour use the previous-evening path. */
     private static final int EARLY_MORNING_CUTOFF_HOUR = 8;
     /** Earliest local hour the previous-evening fallback may fire on (owner is on their phone by 8 PM). */
     private static final int EVENING_REMINDER_HOUR = 20;
 
-    @Scheduled(fixedDelay = 5 * 60 * 1000) // every 5 minutes
+    // Cadence is 15 min (not 5) so Neon Postgres can scale to zero between ticks —
+    // ~67% reduction in DB compute cost. The wider window above ensures no huddle
+    // is missed by the longer interval.
+    @Scheduled(fixedDelay = 15 * 60 * 1000)
     @Transactional
     public void sendReminders() {
         LocalDateTime now = LocalDateTime.now();

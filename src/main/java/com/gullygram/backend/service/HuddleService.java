@@ -500,14 +500,16 @@ public class HuddleService {
     }
 
     /**
-     * Runs every 5 minutes. Finds huddles starting in 55–65 min window and sends a reminder push
-     * to all JOINED participants who haven't been reminded yet.
+     * Runs every 15 minutes. Finds huddles starting in the 50–70 min window and sends a
+     * reminder push to all JOINED participants. The window is 20 min wide so consecutive
+     * 15-min ticks overlap (no participant misses their T-1h nudge); cadence is 15 min
+     * instead of 5 so Neon Postgres can scale to zero between ticks.
      */
-    @Scheduled(fixedDelay = 300_000)
+    @Scheduled(fixedDelay = 900_000)
     @Transactional
     public void sendHuddleReminders() {
-        LocalDateTime windowStart = LocalDateTime.now().plusMinutes(55);
-        LocalDateTime windowEnd = LocalDateTime.now().plusMinutes(65);
+        LocalDateTime windowStart = LocalDateTime.now().plusMinutes(50);
+        LocalDateTime windowEnd = LocalDateTime.now().plusMinutes(70);
         List<Huddle> upcoming = huddleRepository.findAll().stream()
                 .filter(h -> h.getStatus() == Huddle.HuddleStatus.OPEN || h.getStatus() == Huddle.HuddleStatus.FULL)
                 .filter(h -> h.getStartTime().isAfter(windowStart) && h.getStartTime().isBefore(windowEnd))
