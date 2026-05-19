@@ -34,7 +34,10 @@ public class CircleController {
 
     @GetMapping("/{id}")
     public ResponseEntity<CircleResponse> getCircleById(@PathVariable UUID id) {
-        return ResponseEntity.ok(circleService.getCircleById(id, currentUser.getCurrentUserEntity()));
+        // Public endpoint — anonymous viewers see the card without isMember info.
+        return currentUser.getCurrentUserEntityOpt()
+                .map(user -> ResponseEntity.ok(circleService.getCircleById(id, user)))
+                .orElseGet(() -> ResponseEntity.ok(circleService.getCircleById(id)));
     }
 
     @PostMapping("/{id}/join")

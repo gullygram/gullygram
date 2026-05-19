@@ -63,7 +63,7 @@ export const HuddleDetail: React.FC = () => {
     const navigate = useNavigate();
     const [searchParams, setSearchParams] = useSearchParams();
     const queryClient = useQueryClient();
-    const { userId: currentUserId } = useAuthStore();
+    const { userId: currentUserId, isAuthenticated } = useAuthStore();
     // ?remind=1 set by the T-2h owner push (HUDDLE_REMINDER_OWNER). When present
     // we open the WhatsApp-share modal so the owner can forward one tap.
     const [showRemindModal, setShowRemindModal] = useState(searchParams.get('remind') === '1');
@@ -106,7 +106,10 @@ export const HuddleDetail: React.FC = () => {
             const res = await api.get(`/people/${huddle!.creator.userId}`);
             return res.data?.data ?? res.data;
         },
-        enabled: !!huddle?.creator?.userId,
+        // /api/people/{id} is auth-gated; skip the fetch for anonymous viewers
+        // so we don't trip the interceptor's 401-redirect. The huddle response
+        // already carries enough creator info (alias) for the public card.
+        enabled: !!huddle?.creator?.userId && isAuthenticated,
     });
 
     // Post-RSVP nudge: on the user's first-ever huddle RSVP, suggest nearby circles.
@@ -324,15 +327,15 @@ export const HuddleDetail: React.FC = () => {
                     {/* Host Info */}
                     <div className="flex items-center gap-3 bg-neon-purple/10 border border-neon-purple/20 p-3 rounded-xl mt-4">
                         <div className="w-10 h-10 rounded-full bg-neon-purple/30 flex items-center justify-center text-neon-purple font-extrabold text-lg shrink-0 overflow-hidden">
-                            {hostProfile?.avatarUrlAlias ? (
-                                <img src={hostProfile.avatarUrlAlias} alt="Host Avatar" className="w-full h-full object-cover" />
+                            {hostProfile?.avatarUrlAlias || h.creator.avatarUrl ? (
+                                <img src={hostProfile?.avatarUrlAlias ?? h.creator.avatarUrl} alt="Host Avatar" className="w-full h-full object-cover" />
                             ) : (
                                 (hostProfile?.alias ?? h.creator.alias ?? 'H').charAt(0).toUpperCase()
                             )}
                         </div>
                         <div className="flex-1">
                             <p className="theme-text font-bold text-sm">
-                                {hostProfile?.realName ?? 'Loading...'} {isCreator && <span className="text-[10px] text-neon-green font-semibold ml-1 bg-neon-green/10 px-1.5 py-0.5 rounded">YOU</span>}
+                                {hostProfile?.realName ?? h.creator.alias ?? '—'} {isCreator && <span className="text-[10px] text-neon-green font-semibold ml-1 bg-neon-green/10 px-1.5 py-0.5 rounded">YOU</span>}
                             </p>
                             <p className="theme-text-sec text-xs">@{hostProfile?.alias ?? h.creator.alias}</p>
                         </div>
@@ -614,10 +617,18 @@ export const HuddleDetail: React.FC = () => {
                             </button>
                         )}
 
-                        {/* Joined + still open: invite a friend on WhatsApp. */}
-                        {h.isJoined && isOpen && (
+                        {/* Still-open huddle: anyone (joined, non-joined logged-in, or
+                            anonymous share-link viewer) can forward to WhatsApp. This
+                            is the viral loop — it must run even from people who never
+                            sign up. Copy adapts to whether the sharer has RSVP'd. */}
+                        {isOpen && (
                             <WhatsAppShareButton
-                                text={`Yo, I'm going to ${h.title}${h.locationName ? ` at ${h.locationName}` : ''}${h.startTime ? `, ${format(new Date(h.startTime), 'EEE d MMM, h:mm a')}` : ''}. Join me:`}
+                                text={(h.isJoined
+                                    ? `Yo, I'm going to ${h.title}`
+                                    : `Hey, check out ${h.title}`)
+                                    + (h.locationName ? ` at ${h.locationName}` : '')
+                                    + (h.startTime ? `, ${format(new Date(h.startTime), 'EEE d MMM, h:mm a')}` : '')
+                                    + (h.isJoined ? '. Join me:' : '. Join us:')}
                                 url={buildShareEntityUrl('huddle', h.id)}
                                 source="rsvp_invite"
                                 sharerId={currentUserId || undefined}
@@ -679,10 +690,19 @@ export const HuddleDetail: React.FC = () => {
                             </button>
                         )}
 
-                        {/* Not Joined: Join CTA */}
+                        {/* Not Joined: Join CTA. Anonymous viewers are routed to
+                            /signup with the huddle URL stashed so they return here
+                            after auth (handled by PostAuthRedirect). */}
                         {!h.isJoined && isOpen && (
                             <button
-                                onClick={() => joinMutation.mutate()}
+                                onClick={() => {
+                                    if (!isAuthenticated) {
+                                        localStorage.setItem('postAuthRedirect', window.location.pathname);
+                                        navigate('/signup');
+                                        return;
+                                    }
+                                    joinMutation.mutate();
+                                }}
                                 disabled={isFull || joinMutation.isPending}
                                 className={`w-full py-4 rounded-xl font-extrabold text-base uppercase tracking-widest transition-all ${isFull ? 'cursor-not-allowed opacity-50' : 'text-white'}`}
                                 style={{
