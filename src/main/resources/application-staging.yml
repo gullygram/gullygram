@@ -8,7 +8,12 @@ spring:
     driver-class-name: org.postgresql.Driver
     hikari:
       maximum-pool-size: 3
-      minimum-idle: 1
+      # Let the pool drain to zero connections when idle so Neon (or any
+      # scale-to-zero Postgres) can suspend compute. See application-prod.yml
+      # for the cost rationale.
+      minimum-idle: 0
+      idle-timeout: 120000
+      max-lifetime: 240000
   jpa:
     hibernate:
       ddl-auto: update
@@ -32,7 +37,7 @@ cors:
 app:
   jwt:
     secret: ${JWT_SECRET}
-    expiration-ms: 86400000
+    expiration-ms: 2592000000  # 30 days
     refresh-expiration-ms: 604800000
   otp:
     expiration-minutes: 5

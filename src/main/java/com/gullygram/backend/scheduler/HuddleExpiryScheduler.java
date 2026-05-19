@@ -25,7 +25,10 @@ public class HuddleExpiryScheduler {
     private final HuddleRepository huddleRepository;
     private final HuddleService huddleService;
 
-    @Scheduled(fixedDelay = 5 * 60 * 1000) // every 5 minutes
+    // Runs every 30 min. Expiry is forgiving — a closed huddle being marked
+    // COMPLETED up to 30 min late has no user-visible impact. The longer cadence
+    // lets Neon Postgres scale to zero between ticks (~67% DB cost reduction).
+    @Scheduled(fixedDelay = 30 * 60 * 1000)
     @Transactional
     public void closeExpiredHuddles() {
         List<Huddle> expired = huddleRepository.findExpiredHuddles(LocalDateTime.now());
