@@ -243,14 +243,10 @@ const AppRoutes: React.FC = () => {
                             </ProtectedRoute>
                         }
                     />
-                    <Route
-                        path="/huddles/:id"
-                        element={
-                            <ProtectedRoute>
-                                <HuddleDetail />
-                            </ProtectedRoute>
-                        }
-                    />
+                    {/* Public huddle card — share-link recipients view + re-share
+                        without signing up. Actions inside (Join, Leave, etc.) check
+                        isAuthenticated themselves and route to /signup as needed. */}
+                    <Route path="/huddles/:id" element={<HuddleDetail />} />
                     <Route
                         path="/huddles/:id/report"
                         element={
@@ -299,14 +295,8 @@ const AppRoutes: React.FC = () => {
                             </ProtectedRoute>
                         }
                     />
-                    <Route
-                        path="/circles/:id"
-                        element={
-                            <ProtectedRoute>
-                                <CircleDetails />
-                            </ProtectedRoute>
-                        }
-                    />
+                    {/* Public circle card — same reasoning as /huddles/:id above. */}
+                    <Route path="/circles/:id" element={<CircleDetails />} />
                     <Route
                         path="/profile/reputation"
                         element={

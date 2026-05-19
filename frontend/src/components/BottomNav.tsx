@@ -42,15 +42,19 @@ export const BottomNav: React.FC = () => {
         };
         window.addEventListener('notification_read', handleRead);
         window.addEventListener('notification_all_read', handleAllRead);
-        
-        // Refresh count whenever user navigates (covers case of landing on notifications)
-        loadUnreadCount();
+
+        // Refresh count on mount (covers landing on /notifications). Only fire when
+        // signed in — anonymous viewers (public huddle/circle cards) would 403 here,
+        // and the api interceptor would bounce them to /signup mid-page.
+        if (isAuthenticated) {
+            loadUnreadCount();
+        }
 
         return () => {
             window.removeEventListener('notification_read', handleRead);
             window.removeEventListener('notification_all_read', handleAllRead);
         };
-    }, []);
+    }, [isAuthenticated]);
 
     const loadUnreadCount = async () => {
         try {

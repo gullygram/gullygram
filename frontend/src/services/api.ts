@@ -50,16 +50,15 @@ api.interceptors.response.use(
                 localStorage.removeItem('gullygram-auth');
                 const path = window.location.pathname;
                 const authPages = ['/login', '/signup', '/signup/phone', '/login/phone', '/'];
-                if (!authPages.includes(path)) {
-                    // Unauthenticated visitor on a huddle/circle deep link is almost always
-                    // a WhatsApp share-link recipient — send them to signup.
-                    const isShareSurface = path.startsWith('/huddles/') || path.startsWith('/circles/');
-                    if (isShareSurface && !hadToken) {
-                        localStorage.setItem('postAuthRedirect', path + window.location.search);
-                        window.location.href = '/signup';
-                    } else {
-                        window.location.href = '/login';
-                    }
+                // Public share surfaces (huddle/circle cards) render fine for anonymous
+                // viewers; an auth-gated sub-fetch from somewhere shouldn't yank them
+                // off the page. Treat these as no-redirect zones too.
+                const isPublicSurface =
+                    path.startsWith('/huddles/') || path.startsWith('/circles/');
+                if (!authPages.includes(path) && !isPublicSurface) {
+                    // Session expired (or visitor wandered onto a gated route) →
+                    // bounce to login. Existing-session expiry case.
+                    window.location.href = '/login';
                 }
             }
         }

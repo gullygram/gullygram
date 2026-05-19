@@ -26,7 +26,7 @@ export const CircleDetails: React.FC = () => {
     const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
-    const { userId: currentUserId, alias } = useAuthStore();
+    const { userId: currentUserId, alias, isAuthenticated } = useAuthStore();
     const { addToast } = useToastStore();
     const { initiatePayment } = useRazorpay();
     const [isPaying, setIsPaying] = useState(false);
@@ -47,31 +47,33 @@ export const CircleDetails: React.FC = () => {
         enabled: !!id,
     });
 
-    // Fetch host profile by createdBy UUID
+    // Fetch host profile by createdBy UUID. /people/{id} is auth-gated, so skip
+    // for anonymous viewers to avoid the interceptor's 401-redirect.
     const { data: hostProfile } = useQuery({
         queryKey: ['userProfile', circle?.createdBy],
         queryFn: async () => {
             const res = await api.get(`/people/${circle!.createdBy}`);
             return res.data?.data ?? res.data;
         },
-        enabled: !!circle?.createdBy,
+        enabled: !!circle?.createdBy && isAuthenticated,
     });
 
-    // Fetch circle members
+    // Fetch circle members. Auth-gated endpoint; anonymous viewers see only the
+    // memberCount on the card, not the alias list.
     const { data: members = [] } = useQuery({
         queryKey: ['circleMembers', id],
         queryFn: async () => {
             const res = await api.get(`/circles/${id}/members`);
             return res.data;
         },
-        enabled: !!id,
+        enabled: !!id && isAuthenticated,
     });
 
-    // Fetch this circle's huddles (any status), newest first
+    // Fetch this circle's huddles (any status), newest first.
     const { data: circleHuddles = [] } = useQuery({
         queryKey: ['circleHuddles', id],
         queryFn: () => huddleService.getCircleHuddles(id!),
-        enabled: !!id,
+        enabled: !!id && isAuthenticated,
     });
     const upcomingHuddles = [...circleHuddles]
         .filter(h => h.status === 'OPEN' || h.status === 'FULL')
@@ -86,29 +88,25 @@ export const CircleDetails: React.FC = () => {
         } catch { return ''; }
     };
 
-    // Fetch broadcast history
+    // Fetch broadcast history (auth-gated)
     const { data: broadcasts = [], isLoading: isLoadingBroadcasts } = useQuery({
         queryKey: ['circleBroadcasts', id],
         queryFn: () => circleService.getBroadcasts(id!),
-        enabled: !!id,
+        enabled: !!id && isAuthenticated,
     });
 
-    // Fetch moments
+    // Fetch moments (auth-gated)
     const { data: moments = [], isLoading: isLoadingMoments } = useQuery({
         queryKey: ['circleMoments', id],
         queryFn: () => circleService.getMoments(id!),
-        enabled: !!id,
+        enabled: !!id && isAuthenticated,
     });
 
-    // Invite stats — guarded by isMember check via the `enabled` flag. Must
-    // stay above the early returns below or React will detect a hooks-order
-    // violation between the loading and loaded renders.
+    // Invite stats — auth-gated (the endpoint requires login + membership)
     const { data: inviteStats } = useQuery({
         queryKey: ['inviteStats', id],
         queryFn: () => circleService.getInviteStats(id!),
-        // Re-derive isMember here since `circle` isn't in scope yet during loading;
-        // the query is cheap and runs only after the circle resolves with the flag.
-        enabled: !!id, // CircleService gates the response by RSVP itself, so safe to call always.
+        enabled: !!id && isAuthenticated,
     });
 
     const handleMomentUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -582,6 +580,10 @@ export const CircleDetails: React.FC = () => {
                     </div>
                 )}
 
+                {/* Tabs (announcements / moments / leaderboard / members) all hit
+                    auth-gated endpoints. Hide the whole block for anonymous viewers
+                    so the public card stays clean. They'll see the tabs after signup. */}
+                {isAuthenticated && <>
                 {/* Flow Tabs */}
                 <div className="flex rounded-lg p-1" style={{ backgroundColor: 'var(--bg-surface)', border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(59,130,246,0.1)'}` }}>
                     {(['announcements', 'moments', 'leaderboard', 'members'] as const).map(tab => {
@@ -863,6 +865,7 @@ export const CircleDetails: React.FC = () => {
                         )}
                     </div>
                 )}
+                </>}
             </div>
 
             {/* ── Sticky Action Bar ── */}
@@ -949,10 +952,19 @@ export const CircleDetails: React.FC = () => {
                             </button>
                         )}
 
-                        {/* Non-operator, non-member: Join CTA */}
+                        {/* Non-operator, non-member: Join CTA. Anonymous viewers
+                            (share-link recipients) are routed to /signup; the page
+                            URL is stashed so PostAuthRedirect returns them here. */}
                         {!isOperator && !isMember && (
                             <button
-                                onClick={() => joinMutation.mutate()}
+                                onClick={() => {
+                                    if (!isAuthenticated) {
+                                        localStorage.setItem('postAuthRedirect', window.location.pathname);
+                                        navigate('/signup');
+                                        return;
+                                    }
+                                    joinMutation.mutate();
+                                }}
                                 disabled={joinMutation.isPending || !circle.isPublic}
                                 className="w-full py-4 rounded-xl font-extrabold text-base uppercase tracking-widest transition-all"
                                 style={!circle.isPublic ? {

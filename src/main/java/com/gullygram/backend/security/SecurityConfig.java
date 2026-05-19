@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -50,6 +51,18 @@ public class SecurityConfig {
                 // OG-preview SSR + anonymous share-click beacon (PR 4a/4c).
                 .requestMatchers("/share/**").permitAll()
                 .requestMatchers("/api/share/click").permitAll()
+                // Auth-required collection endpoints on /api/circles must come BEFORE
+                // the broader /api/circles/* permitAll below — otherwise the wildcard
+                // would accidentally open them.
+                .requestMatchers(HttpMethod.GET, "/api/circles/my", "/api/circles/nearby").authenticated()
+                // Public huddle/circle detail — the share-link landing target so
+                // WhatsApp recipients can view (and re-share) the card without
+                // signing up. Single-segment wildcard, so nested paths like
+                // /api/huddles/{id}/participants, /api/circles/{id}/members stay
+                // auth-required (covered by the trailing anyRequest().authenticated()).
+                // All POST/PUT/PATCH/DELETE on the same paths remain auth-required.
+                .requestMatchers(HttpMethod.GET, "/api/huddles/*").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/circles/*").permitAll()
                 .anyRequest().authenticated()
             )
             .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
