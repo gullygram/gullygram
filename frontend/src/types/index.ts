@@ -40,6 +40,7 @@ export interface AuthResponse {
     profileComplete?: boolean;
     emailVerified?: boolean;
     otpRequired?: boolean;
+    newUser?: boolean;
 }
 
 export interface LoginOtpVerifyRequest {

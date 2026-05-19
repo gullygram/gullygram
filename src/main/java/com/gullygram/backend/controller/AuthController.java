@@ -80,6 +80,12 @@ public class AuthController {
             .body(ApiResponse.success("User registered successfully", response));
     }
 
+    @PostMapping("/firebase/google")
+    public ResponseEntity<ApiResponse<AuthResponse>> loginOrSignupWithGoogle(@Valid @RequestBody FirebaseTokenRequest request) {
+        AuthResponse response = authService.loginOrSignupWithGoogle(request);
+        return ResponseEntity.ok(ApiResponse.success("Signed in with Google", response));
+    }
+
     @PostMapping("/forgot-password")
     public ResponseEntity<ApiResponse<Void>> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
         authService.requestPasswordReset(request);

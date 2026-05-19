@@ -178,7 +178,9 @@ public class AuthService {
     }
 
     /**
-     * Step 1 of 2FA login: validate credentials, send OTP to email + SMS, return otpRequired=true.
+     * Login: validate email/phone + password and issue a JWT directly. A correct
+     * password logs the user straight in — no email-OTP second factor. The
+     * long-lived JWT (see {@code app.jwt.expiration-ms}) keeps them signed in.
      */
     @Transactional
     public AuthResponse login(LoginRequest request) {
@@ -203,39 +205,17 @@ public class AuthService {
             throw new UnauthorizedException("Invalid credentials");
         }
 
-        // Rate limit: max 3 login OTPs per 5 minutes per user
-        LocalDateTime fiveMinutesAgo = LocalDateTime.now().minusMinutes(5);
-        if (loginOtpRepository.findByUserIdAndCreatedAtAfter(user.getId(), fiveMinutesAgo).size() >= 3) {
-            throw new BadRequestException("Too many OTP requests. Please try again in a few minutes.");
-        }
+        UserProfile profile = userProfileRepository.findById(user.getId())
+            .orElseThrow(() -> new BadRequestException("Profile not found"));
 
-        String otpCode = generateOtp();
-        LocalDateTime expiresAt = LocalDateTime.now().plusMinutes(otpExpirationMinutes);
-
-        loginOtpRepository.save(LoginOtp.builder()
-            .userId(user.getId())
-            .otpCode(otpCode)
-            .expiresAt(expiresAt)
-            .build());
-
-        // Send OTP via email (always, free and reliable)
-        if (StringUtils.hasText(user.getEmail())) {
-            try {
-                emailService.sendOtpEmail(user.getEmail(), otpCode);
-            } catch (Exception e) {
-                log.error("Failed to send login OTP email to user {}", user.getId(), e);
-            }
-        }
-
-        // Send OTP via SMS through Firebase phone auth trigger (logged for now)
-        // Firebase Phone Auth is frontend-initiated; for backend SMS use a gateway like MSG91
-        if (StringUtils.hasText(user.getPhone())) {
-            log.info("Login OTP for phone {}: {} (wire up SMS gateway here)", user.getPhone(), otpCode);
-        }
+        String token = jwtUtil.generateToken(user.getId());
 
         return AuthResponse.builder()
-            .otpRequired(true)
+            .accessToken(token)
             .userId(user.getId())
+            .alias(profile.getAlias())
+            .profileComplete(StringUtils.hasText(profile.getRealName()))
+            .emailVerified(user.getEmailVerified() != null && user.getEmailVerified())
             .build();
     }
 
@@ -373,6 +353,89 @@ public class AuthService {
             .profileComplete(StringUtils.hasText(profile.getRealName()))
             .emailVerified(true)
             .build();
+    }
+
+    /**
+     * Google Sign-In: the frontend completes Google auth via Firebase and sends the
+     * resulting ID token here. One call does both — logs in if the Google email
+     * already has an account, creates a password-less account if it's new.
+     */
+    @Transactional
+    public AuthResponse loginOrSignupWithGoogle(FirebaseTokenRequest request) {
+        String email;
+        String name;
+        try {
+            FirebaseToken decoded = FirebaseAuth.getInstance().verifyIdToken(request.getIdToken());
+            email = (String) decoded.getClaims().get("email");
+            name = (String) decoded.getClaims().get("name");
+        } catch (Exception e) {
+            log.error("Firebase token verification failed during Google sign-in", e);
+            throw new UnauthorizedException("Invalid Firebase token");
+        }
+
+        if (!StringUtils.hasText(email)) {
+            throw new BadRequestException("Google account has no email");
+        }
+        email = email.trim().toLowerCase();
+
+        var existing = userRepository.findByEmail(email);
+        if (existing.isPresent()) {
+            User user = existing.get();
+            UserProfile profile = userProfileRepository.findById(user.getId())
+                .orElseThrow(() -> new BadRequestException("Profile not found"));
+            return AuthResponse.builder()
+                .accessToken(jwtUtil.generateToken(user.getId()))
+                .userId(user.getId())
+                .alias(profile.getAlias())
+                .profileComplete(StringUtils.hasText(profile.getRealName()))
+                .emailVerified(true)
+                .newUser(false)
+                .build();
+        }
+
+        // New account — Google has already verified the email, so no password and no
+        // verification needed. Alias is auto-generated; the user can rename it later.
+        User user = User.builder()
+            .email(email)
+            .status(User.UserStatus.ACTIVE)
+            .karmaScore(100)
+            .accountType(User.AccountType.INDIVIDUAL)
+            .emailVerified(true)
+            .build();
+        user = userRepository.save(user);
+
+        String aliasSeed = email.contains("@") ? email.substring(0, email.indexOf('@')) : email;
+        UserProfile profile = UserProfile.builder()
+            .user(user)
+            .alias(generateUniqueAlias(aliasSeed))
+            .realName(StringUtils.hasText(name) ? name : null)
+            .defaultRadiusKm(10)
+            .build();
+        userProfileRepository.save(profile);
+
+        return AuthResponse.builder()
+            .accessToken(jwtUtil.generateToken(user.getId()))
+            .userId(user.getId())
+            .alias(profile.getAlias())
+            .profileComplete(StringUtils.hasText(profile.getRealName()))
+            .emailVerified(true)
+            .newUser(true)
+            .build();
+    }
+
+    /** Build an alias matching {@code ^[a-zA-Z0-9_]+$} (3-50 chars), unique vs existing profiles. */
+    private String generateUniqueAlias(String seed) {
+        String base = (seed == null ? "" : seed.toLowerCase().replaceAll("[^a-z0-9_]", ""));
+        if (base.length() < 3) base = base + "user";
+        if (base.length() > 40) base = base.substring(0, 40);
+        String candidate = base;
+        Random random = new Random();
+        int attempts = 0;
+        while (userProfileRepository.existsByAlias(candidate) && attempts < 25) {
+            candidate = base + (random.nextInt(9000) + 1000);
+            attempts++;
+        }
+        return candidate;
     }
 
     /**

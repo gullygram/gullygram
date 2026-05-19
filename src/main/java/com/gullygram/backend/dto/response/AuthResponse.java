@@ -24,4 +24,8 @@ public class AuthResponse {
     // When true, accessToken is absent — frontend must submit OTP to /api/auth/login/verify-otp
     @Builder.Default
     private boolean otpRequired = false;
+    // Set by the Google sign-in endpoint: true when this call created a new account
+    // (vs. logged in an existing one), so the frontend can route new users to onboarding.
+    @Builder.Default
+    private boolean newUser = false;
 }

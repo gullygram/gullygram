@@ -4,6 +4,8 @@ import {
     RecaptchaVerifier,
     signInWithPhoneNumber,
     ConfirmationResult,
+    GoogleAuthProvider,
+    signInWithPopup,
 } from 'firebase/auth';
 
 const firebaseConfig = {
@@ -56,4 +58,15 @@ export async function confirmPhoneOtp(
     const credential = await confirmationResult.confirm(otp);
     const idToken = await credential.user.getIdToken();
     return idToken;
+}
+
+/**
+ * Opens the Google sign-in popup and returns the Firebase ID token to send to
+ * the GullyGram backend. The popup is triggered by a user tap, so it works in
+ * desktop and mobile browsers (iOS Safari, Android Chrome).
+ */
+export async function signInWithGoogle(): Promise<string> {
+    const provider = new GoogleAuthProvider();
+    const credential = await signInWithPopup(firebaseAuth, provider);
+    return credential.user.getIdToken();
 }

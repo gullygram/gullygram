@@ -131,7 +131,9 @@ public class AuthIntegrationTest {
     // ========== LOGIN 2FA TESTS ==========
 
     @Test
-    public void testLogin_Step1_ReturnsOtpRequired() throws Exception {
+    public void testLogin_CorrectPassword_ReturnsAccessTokenDirectly() throws Exception {
+        // Login is now single-step: a correct password issues a JWT immediately,
+        // no email-OTP second factor (the OTP step was removed for UX).
         signup("login2fa");
 
         LoginRequest loginReq = new LoginRequest();
@@ -143,9 +145,9 @@ public class AuthIntegrationTest {
                 .content(objectMapper.writeValueAsString(loginReq)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success", is(true)))
-                .andExpect(jsonPath("$.data.otpRequired", is(true)))
+                .andExpect(jsonPath("$.data.accessToken").exists())
                 .andExpect(jsonPath("$.data.userId").exists())
-                .andExpect(jsonPath("$.data.accessToken").doesNotExist());
+                .andExpect(jsonPath("$.data.otpRequired", is(false)));
     }
 
     @Test
@@ -177,42 +179,30 @@ public class AuthIntegrationTest {
     // ========== OTP VERIFY TESTS ==========
 
     @Test
-    public void testLoginOtpVerify_FullFlow_Success() throws Exception {
+    public void testLogin_SingleStep_NoOtpRecordCreated() throws Exception {
+        // After removing the email-OTP step, login() must NOT create a LoginOtp
+        // row — it just validates the password and issues a JWT.
         signup("otpflow");
 
         LoginRequest loginReq = new LoginRequest();
         loginReq.setEmail("user_otpflow@test.com");
         loginReq.setPassword("Password123");
 
-        // Step 1: initiate login — get userId
-        MvcResult step1 = mockMvc.perform(post("/api/auth/login")
+        MvcResult result = mockMvc.perform(post("/api/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(loginReq)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.otpRequired", is(true)))
+                .andExpect(jsonPath("$.data.accessToken").exists())
                 .andReturn();
 
-        String userId = objectMapper.readTree(step1.getResponse().getContentAsString())
+        String userId = objectMapper.readTree(result.getResponse().getContentAsString())
                 .path("data").path("userId").asText();
 
-        // Fetch OTP from DB (test-only backdoor)
         UUID userUuid = UUID.fromString(userId);
         List<LoginOtp> otps = loginOtpRepository.findAll().stream()
                 .filter(o -> o.getUserId().equals(userUuid))
                 .toList();
-        assertFalse(otps.isEmpty(), "OTP should have been generated");
-        String otpCode = otps.get(otps.size() - 1).getOtpCode();
-
-        // Step 2: verify OTP — get JWT
-        mockMvc.perform(post("/api/auth/login/verify-otp")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(Map.of(
-                        "userId", userId,
-                        "otpCode", otpCode
-                ))))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.accessToken").exists())
-                .andExpect(jsonPath("$.data.userId", is(userId)));
+        assertTrue(otps.isEmpty(), "Single-step login must not generate a LoginOtp row");
     }
 
     @Test
@@ -328,7 +318,7 @@ public class AuthIntegrationTest {
         var updatedUser = userRepository.findByEmail("user_resetpw@test.com").orElseThrow();
         assertNull(updatedUser.getPasswordResetToken(), "Reset token should be cleared after use");
 
-        // Verify can login with new password (step 1 - OTP required)
+        // Verify can login with new password (single-step → returns accessToken directly)
         LoginRequest loginReq = new LoginRequest();
         loginReq.setEmail("user_resetpw@test.com");
         loginReq.setPassword("NewPassword456");
@@ -337,7 +327,7 @@ public class AuthIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(loginReq)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.otpRequired", is(true)));
+                .andExpect(jsonPath("$.data.accessToken").exists());
 
         // Verify old password no longer works
         loginReq.setPassword("Password123");

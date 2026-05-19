@@ -172,7 +172,13 @@ const AppRoutes: React.FC = () => {
                 />
                 <Route
                     path="/login"
-                    element={isAuthenticated ? <PostAuthRedirect fallback="/profile" /> : <Login />}
+                    element={
+                        isAuthenticated ? (
+                            <PostAuthRedirect fallback={isNewUser ? '/onboarding/interests' : '/profile'} />
+                        ) : (
+                            <Login />
+                        )
+                    }
                 />
                 <Route path="/verify-email" element={<VerifyEmail />} />
                 <Route path="/forgot-password" element={<ForgotPassword />} />

@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/Input';
 import { authService } from '@/services/authService';
 import { useAuthStore } from '@/store/authStore';
 import { api } from '@/services/api';
+import { GoogleSignInButton } from '@/components/GoogleSignInButton';
 import type { SignupRequest } from '@/types';
 
 export const Signup: React.FC = () => {
@@ -89,6 +90,14 @@ export const Signup: React.FC = () => {
                     </div>
                 )}
 
+                <GoogleSignInButton onError={(msg) => setErrors({ general: msg })} />
+
+                <div className="flex items-center gap-3 my-5">
+                    <div className="flex-1 h-px" style={{ background: 'var(--border-subtle)' }} />
+                    <span className="text-xs theme-text-mut">or sign up with email</span>
+                    <div className="flex-1 h-px" style={{ background: 'var(--border-subtle)' }} />
+                </div>
+
                 {/* Form */}
                 <form onSubmit={handleSubmit} className="space-y-5">
                     <Input
@@ -137,16 +146,6 @@ export const Signup: React.FC = () => {
                         value={formData.realName}
                         onChange={handleChange}
                     />
-
-                    {/* Phone Signup — no email/password, just an OTP */}
-                    <button
-                        type="button"
-                        onClick={() => navigate('/signup/phone')}
-                        className="w-full py-2.5 rounded-lg text-sm font-semibold transition-colors"
-                        style={{ border: '1px solid var(--accent)', color: 'var(--accent)' }}
-                    >
-                        Sign up with phone instead
-                    </button>
 
                     {/* Account Type Toggle */}
                     <div className="rounded-xl p-4" style={{ background: 'var(--badge-bg)', border: '1px solid var(--badge-border)' }}>
