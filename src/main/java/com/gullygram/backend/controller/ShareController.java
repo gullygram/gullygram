@@ -49,6 +49,9 @@ public class ShareController {
     @Value("${app.share.web-base-url:http://localhost:5173}")
     private String webBaseUrl;
 
+    @Value("${app.share.default-og-image:}")
+    private String defaultOgImage;
+
     private static final DateTimeFormatter HUDDLE_TIME_FMT =
             DateTimeFormatter.ofPattern("EEE d MMM, h:mm a");
 
@@ -81,9 +84,12 @@ public class ShareController {
             description = "Join a local sports huddle.";
         }
         String redirect = webBaseUrl + "/huddles/" + id;
+        String image = (h != null && h.getPhotoUrl() != null && !h.getPhotoUrl().isBlank())
+                ? h.getPhotoUrl()
+                : (defaultOgImage.isBlank() ? null : defaultOgImage);
         return ResponseEntity.ok()
                 .contentType(MediaType.TEXT_HTML)
-                .body(buildOgHtml(title, description, h == null ? null : h.getPhotoUrl(), redirect));
+                .body(buildOgHtml(title, description, image, redirect));
     }
 
     /**
@@ -111,9 +117,12 @@ public class ShareController {
             description = "Join a local sports circle.";
         }
         String redirect = webBaseUrl + "/circles/" + id;
+        String image = (c != null && c.getBannerUrl() != null && !c.getBannerUrl().isBlank())
+                ? c.getBannerUrl()
+                : (defaultOgImage.isBlank() ? null : defaultOgImage);
         return ResponseEntity.ok()
                 .contentType(MediaType.TEXT_HTML)
-                .body(buildOgHtml(title, description, c == null ? null : c.getBannerUrl(), redirect));
+                .body(buildOgHtml(title, description, image, redirect));
     }
 
     /**
@@ -151,6 +160,7 @@ public class ShareController {
                 + "<meta property=\"og:site_name\" content=\"Gullygram\" />"
                 + "<meta property=\"og:title\" content=\"" + safeTitle + "\" />"
                 + "<meta property=\"og:description\" content=\"" + safeDescription + "\" />"
+                + "<meta property=\"og:url\" content=\"" + escapeHtml(redirectUrl) + "\" />"
                 + safeImage
                 + "<meta name=\"twitter:card\" content=\"summary_large_image\" />"
                 + "<meta http-equiv=\"refresh\" content=\"0; url=" + escapeHtml(redirectUrl) + "\" />"
