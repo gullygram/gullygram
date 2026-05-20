@@ -133,7 +133,14 @@ export const CreateHuddleModal: React.FC<CreateHuddleModalProps> = ({ isOpen, on
     const handlePhotoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (!file) return;
-        
+
+        const MAX_MB = 15;
+        if (file.size > MAX_MB * 1024 * 1024) {
+            alert(`Photo is too large (${(file.size / 1024 / 1024).toFixed(1)} MB). Maximum allowed size is ${MAX_MB} MB.`);
+            e.target.value = '';
+            return;
+        }
+
         // Show preview immediately
         const reader = new FileReader();
         reader.onload = () => setPhotoPreview(reader.result as string);
@@ -617,10 +624,15 @@ export const CreateHuddleModal: React.FC<CreateHuddleModalProps> = ({ isOpen, on
                         </button>
                         <button
                             onClick={handleSubmit}
-                            disabled={createMutation.isPending}
+                            disabled={createMutation.isPending || isUploading}
                             className="flex-1 max-w-xs bg-gradient-to-r from-purple-600 to-indigo-600 text-white font-bold py-3 rounded-xl shadow-lg transform transition-all hover:scale-[1.01] hover:shadow-xl active:scale-[0.99] disabled:opacity-70 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                         >
-                            {createMutation.isPending ? (
+                            {isUploading ? (
+                                <>
+                                    <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                                    Uploading photo...
+                                </>
+                            ) : createMutation.isPending ? (
                                 <>
                                     <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                                     Creating...

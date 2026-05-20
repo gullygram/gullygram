@@ -25,6 +25,7 @@ public class HuddleResponse {
     private Huddle.HuddleStatus status;
     private Integer maxParticipants;
     private Integer currentParticipants;
+    private Integer checkedInCount;
     private Huddle.GenderFilter genderFilter;
     
     @JsonProperty("isJoined")

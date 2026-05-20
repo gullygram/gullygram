@@ -19,6 +19,7 @@ export interface Huddle {
     status: 'OPEN' | 'FULL' | 'CANCELLED' | 'COMPLETED';
     maxParticipants: number;
     currentParticipants: number;
+    checkedInCount?: number;
     genderFilter: 'EVERYONE' | 'WOMEN_ONLY' | 'MEN_ONLY';
     isJoined: boolean;
     createdAt: string;

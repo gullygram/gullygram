@@ -432,6 +432,7 @@ public class HuddleService {
     private HuddleResponse convertToResponse(Huddle huddle, UUID currentUserId, double requestLat, double requestLon) {
         AuthorView creatorView = authorViewService.buildAuthorView(currentUserId, huddle.getCreator());
         long currentParticipants = huddleParticipantRepository.countByHuddleIdAndStatus(huddle.getId(), HuddleParticipant.ParticipantStatus.JOINED);
+        long checkedInCount = huddleParticipantRepository.countByHuddleIdAndCheckedInTrue(huddle.getId());
         boolean isJoined = huddleParticipantRepository.existsByHuddleIdAndUserIdAndStatus(huddle.getId(), currentUserId, HuddleParticipant.ParticipantStatus.JOINED);
         
         log.info("Converting Huddle {} for user {}: participants={}, isJoined={}", 
@@ -456,6 +457,7 @@ public class HuddleService {
                 .maxParticipants(huddle.getMaxParticipants())
                 .distanceKm(distance)
                 .currentParticipants((int) currentParticipants)
+                .checkedInCount((int) checkedInCount)
                 .genderFilter(huddle.getGenderFilter())
                 .isJoined(isJoined)
                 .createdAt(huddle.getCreatedAt())
@@ -581,7 +583,7 @@ public class HuddleService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the huddle creator or circle owner can generate the check-in QR");
         }
 
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(java.time.ZoneOffset.UTC);
         if (!force && huddle.getQrToken() != null && huddle.getQrExpiresAt() != null && huddle.getQrExpiresAt().isAfter(now)) {
             return buildQRResponse(huddle);
         }
@@ -597,7 +599,7 @@ public class HuddleService {
         Huddle huddle = huddleRepository.findById(huddleId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Huddle not found"));
 
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(java.time.ZoneOffset.UTC);
         if (huddle.getQrToken() == null || !huddle.getQrToken().equals(token)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid QR code");
         }
