@@ -127,6 +127,12 @@ export const HuddleDetail: React.FC = () => {
             }
         },
         onError: (error: any) => {
+            const status = error?.response?.status;
+            if (status === 401 || status === 403) {
+                localStorage.setItem('postAuthRedirect', window.location.pathname);
+                navigate('/signup');
+                return;
+            }
             const msg = error?.response?.data?.message
                 || error?.response?.data?.error
                 || error?.message
