@@ -38,6 +38,7 @@ app:
     # Base URL the OG SSR controller redirects shared links into.
     # Override via SHARE_WEB_BASE_URL in staging/prod.
     web-base-url: ${SHARE_WEB_BASE_URL:http://localhost:5173}
+    default-og-image: ${APP_SHARE_DEFAULT_OG_IMAGE:https://play-lh.googleusercontent.com/OYagOBo3WGSW1Vn9Tc-Y7UBxmwl5ll8PtUypFaSnwtrR2MaOPN0TaSRGdqraRkNBYptoPdSCLgp-4PQ5Vt41czY=w480-h960-rw}
 
 storage:
   type: ${STORAGE_TYPE:local}
