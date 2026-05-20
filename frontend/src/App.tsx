@@ -1,6 +1,6 @@
 import React, { Suspense, useEffect } from 'react';
 import { api } from '@/services/api';
-import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
 import { useAuthStore } from '@/store/authStore';
@@ -65,6 +65,9 @@ const PostAuthRedirect: React.FC<{ fallback: string }> = ({ fallback }) => {
     useEffect(() => { localStorage.removeItem('postAuthRedirect'); }, []);
     return <Navigate to={dest} replace />;
 };
+
+const HuddleShortLink = () => { const { id } = useParams(); return <Navigate to={`/huddles/${id}`} replace />; };
+const CircleShortLink = () => { const { id } = useParams(); return <Navigate to={`/circles/${id}`} replace />; };
 
 const AppRoutes: React.FC = () => {
     const { isAuthenticated, _hasHydrated, isNewUser } = useAuthStore();
@@ -357,6 +360,10 @@ const AppRoutes: React.FC = () => {
                         }
                     />
                 </Route>
+
+                {/* Short-link fallback — browser lands on /h/:id when _redirects 301 chain resolves client-side */}
+                <Route path="/h/:id" element={<HuddleShortLink />} />
+                <Route path="/c/:id" element={<CircleShortLink />} />
 
                 {/* Catch all - redirect to home */}
                 <Route path="*" element={<Navigate to="/" replace />} />
