@@ -626,21 +626,28 @@ export const HuddleDetail: React.FC = () => {
                             anonymous share-link viewer) can forward to WhatsApp. This
                             is the viral loop — it must run even from people who never
                             sign up. Copy adapts to whether the sharer has RSVP'd. */}
-                        {isOpen && (
-                            <WhatsAppShareButton
-                                text={(h.isJoined
-                                    ? `Yo, I'm going to ${h.title}`
-                                    : `Hey, check out ${h.title}`)
-                                    + (h.locationName ? ` at ${h.locationName}` : '')
-                                    + (h.startTime ? `, ${format(new Date(h.startTime), 'EEE d MMM, h:mm a')}` : '')
-                                    + (h.isJoined ? '. Join me:' : '. Join us:')}
-                                url={buildShareEntityUrl('huddle', h.id)}
-                                source="rsvp_invite"
-                                sharerId={currentUserId || undefined}
-                                label="Invite a friend on WhatsApp"
-                                fullWidth
-                            />
-                        )}
+                        {isOpen && (() => {
+                            const spotsLeft = h.maxParticipants - h.currentParticipants;
+                            const feeStr = h.entryFee ? `₹${h.entryFee} entry` : 'Free';
+                            const timeStr = h.startTime ? format(new Date(h.startTime), 'EEE, d MMM · h:mm a') : '';
+                            const inviteText = [
+                                `🏃 ${h.title}`,
+                                [h.locationName, timeStr].filter(Boolean).join(' · '),
+                                `👥 ${spotsLeft > 0 ? `${spotsLeft} spots left` : 'Almost full'} · ${feeStr}`,
+                                ``,
+                                h.isJoined ? `I'm in — come join me 💪` : `Looks solid, join us 👇`,
+                            ].filter(s => s !== undefined).join('\n');
+                            return (
+                                <WhatsAppShareButton
+                                    text={inviteText}
+                                    url={buildShareEntityUrl('huddle', h.id)}
+                                    source="rsvp_invite"
+                                    sharerId={currentUserId || undefined}
+                                    label="Invite a friend on WhatsApp"
+                                    fullWidth
+                                />
+                            );
+                        })()}
 
                         {/* Creator Actions */}
                         {(isCreator || isCircleOwner) && isOpen && (
@@ -875,7 +882,12 @@ export const HuddleDetail: React.FC = () => {
                             Check in when you arrive 👇
                         </div>
                         <WhatsAppShareButton
-                            text={`⏰ Reminder: ${h.title}${h.locationName ? ` at ${h.locationName}` : ''} starts in 2 hours.\nCheck in when you arrive 👇`}
+                            text={[
+                                `⏰ ${h.title} — starting at ${format(new Date(h.startTime), 'h:mm a')}`,
+                                h.locationName ? `📍 ${h.locationName}` : '',
+                                ``,
+                                `Scan the QR at the spot to check in 👇`,
+                            ].filter(Boolean).join('\n')}
                             url={buildShareEntityUrl('huddle', h.id)}
                             source="reminder"
                             sharerId={currentUserId || undefined}

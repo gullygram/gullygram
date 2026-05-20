@@ -16,11 +16,9 @@ export type ShareSource =
  * so we strip `/api` off the configured API URL to get the bare host root.
  */
 export const buildShareEntityUrl = (entityType: 'circle' | 'huddle', entityId: string): string => {
-    const apiUrl = import.meta.env.VITE_API_URL || '/api';
-    const apiRoot = apiUrl.replace(/\/api\/?$/, '');
+    const webBase = import.meta.env.VITE_WEB_BASE_URL || window.location.origin;
     const segment = entityType === 'circle' ? 'c' : 'h';
-    // If apiRoot is relative (dev with proxy), let the browser resolve it.
-    return `${apiRoot}/share/${segment}/${entityId}`;
+    return `${webBase}/${segment}/${entityId}`;
 };
 
 interface Props {
@@ -44,33 +42,17 @@ interface Props {
 // WhatsApp icon for recognition but the colour is the app's, not WhatsApp's,
 // so the button reads as a Gullygram action that uses WhatsApp as the channel.
 
-const buildShareUrl = (url: string, source: ShareSource, sharerId?: string): string => {
-    try {
-        const u = new URL(url);
-        u.searchParams.set('ref', 'wa');
-        u.searchParams.set('src', source);
-        if (sharerId) u.searchParams.set('u', sharerId);
-        return u.toString();
-    } catch {
-        // Fall back to query-string concat for relative/malformed URLs.
-        const joiner = url.includes('?') ? '&' : '?';
-        const sharer = sharerId ? `&u=${encodeURIComponent(sharerId)}` : '';
-        return `${url}${joiner}ref=wa&src=${encodeURIComponent(source)}${sharer}`;
-    }
-};
-
 export const WhatsAppShareButton: React.FC<Props> = ({
     text,
     url,
-    source,
-    sharerId,
     size = 'md',
     label = 'Share to WhatsApp',
     fullWidth = false,
 }) => {
     const handleClick = () => {
-        const trackedUrl = buildShareUrl(url, source, sharerId);
-        const message = `${text}\n\n${trackedUrl}`;
+        // Use the clean URL (no tracking params) in the visible message text.
+        // WhatsApp's bot scrapes this URL to fetch og:image/title/description.
+        const message = `${text}\n\n${url}`;
         const waUrl = `https://wa.me/?text=${encodeURIComponent(message)}`;
         window.open(waUrl, '_blank', 'noopener,noreferrer');
     };
