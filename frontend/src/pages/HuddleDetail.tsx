@@ -438,6 +438,11 @@ export const HuddleDetail: React.FC = () => {
                             <p className="text-xs text-neon-green mt-1">{slotsLeft} {slotsLeft === 1 ? 'spot' : 'spots'} left</p>
                         )}
                         {isFull && <p className="text-xs text-yellow-400 mt-1">Full</p>}
+                        {!!h.checkedInCount && h.checkedInCount > 0 && (
+                            <p className="text-xs mt-1" style={{ color: 'var(--accent)' }}>
+                                {h.checkedInCount} checked in
+                            </p>
+                        )}
                     </div>
 
                     {/* Gender filter */}
@@ -803,7 +808,7 @@ export const HuddleDetail: React.FC = () => {
                     huddleTitle={h.title}
                     circleName={h.circleName ?? ''}
                     locationName={h.locationName ?? ''}
-                    onSuccess={(result) => { setShowScan(false); setCheckInResult(result); }}
+                    onSuccess={(result) => { setShowScan(false); setCheckInResult(result); refetch(); }}
                     onClose={() => setShowScan(false)}
                 />
             )}
@@ -822,7 +827,6 @@ export const HuddleDetail: React.FC = () => {
                     result={checkInResult}
                     huddleTitle={h.title}
                     circleName={h.circleName ?? ''}
-                    onGeneratePost={() => setCheckInResult(null)}
                     onClose={() => setCheckInResult(null)}
                 />
             )}

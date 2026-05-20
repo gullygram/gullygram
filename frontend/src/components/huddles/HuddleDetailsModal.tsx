@@ -219,7 +219,6 @@ export const HuddleDetailsModal: React.FC<HuddleDetailsModalProps> = ({
                 result={checkInResult}
                 huddleTitle={huddle.title}
                 circleName={huddle.circleName ?? ''}
-                onGeneratePost={() => { setCheckInResult(null); onClose(); }}
                 onClose={() => setCheckInResult(null)}
             />
         )}

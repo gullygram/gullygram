@@ -1,8 +1,9 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { X, MapPin, Clock, Zap, Loader2, Search, IndianRupee } from 'lucide-react';
+import { X, MapPin, Clock, Zap, Loader2, Search, IndianRupee, Camera } from 'lucide-react';
 import { huddleService, Huddle } from '@/services/huddleService';
 import { geocodingService } from '@/services/geocodingService';
+import { api } from '@/services/api';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 interface EditHuddleModalProps {
@@ -34,6 +35,40 @@ export const EditHuddleModal: React.FC<EditHuddleModalProps> = ({ isOpen, onClos
     const [showSuggestions, setShowSuggestions] = useState(false);
     const locationSearchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const suggestionBoxRef = useRef<HTMLDivElement>(null);
+
+    const [photoPreview, setPhotoPreview] = useState<string | null>(huddle.photoUrl || null);
+    const [photoUrl, setPhotoUrl] = useState<string | null>(huddle.photoUrl || null);
+    const [isUploading, setIsUploading] = useState(false);
+
+    const handlePhotoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        const MAX_MB = 15;
+        if (file.size > MAX_MB * 1024 * 1024) {
+            alert(`Photo is too large (${(file.size / 1024 / 1024).toFixed(1)} MB). Maximum allowed size is ${MAX_MB} MB.`);
+            e.target.value = '';
+            return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = () => setPhotoPreview(reader.result as string);
+        reader.readAsDataURL(file);
+        setIsUploading(true);
+        try {
+            const formData = new FormData();
+            formData.append('file', file);
+            formData.append('folder', 'huddles');
+            const res = await api.post('/media/upload', formData);
+            setPhotoUrl(res.data?.data?.url || res.data?.url || null);
+        } catch {
+            alert('Failed to upload photo. Please try again.');
+            setPhotoPreview(huddle.photoUrl || null);
+            setPhotoUrl(huddle.photoUrl || null);
+        } finally {
+            setIsUploading(false);
+        }
+    };
 
     const handleLocationInput = (value: string) => {
         setCustomLocationName(value);
@@ -99,7 +134,7 @@ export const EditHuddleModal: React.FC<EditHuddleModalProps> = ({ isOpen, onClos
                 endTime: finalEnd,
                 maxParticipants: huddle.maxParticipants,
                 genderFilter: huddle.genderFilter,
-                photoUrl: huddle.photoUrl,
+                photoUrl: photoUrl ?? undefined,
                 externalLink: huddle.externalLink,
                 entryFee: Number(entryFee) || 0,
             } as any);
@@ -318,6 +353,45 @@ export const EditHuddleModal: React.FC<EditHuddleModalProps> = ({ isOpen, onClos
                             </div>
                         )}
 
+                        {/* ─── Proof Photo ─── */}
+                        <div>
+                            <label className="block text-sm font-semibold theme-text-sec mb-2 uppercase tracking-wider flex items-center gap-2">
+                                <Camera className="w-4 h-4" /> Proof Photo
+                                <span className="text-xs font-normal normal-case theme-text-mut">(optional)</span>
+                            </label>
+                            {photoPreview ? (
+                                <div className="relative rounded-xl overflow-hidden" style={{ border: '1px solid var(--border-subtle)' }}>
+                                    <img src={photoPreview} alt="Proof" className="w-full h-40 object-cover" />
+                                    {isUploading && (
+                                        <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
+                                            <Loader2 className="w-6 h-6 animate-spin text-white" />
+                                        </div>
+                                    )}
+                                    <button
+                                        type="button"
+                                        onClick={() => { setPhotoPreview(null); setPhotoUrl(null); }}
+                                        className="absolute top-2 right-2 p-1 rounded-full bg-black/60 text-white hover:bg-black/80 transition-colors"
+                                    >
+                                        <X className="w-4 h-4" />
+                                    </button>
+                                </div>
+                            ) : (
+                                <label
+                                    className="flex flex-col items-center justify-center gap-2 py-6 rounded-xl cursor-pointer transition-all hover:opacity-80"
+                                    style={{ backgroundColor: 'var(--bg-input)', border: '2px dashed var(--border-subtle)' }}
+                                >
+                                    <Camera className="w-8 h-8" style={{ color: 'var(--accent)' }} />
+                                    <span className="text-xs font-semibold" style={{ color: 'var(--accent)' }}>Tap to add photo</span>
+                                    <input
+                                        type="file"
+                                        accept="image/*"
+                                        className="hidden"
+                                        onChange={handlePhotoSelect}
+                                    />
+                                </label>
+                            )}
+                        </div>
+
                     </div>
 
                     {/* ─── Footer ─── */}
@@ -334,10 +408,12 @@ export const EditHuddleModal: React.FC<EditHuddleModalProps> = ({ isOpen, onClos
                         </button>
                         <button
                             onClick={handleSubmit}
-                            disabled={updateMutation.isPending}
-                            className="flex-1 max-w-xs bg-gradient-to-r from-purple-600 to-indigo-600 text-white font-bold py-3 rounded-xl shadow-lg flex items-center justify-center gap-2"
+                            disabled={updateMutation.isPending || isUploading}
+                            className="flex-1 max-w-xs bg-gradient-to-r from-purple-600 to-indigo-600 text-white font-bold py-3 rounded-xl shadow-lg flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed"
                         >
-                            {updateMutation.isPending ? (
+                            {isUploading ? (
+                                <><Loader2 className="w-5 h-5 animate-spin" /> Uploading photo...</>
+                            ) : updateMutation.isPending ? (
                                 <Loader2 className="w-5 h-5 animate-spin" />
                             ) : (
                                 'Save Changes'
