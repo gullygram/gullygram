@@ -4,7 +4,6 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { RefreshCw, Loader, MapPin, Clock, Users, ChevronDown, Star } from 'lucide-react';
 import { feedService, FeedResponse, Huddle, Circle, ProofStats } from '@/services/feedService';
 import { format } from 'date-fns';
-import { toIST } from '@/utils/time';
 import { huddleService } from '@/services/huddleService';
 import { circleService } from '@/services/circleService';
 import { interestService } from '@/services/interestService';
@@ -18,13 +17,13 @@ import { CreateHuddleModal } from '@/components/huddles/CreateHuddleModal';
 
 // --- Helper: Time Until Start ---
 const getTimeUntil = (startTime: string): string => {
-    const diff = new Date(startTime + 'Z').getTime() - Date.now();
+    const diff = new Date(startTime).getTime() - Date.now();
     if (diff < 0) return 'Started';
     const mins = Math.floor(diff / 60000);
     if (mins < 60) return `Starts in ${mins} min`;
     const hours = Math.floor(mins / 60);
     if (hours < 24) return `In ${hours}h ${mins % 60}m`;
-    return `Tomorrow ${new Date(startTime + 'Z').toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })}`;
+    return `Tomorrow ${new Date(startTime).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })}`;
 };
 
 // --- Interest Emoji Map ---
@@ -46,7 +45,7 @@ const HuddleCard: React.FC<{
     index: number;
 }> = ({ huddle, onJoin, isHighlighted = false, matchesInterests = false, index }) => {
     const navToDetail = useNavigate();
-    const isUrgent = new Date(huddle.startTime + 'Z').getTime() - Date.now() < 3600000; // < 1 hour
+    const isUrgent = new Date(huddle.startTime).getTime() - Date.now() < 3600000; // < 1 hour
     const isFull = huddle.currentParticipants >= huddle.maxParticipants && huddle.maxParticipants > 0;
 
     // Pick emoji from title
@@ -103,7 +102,7 @@ const HuddleCard: React.FC<{
                 {/* End time */}
                 <div className="flex items-center gap-1 mt-0.5 text-[10px] sm:text-xs font-semibold theme-text-mut whitespace-nowrap overflow-hidden text-ellipsis">
                     <Clock className="w-3 h-3 flex-shrink-0" />
-                    <span>Ends {huddle.endTime ? format(toIST(huddle.endTime), 'h:mm a') : '--'}</span>
+                    <span>Ends {huddle.endTime ? format(new Date(huddle.endTime), 'h:mm a') : '--'}</span>
                 </div>
             </div>
             {/* Spots + Host */}

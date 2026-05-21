@@ -9,12 +9,10 @@ const ordinal = (n: number) => {
   return n + (s[(v - 20) % 10] || s[v] || s[0]);
 };
 
-const asUTC = (iso: string) => (iso.endsWith('Z') || /[+-]\d{2}:\d{2}$/.test(iso) ? iso : iso + 'Z');
-
 const fmtTime = (iso?: string) => {
   if (!iso) return '';
   try {
-    return new Date(asUTC(iso)).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true });
+    return new Date(iso).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true });
   } catch {
     return '';
   }
@@ -23,11 +21,14 @@ const fmtTime = (iso?: string) => {
 const fmtDate = (iso?: string) => {
   if (!iso) return '';
   try {
-    return new Date(asUTC(iso)).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' });
+    return new Date(iso).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' });
   } catch {
     return '';
   }
 };
+
+// Server-generated timestamps (checkedInAt, createdAt) are UTC — treat them as UTC explicitly.
+const fmtServerTime = (iso?: string) => fmtTime(iso ? (iso.endsWith('Z') ? iso : iso + 'Z') : iso);
 
 const fmtPace = (secsPerKm: number) =>
   `${Math.floor(secsPerKm / 60)}:${String(secsPerKm % 60).padStart(2, '0')} /km`;
@@ -235,7 +236,7 @@ export const HuddleReport: React.FC = () => {
               }}>{(a.alias || '?').charAt(0).toUpperCase()}</div>
             )}
             <div style={{ flex: 1, fontSize: 13, fontWeight: 600 }}>{a.alias}</div>
-            <div style={{ color: 'rgba(255,255,255,0.3)', fontSize: 11 }}>{fmtTime(a.checkedInAt)}</div>
+            <div style={{ color: 'rgba(255,255,255,0.3)', fontSize: 11 }}>{fmtServerTime(a.checkedInAt)}</div>
           </div>
         ))}
       </div>
