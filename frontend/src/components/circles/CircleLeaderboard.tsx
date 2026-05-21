@@ -5,10 +5,9 @@ import { circleService, type CrewRow, type CrewLabel } from '@/services/circleSe
 
 const fmtWeekRange = (start: string, end: string): string => {
     try {
-        const s = new Date(start);
-        const e = new Date(end);
+        const toUTC = (iso: string) => new Date(iso.endsWith('Z') ? iso : iso + 'Z');
         const opts: Intl.DateTimeFormatOptions = { timeZone: 'Asia/Kolkata', month: 'short', day: 'numeric' };
-        return `Week of ${s.toLocaleDateString('en-IN', opts)} – ${e.toLocaleDateString('en-IN', opts)}`;
+        return `Week of ${toUTC(start).toLocaleDateString('en-IN', opts)} – ${toUTC(end).toLocaleDateString('en-IN', opts)}`;
     } catch {
         return `Week of ${start} – ${end}`;
     }

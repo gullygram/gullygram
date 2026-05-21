@@ -9,10 +9,12 @@ const ordinal = (n: number) => {
   return n + (s[(v - 20) % 10] || s[v] || s[0]);
 };
 
+const asUTC = (iso: string) => (iso.endsWith('Z') || /[+-]\d{2}:\d{2}$/.test(iso) ? iso : iso + 'Z');
+
 const fmtTime = (iso?: string) => {
   if (!iso) return '';
   try {
-    return new Date(iso).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true });
+    return new Date(asUTC(iso)).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true });
   } catch {
     return '';
   }
@@ -21,7 +23,7 @@ const fmtTime = (iso?: string) => {
 const fmtDate = (iso?: string) => {
   if (!iso) return '';
   try {
-    return new Date(iso).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' });
+    return new Date(asUTC(iso)).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' });
   } catch {
     return '';
   }

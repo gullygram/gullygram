@@ -18,13 +18,13 @@ import { CreateHuddleModal } from '@/components/huddles/CreateHuddleModal';
 
 // --- Helper: Time Until Start ---
 const getTimeUntil = (startTime: string): string => {
-    const diff = new Date(startTime).getTime() - Date.now();
+    const diff = new Date(startTime + 'Z').getTime() - Date.now();
     if (diff < 0) return 'Started';
     const mins = Math.floor(diff / 60000);
     if (mins < 60) return `Starts in ${mins} min`;
     const hours = Math.floor(mins / 60);
     if (hours < 24) return `In ${hours}h ${mins % 60}m`;
-    return `Tomorrow ${new Date(startTime).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })}`;
+    return `Tomorrow ${new Date(startTime + 'Z').toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })}`;
 };
 
 // --- Interest Emoji Map ---
@@ -46,7 +46,7 @@ const HuddleCard: React.FC<{
     index: number;
 }> = ({ huddle, onJoin, isHighlighted = false, matchesInterests = false, index }) => {
     const navToDetail = useNavigate();
-    const isUrgent = new Date(huddle.startTime).getTime() - Date.now() < 3600000; // < 1 hour
+    const isUrgent = new Date(huddle.startTime + 'Z').getTime() - Date.now() < 3600000; // < 1 hour
     const isFull = huddle.currentParticipants >= huddle.maxParticipants && huddle.maxParticipants > 0;
 
     // Pick emoji from title

@@ -94,7 +94,7 @@ export const HuddleMap: React.FC<HuddleMapProps> = ({ huddles, userLat, userLon,
 
                 {/* Huddle Markers */}
                 {huddles.map((huddle) => {
-                    const isUrgent = new Date(huddle.startTime).getTime() - Date.now() < 3600000;
+                    const isUrgent = new Date(huddle.startTime + 'Z').getTime() - Date.now() < 3600000;
                     return (
                         <Marker
                             key={`${huddle.id}-${huddle.isJoined}`}
@@ -114,7 +114,7 @@ export const HuddleMap: React.FC<HuddleMapProps> = ({ huddles, userLat, userLon,
                                         <div className="flex items-center gap-2 text-[13px] text-gray-600">
                                             <span>⏱️</span>
                                             <span className={isUrgent ? 'text-red-500 font-semibold' : ''}>
-                                                {new Date(huddle.startTime).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })}
+                                                {new Date(huddle.startTime + 'Z').toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })}
                                             </span>
                                         </div>
                                         <div className="flex items-center gap-2 text-[13px] text-gray-600">

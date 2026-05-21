@@ -497,7 +497,7 @@ const RequestCard: React.FC<{
                         <p className="text-sm text-gray-600 mt-1">"{request.message}"</p>
                     )}
                     <p className="text-xs text-gray-400 mt-1">
-                        {new Date(request.createdAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}
+                        {new Date(request.createdAt + 'Z').toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}
                     </p>
                 </div>
 
