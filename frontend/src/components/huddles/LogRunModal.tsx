@@ -76,10 +76,10 @@ export const LogRunModal: React.FC<LogRunModalProps> = ({ isOpen, onClose, huddl
     };
 
     return (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 animate-fade-in">
+        <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 animate-fade-in">
             <div
-                className="rounded-t-2xl sm:rounded-2xl theme-surface theme-shadow w-full max-w-md relative flex flex-col max-h-[90vh]"
-                style={{ border: '1px solid var(--border-subtle)' }}
+                className="rounded-t-2xl sm:rounded-2xl theme-surface theme-shadow w-full max-w-md relative flex flex-col"
+                style={{ border: '1px solid var(--border-subtle)', maxHeight: 'min(90dvh, 90vh)' }}
             >
                 {/* Header */}
                 <div className="px-6 pt-6 pb-2 flex-shrink-0">
@@ -199,7 +199,7 @@ export const LogRunModal: React.FC<LogRunModalProps> = ({ isOpen, onClose, huddl
                 </form>
 
                 {/* Sticky submit — always visible */}
-                <div className="px-6 pb-6 pt-3 flex-shrink-0" style={{ borderTop: '1px solid var(--border-subtle)' }}>
+                <div className="px-6 pt-3 flex-shrink-0" style={{ borderTop: '1px solid var(--border-subtle)', paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}>
                     <button
                         type="button"
                         onClick={() => formRef.current?.requestSubmit()}
