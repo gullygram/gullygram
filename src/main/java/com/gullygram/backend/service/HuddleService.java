@@ -827,6 +827,10 @@ public class HuddleService {
                 .avatarUrl(profile != null ? profile.getAvatarUrlAlias() : null)
                 .checkedInAt(p.getCheckedInAt())
                 .arrivalPosition(arrivalPosition)
+                .runDistanceKm(p.getRunDistanceKm())
+                .runDurationSeconds(p.getRunDurationSeconds())
+                .runPaceSecondsPerKm(p.getRunPaceSecondsPerKm())
+                .runSource(p.getRunSource() != null ? p.getRunSource().name() : null)
                 .build();
     }
 

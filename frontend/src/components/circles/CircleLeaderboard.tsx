@@ -7,8 +7,8 @@ const fmtWeekRange = (start: string, end: string): string => {
     try {
         const s = new Date(start);
         const e = new Date(end);
-        const opts: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' };
-        return `Week of ${s.toLocaleDateString(undefined, opts)} – ${e.toLocaleDateString(undefined, opts)}`;
+        const opts: Intl.DateTimeFormatOptions = { timeZone: 'Asia/Kolkata', month: 'short', day: 'numeric' };
+        return `Week of ${s.toLocaleDateString('en-IN', opts)} – ${e.toLocaleDateString('en-IN', opts)}`;
     } catch {
         return `Week of ${start} – ${end}`;
     }

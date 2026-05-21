@@ -40,6 +40,10 @@ export interface HuddleReportAttendee {
     avatarUrl?: string;
     checkedInAt?: string;
     arrivalPosition?: number;
+    runDistanceKm?: number;
+    runDurationSeconds?: number;
+    runPaceSecondsPerKm?: number;
+    runSource?: 'STRAVA_LINK' | 'MANUAL';
 }
 
 export interface HuddleReport {

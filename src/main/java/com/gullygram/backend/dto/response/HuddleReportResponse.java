@@ -3,6 +3,7 @@ package com.gullygram.backend.dto.response;
 import lombok.Builder;
 import lombok.Data;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -50,5 +51,9 @@ public class HuddleReportResponse {
         private String avatarUrl;
         private LocalDateTime checkedInAt;
         private Integer arrivalPosition;
+        private BigDecimal runDistanceKm;
+        private Integer runDurationSeconds;
+        private Integer runPaceSecondsPerKm;
+        private String runSource;
     }
 }

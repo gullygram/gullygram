@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/Button'; // Assuming you have a reusable
 // If you don't have a reusable Modal, we can build a simple one or use a library.
 // For now, I'll build a simple overlay.
 import { format } from 'date-fns';
+import { toIST } from '@/utils/time';
 import { VibeCheckModal } from './VibeCheckModal';
 import { HuddleQRScreen } from './HuddleQRScreen';
 import { HuddleScanScreen } from './HuddleScanScreen';
@@ -101,10 +102,10 @@ export const HuddleDetailsModal: React.FC<HuddleDetailsModalProps> = ({
                         <div className="flex flex-col">
                             <span className="text-gray-500">⏰ Time</span>
                             <span className="font-medium text-gray-800">
-                                {format(new Date(huddle.startTime), 'MMM d, h:mm a')} - {huddle.endTime ? format(new Date(huddle.endTime), 'h:mm a') : '--'}
+                                {format(toIST(huddle.startTime), 'MMM d, h:mm a')} - {huddle.endTime ? format(toIST(huddle.endTime), 'h:mm a') : '--'}
                             </span>
                             <span className="text-xs text-gray-500">
-                                until {format(new Date(huddle.endTime), 'h:mm a')}
+                                until {format(toIST(huddle.endTime), 'h:mm a')}
                             </span>
                         </div>
                         <div className="flex flex-col">

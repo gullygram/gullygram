@@ -8,6 +8,7 @@ import {
 import { Share } from '@capacitor/share';
 import { Capacitor } from '@capacitor/core';
 import { format, formatDistanceToNow } from 'date-fns';
+import { toIST } from '@/utils/time';
 import { huddleService } from '@/services/huddleService';
 import { api } from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
@@ -409,9 +410,9 @@ export const HuddleDetail: React.FC = () => {
                             {getTimeUntil(h.startTime)}
                         </p>
                         <p className="text-xs theme-text-mut mt-1">
-                            {format(new Date(h.startTime), 'MMM d, h:mm a')}
+                            {format(toIST(h.startTime), 'MMM d, h:mm a')}
                             {h.endTime && (
-                                <span className="ml-1 text-red-400">– {format(new Date(h.endTime), 'h:mm a')}</span>
+                                <span className="ml-1 text-red-400">– {format(toIST(h.endTime), 'h:mm a')}</span>
                             )}
                         </p>
                     </div>
@@ -571,7 +572,7 @@ export const HuddleDetail: React.FC = () => {
                                 <Calendar size={14} /> Starts
                             </span>
                             <span className="theme-text font-medium">
-                                {format(new Date(h.startTime), 'EEE, MMM d · h:mm a')} – {format(new Date(h.endTime), 'h:mm a')}
+                                {format(toIST(h.startTime), 'EEE, MMM d · h:mm a')} – {format(toIST(h.endTime), 'h:mm a')}
                             </span>
                         </div>
                         <div className="flex items-center justify-between text-sm">
@@ -579,7 +580,7 @@ export const HuddleDetail: React.FC = () => {
                                 <Calendar size={14} /> Ends
                             </span>
                             <span className="theme-text font-medium">
-                                {format(new Date(h.endTime), 'EEE, MMM d · h:mm a')}
+                                {format(toIST(h.endTime), 'EEE, MMM d · h:mm a')}
                             </span>
                         </div>
                     </div>
@@ -635,7 +636,7 @@ export const HuddleDetail: React.FC = () => {
                         {isOpen && (() => {
                             const spotsLeft = h.maxParticipants - h.currentParticipants;
                             const feeStr = h.entryFee ? `₹${h.entryFee} entry` : 'Free';
-                            const timeStr = h.startTime ? format(new Date(h.startTime), 'EEE, d MMM · h:mm a') : '';
+                            const timeStr = h.startTime ? format(toIST(h.startTime), 'EEE, d MMM · h:mm a') : '';
                             const inviteText = [
                                 `🏃 ${h.title}`,
                                 [h.locationName, timeStr].filter(Boolean).join(' · '),
@@ -889,7 +890,7 @@ export const HuddleDetail: React.FC = () => {
                         </div>
                         <WhatsAppShareButton
                             text={[
-                                `⏰ ${h.title} — starting at ${format(new Date(h.startTime), 'h:mm a')}`,
+                                `⏰ ${h.title} — starting at ${format(toIST(h.startTime), 'h:mm a')}`,
                                 h.locationName ? `📍 ${h.locationName}` : '',
                                 ``,
                                 `Scan the QR at the spot to check in 👇`,
