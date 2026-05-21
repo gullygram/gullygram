@@ -83,7 +83,7 @@ export const CircleDetails: React.FC = () => {
         .sort((a, b) => new Date(b.startTime).getTime() - new Date(a.startTime).getTime());
     const fmtHuddleDate = (iso: string) => {
         try {
-            const d = new Date(iso.endsWith('Z') ? iso : iso + 'Z');
+            const d = new Date(iso);
             return d.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short' }) +
                 ' · ' + d.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true });
         } catch { return ''; }

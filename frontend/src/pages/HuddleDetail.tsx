@@ -8,7 +8,6 @@ import {
 import { Share } from '@capacitor/share';
 import { Capacitor } from '@capacitor/core';
 import { format, formatDistanceToNow } from 'date-fns';
-import { toIST } from '@/utils/time';
 import { huddleService } from '@/services/huddleService';
 import { api } from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
@@ -37,14 +36,13 @@ const genderFilterLabel: Record<string, string> = {
 };
 
 const getTimeUntil = (startTime: string): string => {
-    const utc = startTime.endsWith('Z') ? startTime : startTime + 'Z';
-    const diff = new Date(utc).getTime() - Date.now();
+    const diff = new Date(startTime).getTime() - Date.now();
     if (diff < 0) return 'Already started';
     const mins = Math.floor(diff / 60000);
     if (mins < 60) return `Starts in ${mins} min`;
     const hours = Math.floor(mins / 60);
     if (hours < 24) return `Starts in ${hours}h ${mins % 60}m`;
-    return `${formatDistanceToNow(new Date(utc), { addSuffix: true })}`;
+    return `${formatDistanceToNow(new Date(startTime), { addSuffix: true })}`;
 };
 
 // Interest emoji mapping
@@ -278,10 +276,10 @@ export const HuddleDetail: React.FC = () => {
     const isCancelled = h.status === 'CANCELLED';
     const emoji = getHuddleEmoji(h.title);
     const statusCfg = statusConfig[h.status] ?? statusConfig.OPEN;
-    const isUrgent = new Date(h.startTime + 'Z').getTime() - Date.now() < 3600000;
+    const isUrgent = new Date(h.startTime).getTime() - Date.now() < 3600000;
 
     const slotsLeft = h.maxParticipants - h.currentParticipants;
-    const hasStarted = new Date(h.startTime + 'Z').getTime() <= Date.now();
+    const hasStarted = new Date(h.startTime).getTime() <= Date.now();
     const canLogRun = h.isJoined && hasStarted && !isCancelled;
 
     return (
@@ -411,9 +409,9 @@ export const HuddleDetail: React.FC = () => {
                             {getTimeUntil(h.startTime)}
                         </p>
                         <p className="text-xs theme-text-mut mt-1">
-                            {format(toIST(h.startTime), 'MMM d, h:mm a')}
+                            {format(new Date(h.startTime), 'MMM d, h:mm a')}
                             {h.endTime && (
-                                <span className="ml-1 text-red-400">– {format(toIST(h.endTime), 'h:mm a')}</span>
+                                <span className="ml-1 text-red-400">– {format(new Date(h.endTime), 'h:mm a')}</span>
                             )}
                         </p>
                     </div>
@@ -573,7 +571,7 @@ export const HuddleDetail: React.FC = () => {
                                 <Calendar size={14} /> Starts
                             </span>
                             <span className="theme-text font-medium">
-                                {format(toIST(h.startTime), 'EEE, MMM d · h:mm a')} – {format(toIST(h.endTime), 'h:mm a')}
+                                {format(new Date(h.startTime), 'EEE, MMM d · h:mm a')} – {format(new Date(h.endTime), 'h:mm a')}
                             </span>
                         </div>
                         <div className="flex items-center justify-between text-sm">
@@ -581,7 +579,7 @@ export const HuddleDetail: React.FC = () => {
                                 <Calendar size={14} /> Ends
                             </span>
                             <span className="theme-text font-medium">
-                                {format(toIST(h.startTime), 'EEE, MMM d · h:mm a')} – {format(toIST(h.endTime), 'h:mm a')}
+                                {format(new Date(h.startTime), 'EEE, MMM d · h:mm a')} – {format(new Date(h.endTime), 'h:mm a')}
                             </span>
                         </div>
                     </div>
@@ -637,7 +635,7 @@ export const HuddleDetail: React.FC = () => {
                         {isOpen && (() => {
                             const spotsLeft = h.maxParticipants - h.currentParticipants;
                             const feeStr = h.entryFee ? `₹${h.entryFee} entry` : 'Free';
-                            const timeStr = h.startTime ? format(toIST(h.startTime), 'EEE, d MMM · h:mm a') : '';
+                            const timeStr = h.startTime ? format(new Date(h.startTime), 'EEE, d MMM · h:mm a') : '';
                             const inviteText = [
                                 `🏃 ${h.title}`,
                                 [h.locationName, timeStr].filter(Boolean).join(' · '),
@@ -891,7 +889,7 @@ export const HuddleDetail: React.FC = () => {
                         </div>
                         <WhatsAppShareButton
                             text={[
-                                `⏰ ${h.title} — starting at ${format(toIST(h.startTime), 'h:mm a')}`,
+                                `⏰ ${h.title} — starting at ${format(new Date(h.startTime), 'h:mm a')}`,
                                 h.locationName ? `📍 ${h.locationName}` : '',
                                 ``,
                                 `Scan the QR at the spot to check in 👇`,
