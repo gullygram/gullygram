@@ -586,7 +586,7 @@ export const CircleDetails: React.FC = () => {
                     so the public card stays clean. They'll see the tabs after signup. */}
                 {isAuthenticated && <>
                 {/* Flow Tabs */}
-                <div className="flex rounded-lg p-1" style={{ backgroundColor: 'var(--bg-surface)', border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(59,130,246,0.1)'}` }}>
+                <div className="flex gap-1 rounded-lg p-1 overflow-x-auto" style={{ backgroundColor: 'var(--bg-surface)', border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(59,130,246,0.1)'}`, scrollbarWidth: 'none' }}>
                     {(['announcements', 'moments', 'leaderboard', 'members'] as const).map(tab => {
                         const isActive = activeTab === tab;
                         const tabColors: Record<string, string> = {
@@ -599,7 +599,7 @@ export const CircleDetails: React.FC = () => {
                             <button
                                 key={tab}
                                 data-testid={`circle-tab-${tab}`}
-                                className="flex-1 py-2 px-3 text-sm font-medium rounded-md flex items-center justify-center gap-2 transition-all capitalize"
+                                className="flex-shrink-0 py-2 px-3 text-sm font-medium rounded-md flex items-center justify-center gap-2 transition-all capitalize whitespace-nowrap"
                                 style={isActive ? {
                                     backgroundColor: 'var(--bg-base)',
                                     color: tabColors[tab],
@@ -820,7 +820,7 @@ export const CircleDetails: React.FC = () => {
                                                     {displayName}
                                                     {isCurrentUser && <span className="text-[10px] ml-1" style={{ color: '#10B981' }}>(You)</span>}
                                                 </p>
-                                                {member.alias && member.realName && (
+                                                {member.alias && (
                                                     <p className="text-xs truncate" style={{ color: 'var(--text-muted)' }}>@{member.alias}</p>
                                                 )}
                                             </div>
