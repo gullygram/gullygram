@@ -12,7 +12,7 @@ const ordinal = (n: number) => {
 const fmtTime = (iso?: string) => {
   if (!iso) return '';
   try {
-    return new Date(iso).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
+    return new Date(iso).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true });
   } catch {
     return '';
   }
@@ -21,10 +21,19 @@ const fmtTime = (iso?: string) => {
 const fmtDate = (iso?: string) => {
   if (!iso) return '';
   try {
-    return new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+    return new Date(iso).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' });
   } catch {
     return '';
   }
+};
+
+const fmtPace = (secsPerKm: number) =>
+  `${Math.floor(secsPerKm / 60)}:${String(secsPerKm % 60).padStart(2, '0')} /km`;
+
+const fmtDuration = (secs: number) => {
+  const m = Math.floor(secs / 60);
+  const s = secs % 60;
+  return s > 0 ? `${m}m ${s}s` : `${m}m`;
 };
 
 const avatarColors = ['#8b5cf6', '#06b6d4', '#10b981', '#f59e0b', '#ef4444', '#ec4899'];
@@ -228,6 +237,43 @@ export const HuddleReport: React.FC = () => {
           </div>
         ))}
       </div>
+
+      {/* Admin: run stats */}
+      {report.viewerIsAdmin && (() => {
+        const runners = report.attendees.filter(a => a.runDistanceKm != null);
+        return (
+          <div style={card}>
+            <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 10, color: 'rgba(255,255,255,0.7)' }}>
+              🏃 Run Stats ({runners.length} logged)
+            </div>
+            {runners.length === 0 ? (
+              <div style={{ color: 'rgba(255,255,255,0.3)', fontSize: 12 }}>No run data logged yet.</div>
+            ) : (
+              <>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 72px 72px 80px', gap: 4, marginBottom: 6, color: 'rgba(255,255,255,0.3)', fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                  <span>Runner</span><span style={{ textAlign: 'right' }}>Dist</span><span style={{ textAlign: 'right' }}>Time</span><span style={{ textAlign: 'right' }}>Pace</span>
+                </div>
+                {runners.map((a, i) => (
+                  <div key={a.userId} style={{
+                    display: 'grid', gridTemplateColumns: '1fr 72px 72px 80px', gap: 4,
+                    alignItems: 'center', padding: '7px 0',
+                    borderBottom: i < runners.length - 1 ? '1px solid rgba(255,255,255,0.05)' : 'none',
+                    fontSize: 13,
+                  }}>
+                    <div style={{ fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}>
+                      {a.runSource === 'STRAVA_LINK' && <span style={{ fontSize: 10, color: '#fc4c02', fontWeight: 800 }}>STR</span>}
+                      {a.alias}
+                    </div>
+                    <div style={{ textAlign: 'right', fontWeight: 700, color: '#8b5cf6' }}>{a.runDistanceKm} km</div>
+                    <div style={{ textAlign: 'right', color: 'rgba(255,255,255,0.6)' }}>{fmtDuration(a.runDurationSeconds!)}</div>
+                    <div style={{ textAlign: 'right', color: 'rgba(255,255,255,0.5)', fontSize: 11 }}>{a.runPaceSecondsPerKm ? fmtPace(a.runPaceSecondsPerKm) : '—'}</div>
+                  </div>
+                ))}
+              </>
+            )}
+          </div>
+        );
+      })()}
 
       {/* Admin: no-shows */}
       {report.viewerIsAdmin && report.noShows.length > 0 && (

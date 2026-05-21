@@ -30,8 +30,8 @@ export const EvidencePost: React.FC<EvidencePostProps> = ({
     const [copied, setCopied] = useState(false);
 
     const now = new Date();
-    const displayTime = time || now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
-    const displayDate = date || now.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+    const displayTime = time || now.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true });
+    const displayDate = date || now.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' });
 
     const shareText = `🔥 ${circleName}\n📍 ${location} • ${displayTime}\n👟 Session #${sessionNumber} — ${memberCount} warriors showed up\n🔥 Streak: Day ${streakDays}\n\nJoin us on GullyGram 💪\n#GullyGram #${circleName.replace(/\s/g, '')}`;
 

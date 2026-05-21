@@ -91,7 +91,7 @@ export const KarmaHistory: React.FC = () => {
                                                 {tx.description || formatSourceType(tx.sourceType)}
                                             </div>
                                             <div className="text-xs text-gray-500 mt-0.5">
-                                                {new Date(tx.createdAt).toLocaleDateString()} • {new Date(tx.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                                {new Date(tx.createdAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })} • {new Date(tx.createdAt).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })}
                                             </div>
                                         </div>
                                     </div>

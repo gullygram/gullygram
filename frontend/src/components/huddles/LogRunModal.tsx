@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { X, Loader2, Link as LinkIcon } from 'lucide-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { huddleService } from '@/services/huddleService';
@@ -14,6 +14,7 @@ interface LogRunModalProps {
 export const LogRunModal: React.FC<LogRunModalProps> = ({ isOpen, onClose, huddleId, circleId }) => {
     const queryClient = useQueryClient();
     const { addToast } = useToastStore();
+    const formRef = useRef<HTMLFormElement>(null);
     const [stravaUrl, setStravaUrl] = useState('');
     const [distanceKm, setDistanceKm] = useState('');
     const [minutes, setMinutes] = useState('');
@@ -77,22 +78,26 @@ export const LogRunModal: React.FC<LogRunModalProps> = ({ isOpen, onClose, huddl
     return (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 animate-fade-in">
             <div
-                className="rounded-t-2xl sm:rounded-2xl theme-surface theme-shadow w-full max-w-md p-6 relative max-h-[90vh] overflow-y-auto"
+                className="rounded-t-2xl sm:rounded-2xl theme-surface theme-shadow w-full max-w-md relative flex flex-col max-h-[90vh]"
                 style={{ border: '1px solid var(--border-subtle)' }}
             >
-                <button
-                    onClick={onClose}
-                    className="absolute top-4 right-4 theme-text-sec hover:opacity-70"
-                    aria-label="Close"
-                >
-                    <X size={22} />
-                </button>
-                <h2 className="text-xl font-extrabold theme-text mb-1">Log your run</h2>
-                <p className="text-sm theme-text-sec mb-5">
-                    Drop your distance and time. Strava link optional but recommended.
-                </p>
+                {/* Header */}
+                <div className="px-6 pt-6 pb-2 flex-shrink-0">
+                    <button
+                        onClick={onClose}
+                        className="absolute top-4 right-4 theme-text-sec hover:opacity-70"
+                        aria-label="Close"
+                    >
+                        <X size={22} />
+                    </button>
+                    <h2 className="text-xl font-extrabold theme-text mb-1">Log your run</h2>
+                    <p className="text-sm theme-text-sec">
+                        Drop your distance and time. Strava link optional but recommended.
+                    </p>
+                </div>
 
-                <form onSubmit={handleSubmit} className="space-y-4">
+                {/* Scrollable form fields */}
+                <form ref={formRef} onSubmit={handleSubmit} className="overflow-y-auto flex-1 px-6 py-4 space-y-4">
                     {/* Strava URL */}
                     <div>
                         <label className="block text-xs font-bold uppercase tracking-wide theme-text-mut mb-2">
@@ -191,9 +196,13 @@ export const LogRunModal: React.FC<LogRunModalProps> = ({ isOpen, onClose, huddl
                             {formError}
                         </div>
                     )}
+                </form>
 
+                {/* Sticky submit — always visible */}
+                <div className="px-6 pb-6 pt-3 flex-shrink-0" style={{ borderTop: '1px solid var(--border-subtle)' }}>
                     <button
-                        type="submit"
+                        type="button"
+                        onClick={() => formRef.current?.requestSubmit()}
                         disabled={submitMutation.isPending}
                         className="w-full py-3.5 rounded-xl font-extrabold text-sm uppercase tracking-widest text-white transition-all disabled:opacity-60 flex items-center justify-center gap-2"
                         style={{ backgroundColor: 'var(--accent)' }}
@@ -206,7 +215,7 @@ export const LogRunModal: React.FC<LogRunModalProps> = ({ isOpen, onClose, huddl
                             '🔥 Log Run'
                         )}
                     </button>
-                </form>
+                </div>
             </div>
         </div>
     );

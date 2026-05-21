@@ -83,8 +83,8 @@ export const CircleDetails: React.FC = () => {
         .sort((a, b) => new Date(b.startTime).getTime() - new Date(a.startTime).getTime());
     const fmtHuddleDate = (iso: string) => {
         try {
-            return new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) +
-                ' · ' + new Date(iso).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
+            return new Date(iso).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short' }) +
+                ' · ' + new Date(iso).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true });
         } catch { return ''; }
     };
 
@@ -435,7 +435,7 @@ export const CircleDetails: React.FC = () => {
                             </p>
                             <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
                                 {isActiveSub && circle.subscriptionExpiresAt &&
-                                    `Renews after ${new Date(circle.subscriptionExpiresAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`}
+                                    `Renews after ${new Date(circle.subscriptionExpiresAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short' })}`}
                                 {isTrial && 'Attend sessions to use up your trial, then pay to continue.'}
                                 {isTrialExpired && `Pay ₹${circle.pricePerMonth} to unlock the community and all sessions.`}
                                 {isExpired && `Renew ₹${circle.pricePerMonth} to get back your spot.`}
@@ -659,7 +659,7 @@ export const CircleDetails: React.FC = () => {
                                                 Transmission
                                             </span>
                                             <span className="text-[10px] theme-text-mut">
-                                                {new Date(broadcast.createdAt).toLocaleDateString()}
+                                                {new Date(broadcast.createdAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}
                                             </span>
                                         </div>
                                         <p className="text-sm leading-relaxed mb-3" style={{ color: 'var(--text-primary)' }}>
