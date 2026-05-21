@@ -581,7 +581,7 @@ export const HuddleDetail: React.FC = () => {
                                 <Calendar size={14} /> Ends
                             </span>
                             <span className="theme-text font-medium">
-                                {format(toIST(h.endTime), 'EEE, MMM d · h:mm a')}
+                                {format(toIST(h.startTime), 'EEE, MMM d · h:mm a')} – {format(toIST(h.endTime), 'h:mm a')}
                             </span>
                         </div>
                     </div>
