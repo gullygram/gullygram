@@ -37,13 +37,14 @@ const genderFilterLabel: Record<string, string> = {
 };
 
 const getTimeUntil = (startTime: string): string => {
-    const diff = new Date(startTime).getTime() - Date.now();
+    const utc = startTime.endsWith('Z') ? startTime : startTime + 'Z';
+    const diff = new Date(utc).getTime() - Date.now();
     if (diff < 0) return 'Already started';
     const mins = Math.floor(diff / 60000);
     if (mins < 60) return `Starts in ${mins} min`;
     const hours = Math.floor(mins / 60);
     if (hours < 24) return `Starts in ${hours}h ${mins % 60}m`;
-    return `${formatDistanceToNow(new Date(startTime), { addSuffix: true })}`;
+    return `${formatDistanceToNow(new Date(utc), { addSuffix: true })}`;
 };
 
 // Interest emoji mapping
@@ -277,10 +278,10 @@ export const HuddleDetail: React.FC = () => {
     const isCancelled = h.status === 'CANCELLED';
     const emoji = getHuddleEmoji(h.title);
     const statusCfg = statusConfig[h.status] ?? statusConfig.OPEN;
-    const isUrgent = new Date(h.startTime).getTime() - Date.now() < 3600000;
+    const isUrgent = new Date(h.startTime + 'Z').getTime() - Date.now() < 3600000;
 
     const slotsLeft = h.maxParticipants - h.currentParticipants;
-    const hasStarted = new Date(h.startTime).getTime() <= Date.now();
+    const hasStarted = new Date(h.startTime + 'Z').getTime() <= Date.now();
     const canLogRun = h.isJoined && hasStarted && !isCancelled;
 
     return (
