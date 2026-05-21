@@ -269,7 +269,7 @@ export const HuddleDetail: React.FC = () => {
     const h = huddle!;
 
     const isCreator = currentUserId === h.creator.userId;
-    const isCircleOwner = !!(h.circleId && h.circleOwnerId === currentUserId);
+    const isCircleOwner = !!(h.circleId && (h.circleOwnerId === currentUserId || h.viewerIsCircleAdminOrOwner));
     const isOpen = h.status === 'OPEN';
     const isFull = h.currentParticipants >= h.maxParticipants;
     const isCompleted = h.status === 'COMPLETED';

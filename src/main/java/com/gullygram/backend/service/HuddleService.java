@@ -382,8 +382,14 @@ public class HuddleService {
         Huddle huddle = huddleRepository.findById(huddleId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Huddle not found"));
 
-        if (!huddle.getCreator().getId().equals(userId)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the creator can complete the huddle");
+        boolean isCreator = huddle.getCreator().getId().equals(userId);
+        boolean isCircleAdmin = huddle.getCircle() != null && circleMemberRepository
+                .findByCircleIdAndUserId(huddle.getCircle().getId(), userId)
+                .map(m -> m.getRole() == com.gullygram.backend.entity.CircleMember.CircleRole.OWNER
+                        || m.getRole() == com.gullygram.backend.entity.CircleMember.CircleRole.ADMIN)
+                .orElse(false);
+        if (!isCreator && !isCircleAdmin) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the creator or circle owner/admin can complete the huddle");
         }
 
         if (huddle.getStatus() == Huddle.HuddleStatus.COMPLETED || huddle.getStatus() == Huddle.HuddleStatus.CANCELLED) {
@@ -469,6 +475,11 @@ public class HuddleService {
                                 .map(m -> m.getUser().getId())
                                 .findFirst().orElse(null)
                         : null)
+                .viewerIsCircleAdminOrOwner(currentUserId != null && huddle.getCircle() != null &&
+                        circleMemberRepository.findByCircleIdAndUserId(huddle.getCircle().getId(), currentUserId)
+                                .map(m -> m.getRole() == com.gullygram.backend.entity.CircleMember.CircleRole.OWNER
+                                        || m.getRole() == com.gullygram.backend.entity.CircleMember.CircleRole.ADMIN)
+                                .orElse(false))
                 .hostId(huddle.getHost() != null ? huddle.getHost().getId() : null)
                 .hostAlias(huddle.getHost() != null && huddle.getHost().getProfile() != null
                         ? huddle.getHost().getProfile().getAlias()

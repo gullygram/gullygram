@@ -28,6 +28,7 @@ export interface Huddle {
     circleId?: string;
     circleName?: string;
     circleOwnerId?: string;
+    viewerIsCircleAdminOrOwner?: boolean;
     entryFee?: number;
     hostId?: string | null;
     hostAlias?: string | null;
