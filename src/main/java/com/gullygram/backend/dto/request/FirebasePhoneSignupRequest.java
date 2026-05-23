@@ -16,5 +16,7 @@ public class FirebasePhoneSignupRequest {
     @Pattern(regexp = "^[a-zA-Z0-9_]+$", message = "Alias can only contain letters, numbers, and underscores")
     private String alias;
 
+    @NotBlank(message = "Real name is required")
+    @Size(min = 2, max = 100, message = "Real name must be between 2 and 100 characters")
     private String realName;
 }

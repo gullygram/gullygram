@@ -57,11 +57,15 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/circles/my", "/api/circles/nearby").authenticated()
                 // Public huddle/circle detail — the share-link landing target so
                 // WhatsApp recipients can view (and re-share) the card without
-                // signing up. Single-segment wildcard, so nested paths like
-                // /api/huddles/{id}/participants, /api/circles/{id}/members stay
-                // auth-required (covered by the trailing anyRequest().authenticated()).
+                // signing up. Single-segment wildcard, so other nested paths like
+                // /api/circles/{id}/members stay auth-required (covered by the
+                // trailing anyRequest().authenticated()).
                 // All POST/PUT/PATCH/DELETE on the same paths remain auth-required.
                 .requestMatchers(HttpMethod.GET, "/api/huddles/*").permitAll()
+                // Public RSVP roster so anyone viewing the huddle (incl. anonymous
+                // share-link viewers) can see who's registered. Returns alias +
+                // avatar only — no contact info.
+                .requestMatchers(HttpMethod.GET, "/api/huddles/*/participants").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/circles/*").permitAll()
                 .anyRequest().authenticated()
             )

@@ -99,6 +99,14 @@ export const HuddleDetail: React.FC = () => {
         }
     }, [huddle?.id]);
 
+    // Fetch RSVP roster — public, visible to anyone viewing the huddle (incl.
+    // anonymous share-link viewers). Returns alias + avatar only.
+    const { data: rsvpList = [] } = useQuery({
+        queryKey: ['huddleParticipants', id],
+        queryFn: () => huddleService.getParticipants(id!),
+        enabled: !!id,
+    });
+
     // Fetch host profile
     const { data: hostProfile } = useQuery({
         queryKey: ['userProfile', huddle?.creator?.userId],
@@ -122,6 +130,7 @@ export const HuddleDetail: React.FC = () => {
             refetch();
             queryClient.invalidateQueries({ queryKey: ['feed'] });
             queryClient.invalidateQueries({ queryKey: ['huddles'] });
+            queryClient.invalidateQueries({ queryKey: ['huddleParticipants', id] });
             if (localStorage.getItem('firstRsvpDiscoverShown') !== 'true') {
                 setShowDiscoverModal(true);
             }
@@ -147,6 +156,7 @@ export const HuddleDetail: React.FC = () => {
         onSuccess: () => {
             refetch();
             queryClient.invalidateQueries({ queryKey: ['feed'] });
+            queryClient.invalidateQueries({ queryKey: ['huddleParticipants', id] });
         },
         onError: () => {
             // Creator leaving cancels the huddle — navigate back
@@ -560,6 +570,74 @@ export const HuddleDetail: React.FC = () => {
                             <>⚡ Created via Quick Start</>
                         )}
                     </div>
+                </div>
+
+                {/* ── Registered (RSVP roster) ── */}
+                <div className="glass-card rounded-xl p-5">
+                    <div className="flex items-center justify-between mb-3">
+                        <h3 className="text-xs font-bold uppercase tracking-widest theme-text-mut">
+                            Registered ({rsvpList.length})
+                        </h3>
+                        <span className="text-[11px] theme-text-mut">
+                            {h.currentParticipants} / {h.maxParticipants} spots
+                        </span>
+                    </div>
+                    {rsvpList.length === 0 ? (
+                        <p className="text-sm theme-text-mut italic">
+                            No one's RSVP'd yet. Be the first!
+                        </p>
+                    ) : (
+                        <div className="flex flex-wrap gap-3">
+                            {rsvpList.map((p) => {
+                                const isHost = p.userId === h.creator.userId;
+                                const isMe = currentUserId && p.userId === currentUserId;
+                                return (
+                                    <button
+                                        key={p.userId}
+                                        type="button"
+                                        onClick={() => isAuthenticated && navigate(`/people/${p.userId}`)}
+                                        className="flex items-center gap-2 px-2.5 py-1.5 rounded-full text-left transition-opacity active:opacity-70"
+                                        style={{
+                                            backgroundColor: 'var(--bg-hover)',
+                                            border: '1px solid var(--border-subtle)',
+                                            cursor: isAuthenticated ? 'pointer' : 'default',
+                                        }}
+                                    >
+                                        <div className="w-7 h-7 rounded-full overflow-hidden flex items-center justify-center font-bold text-xs shrink-0"
+                                            style={{ backgroundColor: 'var(--badge-bg)', color: 'var(--accent)' }}>
+                                            {p.avatarUrl ? (
+                                                <img src={p.avatarUrl} alt={p.alias} className="w-full h-full object-cover" />
+                                            ) : (
+                                                (p.alias?.[0] ?? '?').toUpperCase()
+                                            )}
+                                        </div>
+                                        <div className="flex flex-col leading-tight min-w-0">
+                                            <span className="text-xs font-semibold theme-text truncate max-w-[140px]">
+                                                {p.realName?.trim() || p.alias}
+                                            </span>
+                                            {p.realName?.trim() && (
+                                                <span className="text-[10px] theme-text-mut truncate max-w-[140px]">
+                                                    @{p.alias}
+                                                </span>
+                                            )}
+                                        </div>
+                                        {isHost && (
+                                            <span className="text-[9px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded"
+                                                style={{ backgroundColor: 'rgba(139,92,246,0.15)', color: '#8B5CF6' }}>
+                                                Host
+                                            </span>
+                                        )}
+                                        {isMe && !isHost && (
+                                            <span className="text-[9px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded"
+                                                style={{ backgroundColor: 'rgba(16,185,129,0.15)', color: '#10B981' }}>
+                                                You
+                                            </span>
+                                        )}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    )}
                 </div>
 
                 {/* ── Time Details ── */}

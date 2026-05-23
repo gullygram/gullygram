@@ -123,7 +123,7 @@ export const huddleService = {
     },
 
     // Get participants of a huddle
-    getParticipants: async (huddleId: string): Promise<{ userId: string, alias: string, avatarUrl?: string }[]> => {
+    getParticipants: async (huddleId: string): Promise<{ userId: string, alias: string, realName?: string, avatarUrl?: string }[]> => {
         const response = await api.get(`/huddles/${huddleId}/participants`);
         return response.data;
     },

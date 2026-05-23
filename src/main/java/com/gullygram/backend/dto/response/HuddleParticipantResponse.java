@@ -9,5 +9,6 @@ import java.util.UUID;
 public class HuddleParticipantResponse {
     private UUID userId;
     private String alias;
+    private String realName;
     private String avatarUrl;
 }

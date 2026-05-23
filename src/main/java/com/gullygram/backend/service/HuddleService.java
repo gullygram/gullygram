@@ -488,12 +488,14 @@ public class HuddleService {
                 .build();
     }
     
+    @Transactional(readOnly = true)
     public List<HuddleParticipantResponse> getParticipants(UUID huddleId) {
         return huddleParticipantRepository.findByHuddleId(huddleId).stream()
                 .filter(p -> p.getStatus() == HuddleParticipant.ParticipantStatus.JOINED)
                 .map(p -> HuddleParticipantResponse.builder()
                         .userId(p.getUser().getId())
                         .alias(p.getUser().getProfile() != null ? p.getUser().getProfile().getAlias() : "Unknown")
+                        .realName(p.getUser().getProfile() != null ? p.getUser().getProfile().getRealName() : null)
                         .avatarUrl(p.getUser().getProfile() != null ? p.getUser().getProfile().getAvatarUrlAlias() : null)
                         .build())
                 .collect(java.util.stream.Collectors.toList());
