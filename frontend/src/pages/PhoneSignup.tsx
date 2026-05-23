@@ -67,13 +67,14 @@ export const PhoneSignup: React.FC = () => {
             setError('Alias can only contain letters, numbers, and underscores');
             return;
         }
+        if (!realName.trim()) { setError('Real name is required'); return; }
 
         setLoading(true);
         try {
             const authData = await authService.signupWithFirebaseToken(
                 idToken,
                 alias.trim(),
-                realName.trim() || undefined
+                realName.trim()
             );
             // The /signup/phone route guard (PostAuthRedirect) handles navigation —
             // it honors any stashed deep link, so a share-link recipient lands back
@@ -213,13 +214,14 @@ export const PhoneSignup: React.FC = () => {
                                 required
                             />
                             <Input
-                                label="Real Name (optional)"
+                                label="Real Name"
                                 type="text"
                                 name="realName"
                                 placeholder="Your full name"
                                 icon={<User size={20} />}
                                 value={realName}
                                 onChange={(e) => setRealName(e.target.value)}
+                                required
                             />
                             <Button type="submit" variant="primary" size="lg" className="w-full" loading={loading}>
                                 Create account

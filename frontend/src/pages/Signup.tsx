@@ -54,7 +54,7 @@ export const Signup: React.FC = () => {
         setErrors({});
 
         // Basic validation
-        if (!formData.email || !formData.password || !formData.alias) {
+        if (!formData.email || !formData.password || !formData.alias || !formData.realName?.trim()) {
             setErrors({ general: 'Please fill in all required fields' });
             return;
         }
@@ -138,13 +138,15 @@ export const Signup: React.FC = () => {
                     />
 
                     <Input
-                        label="Real Name (optional)"
+                        label="Real Name"
                         type="text"
                         name="realName"
                         placeholder="Your full name"
                         icon={<User size={20} />}
                         value={formData.realName}
                         onChange={handleChange}
+                        error={errors.realName}
+                        required
                     />
 
                     {/* Account Type Toggle */}
