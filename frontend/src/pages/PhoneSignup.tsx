@@ -23,11 +23,26 @@ export const PhoneSignup: React.FC = () => {
     const [idToken, setIdToken] = useState('');
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
+    const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+    const applyServerErrors = (err: any, fallback: string) => {
+        const next: Record<string, string> = {};
+        if (err?.errors && typeof err.errors === 'object') {
+            Object.assign(next, err.errors);
+        }
+        setFieldErrors(next);
+        setError(err?.message && err.message !== 'Validation failed' ? err.message : (Object.keys(next).length ? 'Please fix the errors below.' : fallback));
+    };
 
     const handleSendOtp = async (e: React.FormEvent) => {
         e.preventDefault();
-        setError('');
-        if (!phone.trim()) { setError('Phone number is required'); return; }
+        setError(''); setFieldErrors({});
+        if (!phone.trim()) { setFieldErrors({ phone: 'Phone number is required' }); setError('Please fix the errors below.'); return; }
+        if (!/^\+?[1-9]\d{9,14}$/.test(phone.trim())) {
+            setFieldErrors({ phone: 'Enter a valid phone number (e.g. +919876543210)' });
+            setError('Please fix the errors below.');
+            return;
+        }
 
         setLoading(true);
         try {
@@ -35,7 +50,7 @@ export const PhoneSignup: React.FC = () => {
             setConfirmation(result);
             setStep('otp');
         } catch (err: any) {
-            setError(err.message || 'Failed to send OTP. Check the phone number and try again.');
+            applyServerErrors(err, 'Failed to send OTP. Check the phone number and try again.');
         } finally {
             setLoading(false);
         }
@@ -43,8 +58,13 @@ export const PhoneSignup: React.FC = () => {
 
     const handleVerifyOtp = async (e: React.FormEvent) => {
         e.preventDefault();
-        setError('');
-        if (!otp.trim()) { setError('Please enter the OTP'); return; }
+        setError(''); setFieldErrors({});
+        if (!otp.trim()) { setFieldErrors({ otp: 'Please enter the OTP' }); setError('Please fix the errors below.'); return; }
+        if (!/^\d{4,8}$/.test(otp.trim())) {
+            setFieldErrors({ otp: 'OTP should be 4–8 digits' });
+            setError('Please fix the errors below.');
+            return;
+        }
         if (!confirmation) return;
 
         setLoading(true);
@@ -53,7 +73,7 @@ export const PhoneSignup: React.FC = () => {
             setIdToken(token);
             setStep('alias');
         } catch (err: any) {
-            setError(err.message || 'Invalid OTP. Please try again.');
+            applyServerErrors(err, 'Invalid OTP. Please try again.');
         } finally {
             setLoading(false);
         }
@@ -61,13 +81,18 @@ export const PhoneSignup: React.FC = () => {
 
     const handleCreateAccount = async (e: React.FormEvent) => {
         e.preventDefault();
-        setError('');
-        if (alias.trim().length < 3) { setError('Alias must be at least 3 characters'); return; }
-        if (!/^[a-zA-Z0-9_]+$/.test(alias.trim())) {
-            setError('Alias can only contain letters, numbers, and underscores');
+        setError(''); setFieldErrors({});
+        const fe: Record<string, string> = {};
+        if (!alias.trim()) fe.alias = 'Username is required';
+        else if (alias.trim().length < 3 || alias.trim().length > 50) fe.alias = 'Username must be 3–50 characters';
+        else if (!/^[a-zA-Z0-9_]+$/.test(alias.trim())) fe.alias = 'Username can only contain letters, numbers, and underscores';
+        if (!realName.trim()) fe.realName = 'Real name is required';
+        else if (realName.trim().length < 2) fe.realName = 'Real name must be at least 2 characters';
+        if (Object.keys(fe).length) {
+            setFieldErrors(fe);
+            setError('Please fix the errors below.');
             return;
         }
-        if (!realName.trim()) { setError('Real name is required'); return; }
 
         setLoading(true);
         try {
@@ -81,7 +106,7 @@ export const PhoneSignup: React.FC = () => {
             // on the huddle rather than onboarding.
             login(authData as any, true);
         } catch (err: any) {
-            setError(err.message || 'Could not create your account. Please try again.');
+            applyServerErrors(err, 'Could not create your account. Please try again.');
         } finally {
             setLoading(false);
         }
@@ -119,9 +144,21 @@ export const PhoneSignup: React.FC = () => {
                     <span className="text-xs font-semibold theme-text-mut uppercase tracking-widest">GullyGram</span>
                 </div>
 
-                {error && (
-                    <div className="mb-4 mt-2 p-3 bg-red-500/10 border border-red-500/30 rounded-lg text-red-400 text-sm">
-                        {error}
+                {(error || Object.keys(fieldErrors).length > 0) && (
+                    <div
+                        role="alert"
+                        className="mb-4 mt-2 p-3 bg-red-500/10 border border-red-500/40 rounded-lg text-red-400 text-sm animate-shake"
+                    >
+                        <p className="font-semibold mb-1">
+                            {error || 'Please fix the errors below.'}
+                        </p>
+                        {Object.keys(fieldErrors).length > 0 && (
+                            <ul className="list-disc list-inside space-y-0.5 text-xs">
+                                {Object.entries(fieldErrors).map(([k, v]) => (
+                                    <li key={k}>{v}</li>
+                                ))}
+                            </ul>
+                        )}
                     </div>
                 )}
 
@@ -140,7 +177,8 @@ export const PhoneSignup: React.FC = () => {
                                 placeholder="+91 98765 43210"
                                 icon={<Phone size={20} />}
                                 value={phone}
-                                onChange={(e) => setPhone(e.target.value)}
+                                onChange={(e) => { setPhone(e.target.value); if (fieldErrors.phone) setFieldErrors({}); }}
+                                error={fieldErrors.phone}
                                 required
                             />
                             <Button type="submit" variant="primary" size="lg" className="w-full" loading={loading}>
@@ -172,7 +210,8 @@ export const PhoneSignup: React.FC = () => {
                                 placeholder="123456"
                                 icon={<KeyRound size={20} />}
                                 value={otp}
-                                onChange={(e) => setOtp(e.target.value)}
+                                onChange={(e) => { setOtp(e.target.value); if (fieldErrors.otp) setFieldErrors({}); }}
+                                error={fieldErrors.otp}
                                 maxLength={6}
                                 required
                             />
@@ -210,7 +249,8 @@ export const PhoneSignup: React.FC = () => {
                                 placeholder="Enter unique alias"
                                 icon={<AtSign size={20} />}
                                 value={alias}
-                                onChange={(e) => setAlias(e.target.value)}
+                                onChange={(e) => { setAlias(e.target.value); if (fieldErrors.alias) setFieldErrors((p) => { const n = { ...p }; delete n.alias; return n; }); }}
+                                error={fieldErrors.alias}
                                 required
                             />
                             <Input
@@ -220,7 +260,8 @@ export const PhoneSignup: React.FC = () => {
                                 placeholder="Your full name"
                                 icon={<User size={20} />}
                                 value={realName}
-                                onChange={(e) => setRealName(e.target.value)}
+                                onChange={(e) => { setRealName(e.target.value); if (fieldErrors.realName) setFieldErrors((p) => { const n = { ...p }; delete n.realName; return n; }); }}
+                                error={fieldErrors.realName}
                                 required
                             />
                             <Button type="submit" variant="primary" size="lg" className="w-full" loading={loading}>

@@ -63,10 +63,19 @@ api.interceptors.response.use(
             }
         }
 
+        // Backend's GlobalExceptionHandler returns @Valid field errors as
+        // ApiResponse{message:"Validation failed", data:{field:msg, ...}}.
+        // Older paths put them at data.errors. Accept both.
+        const body = error.response?.data as any;
+        const fieldErrors =
+            body?.errors ??
+            (body?.message === 'Validation failed' && body?.data && typeof body.data === 'object' && !Array.isArray(body.data)
+                ? body.data
+                : undefined);
         const apiError: ApiError = {
-            message: error.response?.data?.message || error.message || 'An error occurred',
+            message: body?.message || error.message || 'An error occurred',
             status: error.response?.status || 500,
-            errors: error.response?.data?.errors,
+            errors: fieldErrors,
         };
         return Promise.reject(apiError);
     }

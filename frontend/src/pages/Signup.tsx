@@ -41,32 +41,69 @@ export const Signup: React.FC = () => {
             login(data, true, formData.email);
         },
         onError: (error: any) => {
-            if (error.errors) {
-                setErrors(error.errors);
-            } else {
-                setErrors({ general: error.message });
+            const next: Record<string, string> = {};
+            if (error.errors && typeof error.errors === 'object') {
+                Object.assign(next, error.errors);
             }
+            // Surface the backend message as the banner unless every error is
+            // already covered field-by-field with a generic "Validation failed".
+            const msg = error.message || 'Could not create your account. Please try again.';
+            if (!Object.keys(next).length || msg !== 'Validation failed') {
+                next.general = msg;
+            }
+            setErrors(next);
         },
     });
 
+    const validate = (data: SignupRequest): Record<string, string> => {
+        const e: Record<string, string> = {};
+        if (!data.email?.trim()) e.email = 'Email is required';
+        else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email.trim())) e.email = 'Enter a valid email address';
+
+        if (!data.password) e.password = 'Password is required';
+        else if (data.password.length < 6) e.password = 'Password must be at least 6 characters';
+
+        if (!data.alias?.trim()) e.alias = 'Username is required';
+        else if (data.alias.trim().length < 3 || data.alias.trim().length > 50)
+            e.alias = 'Username must be 3–50 characters';
+        else if (!/^[a-zA-Z0-9_]+$/.test(data.alias.trim()))
+            e.alias = 'Username can only contain letters, numbers, and underscores';
+
+        if (!data.realName?.trim()) e.realName = 'Real name is required';
+        else if (data.realName.trim().length < 2) e.realName = 'Real name must be at least 2 characters';
+
+        return e;
+    };
+
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        setErrors({});
-
-        // Basic validation
-        if (!formData.email || !formData.password || !formData.alias || !formData.realName?.trim()) {
-            setErrors({ general: 'Please fill in all required fields' });
+        const fieldErrors = validate(formData);
+        if (Object.keys(fieldErrors).length) {
+            setErrors({
+                ...fieldErrors,
+                general: 'Please fix the errors below before continuing.',
+            });
             return;
         }
-
+        setErrors({});
         signupMutation.mutate(formData);
     };
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const { name, value } = e.target;
         setFormData({
             ...formData,
-            [e.target.name]: e.target.value,
+            [name]: value,
         });
+        // Clear that field's error as the user types so the form stops nagging.
+        if (errors[name] || errors.general) {
+            setErrors((prev) => {
+                const next = { ...prev };
+                delete next[name];
+                if (Object.keys(next).every((k) => k === 'general')) delete next.general;
+                return next;
+            });
+        }
     };
 
     return (
@@ -83,10 +120,27 @@ export const Signup: React.FC = () => {
                 {/* Header */}
                 <h1 className="text-2xl font-bold theme-text mb-8">Create Account</h1>
 
-                {/* Error Message */}
-                {errors.general && (
-                    <div className="mb-4 p-3 bg-red-500/10 border border-red-500/30 rounded-lg text-red-400 text-sm">
-                        {errors.general}
+                {/* Error Message — banner + per-field summary so the user can see
+                    every problem at a glance without scrolling. */}
+                {(errors.general || Object.keys(errors).some((k) => k !== 'general')) && (
+                    <div
+                        role="alert"
+                        className="mb-4 p-3 bg-red-500/10 border border-red-500/40 rounded-lg text-red-400 text-sm animate-shake"
+                    >
+                        <p className="font-semibold mb-1">
+                            {errors.general || 'Please fix the errors below.'}
+                        </p>
+                        {(() => {
+                            const fieldIssues = Object.entries(errors).filter(([k]) => k !== 'general');
+                            if (!fieldIssues.length) return null;
+                            return (
+                                <ul className="list-disc list-inside space-y-0.5 text-xs">
+                                    {fieldIssues.map(([k, v]) => (
+                                        <li key={k}>{v}</li>
+                                    ))}
+                                </ul>
+                            );
+                        })()}
                     </div>
                 )}
 
