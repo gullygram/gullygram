@@ -16,6 +16,7 @@ import { useAuthStore } from '@/store/authStore';
 import { useToastStore } from '@/store/toastStore';
 import { CreateHuddleModal } from '@/components/huddles/CreateHuddleModal';
 import { CircleLeaderboard } from '@/components/circles/CircleLeaderboard';
+import { ChallengeCard } from '@/components/circles/ChallengeCard';
 import { WhatsAppShareButton, buildShareEntityUrl } from '@/components/share/WhatsAppShareButton';
 import { huddleService } from '@/services/huddleService';
 import { api } from '@/services/api';
@@ -400,6 +401,9 @@ export const CircleDetails: React.FC = () => {
                     <StatCard icon={<TrendingUp size={18} />} label="Reliability" value="–" color="#10B981" isDark={isDark} />
                     <StatCard icon={<Calendar size={18} />} label="Huddles" value={String(circleHuddles.length)} color="#8B5CF6" isDark={isDark} />
                 </div>
+
+                {/* ── Circle Challenge ── */}
+                {isMember && <ChallengeCard circleId={id!} isOperator={isOperator} />}
 
                 {/* ── Paid-circle subscription banner ── */}
                 {isPaidCircle && isMember && !isOwner && (
