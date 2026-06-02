@@ -7,12 +7,16 @@ import com.gullygram.backend.entity.Circle;
 import com.gullygram.backend.entity.CircleBroadcast;
 import com.gullygram.backend.entity.CircleMember;
 import com.gullygram.backend.entity.CircleMoment;
+import com.gullygram.backend.entity.Academy;
+import com.gullygram.backend.entity.Program;
 import com.gullygram.backend.entity.User;
+import com.gullygram.backend.repository.AcademyRepository;
 import com.gullygram.backend.repository.CircleBroadcastRepository;
 import com.gullygram.backend.repository.CircleMemberRepository;
 import com.gullygram.backend.repository.CircleMomentRepository;
 import com.gullygram.backend.repository.CircleRepository;
 import com.gullygram.backend.repository.HuddleParticipantRepository;
+import com.gullygram.backend.repository.ProgramRepository;
 import com.gullygram.backend.util.GeoUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -36,6 +40,8 @@ public class CircleService {
     private final CircleMomentRepository circleMomentRepository;
     private final PushNotificationService pushNotificationService;
     private final HuddleParticipantRepository huddleParticipantRepository;
+    private final AcademyRepository academyRepository;
+    private final ProgramRepository programRepository;
 
     @Transactional
     public CircleResponse createCircle(User user, CreateCircleRequest request) {
@@ -47,12 +53,33 @@ public class CircleService {
                 ? request.getPricePerMonth() : java.math.BigDecimal.ZERO;
         boolean paid = price.compareTo(java.math.BigDecimal.ZERO) > 0;
 
+        // When the batch belongs to an academy, missing payout/WhatsApp details
+        // are inherited from the academy so individual batches need not repeat them.
+        Academy academy = null;
+        Program program = null;
+        if (request.getAcademyId() != null) {
+            academy = academyRepository.findById(request.getAcademyId())
+                    .orElseThrow(() -> new IllegalArgumentException("Academy not found"));
+            if (request.getProgramId() != null) {
+                program = programRepository.findById(request.getProgramId())
+                        .orElseThrow(() -> new IllegalArgumentException("Program not found"));
+            }
+        }
+
+        String whatsapp = firstNonBlank(request.getCoachWhatsappNumber(),
+                academy != null ? academy.getDefaultWhatsappNumber() : null);
+        String bankHolder = firstNonBlank(request.getCoachBankAccountHolder(),
+                academy != null ? academy.getBankAccountHolder() : null);
+        String bankNumber = firstNonBlank(request.getCoachBankAccountNumber(),
+                academy != null ? academy.getBankAccountNumber() : null);
+        String bankIfsc = firstNonBlank(request.getCoachBankIfsc(),
+                academy != null ? academy.getBankIfsc() : null);
+
         if (paid) {
-            if (request.getCoachWhatsappNumber() == null || request.getCoachWhatsappNumber().isBlank()) {
+            if (whatsapp == null) {
                 throw new IllegalArgumentException("A paid circle needs a coach WhatsApp number");
             }
-            if (request.getCoachBankAccountNumber() == null || request.getCoachBankAccountNumber().isBlank()
-                    || request.getCoachBankIfsc() == null || request.getCoachBankIfsc().isBlank()) {
+            if (bankNumber == null || bankIfsc == null) {
                 throw new IllegalArgumentException("A paid circle needs bank payout details");
             }
         }
@@ -64,11 +91,11 @@ public class CircleService {
                 .description(request.getDescription())
                 .isPublic(request.isPublic())
                 .pricePerMonth(price)
-                .coachWhatsappNumber(paid ? request.getCoachWhatsappNumber().trim() : null)
+                .coachWhatsappNumber(paid ? whatsapp.trim() : null)
                 .trialSessionsAllowed(trialAllowed)
-                .coachBankAccountHolder(paid ? request.getCoachBankAccountHolder() : null)
-                .coachBankAccountNumber(paid ? request.getCoachBankAccountNumber() : null)
-                .coachBankIfsc(paid ? request.getCoachBankIfsc() : null)
+                .coachBankAccountHolder(paid ? bankHolder : null)
+                .coachBankAccountNumber(paid ? bankNumber : null)
+                .coachBankIfsc(paid ? bankIfsc : null)
                 .communityInviteUrl(request.getCommunityInviteUrl() == null
                         || request.getCommunityInviteUrl().isBlank()
                         ? null : request.getCommunityInviteUrl().trim())
@@ -76,6 +103,8 @@ public class CircleService {
                 .lon(request.getLon())
                 .geohash(GeoUtil.generateGeohash(request.getLat(), request.getLon()))
                 .createdBy(user)
+                .academy(academy)
+                .program(program)
                 .build();
 
         circle = circleRepository.save(circle);
@@ -91,6 +120,14 @@ public class CircleService {
         circleMemberRepository.save(member);
 
         return mapToResponse(circle, user);
+    }
+
+    /** First non-blank of the given values, or null. Used for academy bank inheritance. */
+    private static String firstNonBlank(String... values) {
+        for (String v : values) {
+            if (v != null && !v.isBlank()) return v;
+        }
+        return null;
     }
 
     @Transactional(readOnly = true)

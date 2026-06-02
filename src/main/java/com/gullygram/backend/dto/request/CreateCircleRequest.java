@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
 import java.math.BigDecimal;
+import java.util.UUID;
 
 @Data
 public class CreateCircleRequest {
@@ -37,4 +38,10 @@ public class CreateCircleRequest {
 
     @NotNull(message = "Longitude is required")
     private Double lon;
+
+    /** When set, the batch is created under this academy (bank inherited). */
+    private UUID academyId;
+
+    /** Optional program grouping within the academy. */
+    private UUID programId;
 }

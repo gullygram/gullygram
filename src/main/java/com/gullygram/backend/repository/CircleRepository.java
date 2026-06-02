@@ -15,4 +15,10 @@ public interface CircleRepository extends JpaRepository<Circle, UUID> {
 
     @Query("SELECT c FROM Circle c WHERE LOWER(c.name) LIKE LOWER(CONCAT('%', :query, '%')) OR LOWER(c.description) LIKE LOWER(CONCAT('%', :query, '%')) ORDER BY c.createdAt DESC")
     List<Circle> searchCircles(@Param("query") String query);
+
+    /** All batches under an academy (the owner roll-up). */
+    List<Circle> findByAcademyId(UUID academyId);
+
+    /** Batches owned by a user — drives a solo coach's "my batches" roll-up. */
+    List<Circle> findByCreatedById(UUID userId);
 }

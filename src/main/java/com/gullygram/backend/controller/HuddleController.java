@@ -1,9 +1,11 @@
 package com.gullygram.backend.controller;
 
 import com.gullygram.backend.dto.request.CreateHuddleRequest;
+import com.gullygram.backend.dto.request.CreateSeriesRequest;
 import com.gullygram.backend.dto.request.SubmitRunRequest;
 import com.gullygram.backend.dto.response.HuddleResponse;
 import com.gullygram.backend.dto.response.RunSubmissionResponse;
+import com.gullygram.backend.service.HuddleSeriesService;
 import com.gullygram.backend.service.HuddleService;
 import com.gullygram.backend.service.RunSubmissionService;
 import lombok.RequiredArgsConstructor;
@@ -27,7 +29,23 @@ public class HuddleController {
 
     private final HuddleService huddleService;
     private final RunSubmissionService runSubmissionService;
-    
+    private final HuddleSeriesService huddleSeriesService;
+
+    @PostMapping("/series")
+    public ResponseEntity<HuddleSeriesService.SeriesResult> createSeries(
+            @AuthenticationPrincipal UUID userId,
+            @Valid @RequestBody CreateSeriesRequest request) {
+        return ResponseEntity.ok(huddleSeriesService.createSeries(userId, request));
+    }
+
+    @PatchMapping("/series/{seriesId}/pause")
+    public ResponseEntity<Void> pauseSeries(
+            @AuthenticationPrincipal UUID userId,
+            @PathVariable UUID seriesId) {
+        huddleSeriesService.pauseSeries(userId, seriesId);
+        return ResponseEntity.ok().build();
+    }
+
     @GetMapping("/{id}/participants")
     public ResponseEntity<List<HuddleParticipantResponse>> getParticipants(@PathVariable UUID id) {
         return ResponseEntity.ok(huddleService.getParticipants(id));
