@@ -55,4 +55,7 @@ public class CreateSeriesRequest {
     private UUID hostUserId;
 
     private BigDecimal entryFee;
+
+    /** Optional saved route copied onto each generated session. */
+    private UUID routeId;
 }

@@ -112,6 +112,12 @@ public class Huddle {
     @Column(name = "series_id")
     private UUID seriesId;
 
+    /** Optional saved route — its distance is auto-credited to attendees on completion. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "route_id")
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private Route route;
+
     @Column(name = "qr_token", length = 64)
     private String qrToken;
 

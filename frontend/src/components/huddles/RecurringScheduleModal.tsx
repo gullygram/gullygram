@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { X, Repeat, CalendarClock } from 'lucide-react';
 import { huddleService } from '@/services/huddleService';
+import { routeService } from '@/services/routeService';
 import { useToastStore } from '@/store/toastStore';
 
 const DAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S']; // Mon..Sun
@@ -35,6 +36,12 @@ export const RecurringScheduleModal: React.FC<Props> = ({ circleId, circleName, 
     const [startDate, setStartDate] = useState(todayISO());
     const [endDate, setEndDate] = useState(monthEndISO());
     const maxParticipants = '30';
+    const [routeId, setRouteId] = useState('');
+
+    const { data: routes = [] } = useQuery({
+        queryKey: ['routes', circleId],
+        queryFn: () => routeService.list(circleId),
+    });
 
     const bitmask = days.map((d) => (d ? '1' : '0')).join('');
 
@@ -57,6 +64,7 @@ export const RecurringScheduleModal: React.FC<Props> = ({ circleId, circleName, 
             startTimeLocal: time, durationMinutes: Number(duration) || 60,
             daysOfWeek: bitmask, startDate, endDate,
             maxParticipants: Number(maxParticipants) || 30, genderFilter: 'EVERYONE',
+            routeId: routeId || undefined,
         }),
         onSuccess: (r) => {
             addToast({ type: 'success', message: `Scheduled — ${r.generatedSessions} session(s) created, more roll out automatically` });
@@ -145,6 +153,20 @@ export const RecurringScheduleModal: React.FC<Props> = ({ circleId, circleName, 
                     {preset('Next 2 weeks', () => { setStartDate(todayISO()); setEndDate(addDaysISO(14)); })}
                     {preset('3 months', () => { setStartDate(todayISO()); setEndDate(addDaysISO(90)); })}
                 </div>
+
+                {routes.length > 0 && (
+                    <div className="mb-4">
+                        <label className="block text-xs font-semibold mb-1.5" style={{ color: 'var(--input-label)' }}>
+                            Route <span style={{ color: 'var(--text-muted)' }}>· auto-credits distance to attendees</span>
+                        </label>
+                        <select value={routeId} onChange={(e) => setRouteId(e.target.value)}
+                            className="w-full rounded-xl px-3 py-2.5 text-sm outline-none"
+                            style={{ background: 'var(--bg-input)', border: '1px solid var(--border-subtle)', color: 'var(--text-primary)' }}>
+                            <option value="">No route (members self-log)</option>
+                            {routes.map((r) => <option key={r.id} value={r.id}>{r.name} · {r.distanceKm} km</option>)}
+                        </select>
+                    </div>
+                )}
 
                 <div className="flex items-center gap-2 rounded-xl px-3 py-2.5 mb-4 text-xs"
                     style={{ background: 'rgba(34,197,94,0.08)', border: '1px solid rgba(34,197,94,0.22)', color: '#86efac' }}>
