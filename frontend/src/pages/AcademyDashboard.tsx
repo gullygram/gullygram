@@ -68,10 +68,11 @@ export const AcademyDashboard: React.FC = () => {
                     </h1>
                 </div>
 
-                {/* KPI strip */}
+                {/* KPI strip — revenue card shows only to the owner (null for others) */}
                 <div className="grid grid-cols-2 gap-2.5 mb-5">
                     {kpiCard('active members', kpis?.activeMembers ?? '—', Users)}
-                    {kpiCard('this month', <span>₹{kpis?.monthlyRevenue ?? 0}</span>, IndianRupee, true)}
+                    {kpis?.monthlyRevenue != null &&
+                        kpiCard('this month', <span>₹{kpis.monthlyRevenue}</span>, IndianRupee, true)}
                     {kpiCard('batches', kpis?.batchCount ?? '—', Layers)}
                     {kpiCard('coaches', kpis?.coachCount ?? '—', Activity)}
                 </div>

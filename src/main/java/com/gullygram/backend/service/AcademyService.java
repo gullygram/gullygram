@@ -199,7 +199,11 @@ public class AcademyService {
 
     @Transactional(readOnly = true)
     public AcademyKpiResponse getKpis(UUID academyId, User caller) {
-        requireStaff(academyId, caller);
+        AcademyStaff.StaffRole role = staffRepository.findByAcademyIdAndUserId(academyId, caller.getId())
+                .map(AcademyStaff::getRole)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Not academy staff"));
+        boolean canSeeRevenue = role == AcademyStaff.StaffRole.OWNER;
+
         List<Circle> batches = circleRepository.findByAcademyId(academyId);
         int activeMembers = 0;
         List<String> plans = new ArrayList<>();
@@ -210,8 +214,10 @@ public class AcademyService {
             plans.add("CIRCLE_" + c.getId() + "_MONTHLY");
         }
 
-        BigDecimal monthly = BigDecimal.ZERO;
-        if (!plans.isEmpty()) {
+        // Revenue is owner-only; coaches/managers get null so the UI hides the card.
+        BigDecimal monthly = null;
+        if (canSeeRevenue && !plans.isEmpty()) {
+            monthly = BigDecimal.ZERO;
             YearMonth now = YearMonth.now();
             LocalDateTime monthStart = now.atDay(1).atStartOfDay();
             for (Payment p : paymentRepository.findByStatusAndPlanIn(Payment.PaymentStatus.SUCCESS, plans)) {
