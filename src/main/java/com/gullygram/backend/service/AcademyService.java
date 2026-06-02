@@ -64,7 +64,8 @@ public class AcademyService {
     @Transactional
     public AcademyResponse createAcademy(User owner, CreateAcademyRequest req) {
         if (academyRepository.existsByName(req.getName())) {
-            throw new IllegalArgumentException("An academy named " + req.getName() + " already exists");
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "An academy named " + req.getName() + " already exists");
         }
 
         Academy academy = Academy.builder()
@@ -148,12 +149,13 @@ public class AcademyService {
         User coach;
         if (req.getUserId() != null) {
             coach = userRepository.findById(req.getUserId())
-                    .orElseThrow(() -> new IllegalArgumentException("User not found"));
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
         } else if (req.getEmail() != null && !req.getEmail().isBlank()) {
-            coach = userRepository.findByEmail(req.getEmail().trim())
-                    .orElseThrow(() -> new IllegalArgumentException("No user with that email"));
+            // Signup stores emails lowercased; match that so owners can type any casing.
+            coach = userRepository.findByEmail(req.getEmail().trim().toLowerCase())
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No user with that email"));
         } else {
-            throw new IllegalArgumentException("Provide a userId or email to add a coach");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Provide a userId or email to add a coach");
         }
 
         if (staffRepository.existsByAcademyIdAndUserId(academyId, coach.getId())) {
@@ -167,7 +169,8 @@ public class AcademyService {
     }
 
     @Transactional(readOnly = true)
-    public List<CoachResponse> listCoaches(UUID academyId) {
+    public List<CoachResponse> listCoaches(UUID academyId, User caller) {
+        requireStaff(academyId, caller);
         return staffRepository.findByAcademyId(academyId).stream()
                 .map(s -> toCoach(s.getUser(), s.getRole()))
                 .collect(Collectors.toList());
@@ -186,6 +189,7 @@ public class AcademyService {
 
     @Transactional(readOnly = true)
     public List<CircleResponse> listBatches(UUID academyId, User viewer) {
+        requireStaff(academyId, viewer);
         return circleRepository.findByAcademyId(academyId).stream()
                 .map(c -> circleService.getCircleById(c.getId(), viewer))
                 .collect(Collectors.toList());
@@ -194,7 +198,8 @@ public class AcademyService {
     // ── Roll-ups ──────────────────────────────────────────────────────────
 
     @Transactional(readOnly = true)
-    public AcademyKpiResponse getKpis(UUID academyId) {
+    public AcademyKpiResponse getKpis(UUID academyId, User caller) {
+        requireStaff(academyId, caller);
         List<Circle> batches = circleRepository.findByAcademyId(academyId);
         int activeMembers = 0;
         List<String> plans = new ArrayList<>();
@@ -228,7 +233,8 @@ public class AcademyService {
 
     /** Every student across every batch — fee status, streak and skill stage. */
     @Transactional(readOnly = true)
-    public List<StudentRow> getStudents(UUID academyId) {
+    public List<StudentRow> getStudents(UUID academyId, User caller) {
+        requireStaff(academyId, caller);
         List<StudentRow> rows = new ArrayList<>();
         for (Circle batch : circleRepository.findByAcademyId(academyId)) {
             for (CircleMember m : circleMemberRepository.findByCircleId(batch.getId())) {
@@ -257,6 +263,13 @@ public class AcademyService {
     private Academy loadAcademy(UUID academyId) {
         return academyRepository.findById(academyId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Academy not found"));
+    }
+
+    /** Caller must be on the academy roster (any role) — gates the read roll-ups. */
+    public void requireStaff(UUID academyId, User caller) {
+        if (staffRepository.findByAcademyIdAndUserId(academyId, caller.getId()).isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Not academy staff");
+        }
     }
 
     /** Caller must be OWNER or MANAGER of the academy. */

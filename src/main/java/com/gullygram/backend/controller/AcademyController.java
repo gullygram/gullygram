@@ -61,7 +61,7 @@ public class AcademyController {
 
     @GetMapping("/{id}/coaches")
     public ResponseEntity<List<AcademyService.CoachResponse>> listCoaches(@PathVariable UUID id) {
-        return ResponseEntity.ok(academyService.listCoaches(id));
+        return ResponseEntity.ok(academyService.listCoaches(id, currentUser.getCurrentUserEntity()));
     }
 
     // ── Batches ──
@@ -79,11 +79,11 @@ public class AcademyController {
     // ── Roll-ups ──
     @GetMapping("/{id}/kpis")
     public ResponseEntity<AcademyKpiResponse> kpis(@PathVariable UUID id) {
-        return ResponseEntity.ok(academyService.getKpis(id));
+        return ResponseEntity.ok(academyService.getKpis(id, currentUser.getCurrentUserEntity()));
     }
 
     @GetMapping("/{id}/students")
     public ResponseEntity<List<AcademyService.StudentRow>> students(@PathVariable UUID id) {
-        return ResponseEntity.ok(academyService.getStudents(id));
+        return ResponseEntity.ok(academyService.getStudents(id, currentUser.getCurrentUserEntity()));
     }
 }
