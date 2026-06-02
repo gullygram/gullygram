@@ -88,7 +88,7 @@ class AcademyServiceTest {
     @Test
     void createAcademy_duplicateName_throws() {
         when(academyRepository.existsByName("AquaForce")).thenReturn(true);
-        assertThrows(IllegalArgumentException.class, () -> academyService.createAcademy(owner, req()));
+        assertThrows(ResponseStatusException.class, () -> academyService.createAcademy(owner, req()));
         verify(academyRepository, never()).save(any());
     }
 
@@ -121,6 +121,13 @@ class AcademyServiceTest {
     }
 
     @Test
+    void getStudents_whenCallerNotStaff_isForbidden() {
+        UUID academyId = UUID.randomUUID();
+        when(staffRepository.findByAcademyIdAndUserId(academyId, owner.getId())).thenReturn(Optional.empty());
+        assertThrows(ResponseStatusException.class, () -> academyService.getStudents(academyId, owner));
+    }
+
+    @Test
     void getKpis_aggregatesMembersRevenueAndCounts() {
         UUID academyId = UUID.randomUUID();
         Circle batch = Circle.builder().id(UUID.randomUUID()).name("Dolphins").build();
@@ -141,8 +148,11 @@ class AcademyServiceTest {
         when(programRepository.findByAcademyId(academyId)).thenReturn(List.of());
         AcademyStaff coach = AcademyStaff.builder().role(AcademyStaff.StaffRole.COACH).build();
         when(staffRepository.findByAcademyId(academyId)).thenReturn(List.of(coach));
+        // Caller must be staff (read gate).
+        when(staffRepository.findByAcademyIdAndUserId(academyId, owner.getId()))
+                .thenReturn(Optional.of(AcademyStaff.builder().role(AcademyStaff.StaffRole.OWNER).build()));
 
-        AcademyKpiResponse kpi = academyService.getKpis(academyId);
+        AcademyKpiResponse kpi = academyService.getKpis(academyId, owner);
 
         assertEquals(1, kpi.getActiveMembers());
         assertEquals(1, kpi.getBatchCount());
