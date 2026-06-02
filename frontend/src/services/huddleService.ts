@@ -95,6 +95,17 @@ export const huddleService = {
         return response.data;
     },
 
+    /** Create a recurring schedule that auto-generates sessions on a rolling window. */
+    createSeries: async (data: {
+        circleId: string; title: string; description?: string;
+        lat: number; lon: number; locationName?: string;
+        startTimeLocal: string; durationMinutes: number; daysOfWeek: string;
+        startDate: string; endDate: string; maxParticipants: number; genderFilter: string;
+    }): Promise<{ seriesId: string; generatedSessions: number }> => {
+        const response = await api.post('/huddles/series', data);
+        return response.data;
+    },
+
     // Update an existing huddle
     updateHuddle: async (huddleId: string, data: CreateHuddleRequest): Promise<Huddle> => {
         const response = await api.put(`/huddles/${huddleId}`, data);
