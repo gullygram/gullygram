@@ -1,5 +1,5 @@
 import { api } from './api';
-import type { Challenge, CreateChallengeRequest } from '@/types/challenge';
+import type { Challenge, CreateChallengeRequest, LogRunRequest } from '@/types/challenge';
 
 export const challengeService = {
     async getActive(circleId: string): Promise<Challenge | null> {
@@ -19,6 +19,16 @@ export const challengeService = {
 
     async close(circleId: string, challengeId: string): Promise<Challenge> {
         const res = await api.patch(`/circles/${circleId}/challenges/${challengeId}/close`);
+        return res.data;
+    },
+
+    async logRun(circleId: string, challengeId: string, data: LogRunRequest): Promise<Challenge> {
+        const res = await api.post(`/circles/${circleId}/challenges/${challengeId}/log`, data);
+        return res.data;
+    },
+
+    async removeRun(circleId: string, challengeId: string, logId: string): Promise<Challenge> {
+        const res = await api.delete(`/circles/${circleId}/challenges/${challengeId}/log/${logId}`);
         return res.data;
     },
 };

@@ -32,6 +32,7 @@ public class ChallengeResponse {
     private Integer clubPct;             // clubTotal / collectiveGoal, capped 100 (when set)
 
     private List<Standing> standings;    // ranked desc; top 3 flagged winners
+    private List<FlaggedRun> flaggedRuns; // suspicious logs (for owner review)
 
     @Data
     @Builder
@@ -42,5 +43,17 @@ public class ChallengeResponse {
         private String realName;
         private BigDecimal value;
         private boolean winner;          // true for top 3
+        private boolean flagged;         // true if any of this member's runs is flagged
+    }
+
+    @Data
+    @Builder
+    public static class FlaggedRun {
+        private UUID logId;
+        private UUID userId;
+        private String alias;
+        private String realName;
+        private BigDecimal distanceKm;
+        private String reason;
     }
 }
