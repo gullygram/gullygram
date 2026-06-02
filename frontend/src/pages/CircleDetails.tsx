@@ -5,7 +5,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import {
     ArrowLeft, Users, TrendingUp, Calendar, Plus,
     CheckCircle, Loader2, AlertCircle, Star, Lock, Globe, Crown, Image as ImageIcon,
-    Megaphone, Send, X, Shield, Share2, Camera, Settings, Wallet, MessageCircle, Sparkles
+    Megaphone, Send, X, Shield, Share2, Camera, Settings, Wallet, MessageCircle, Sparkles, Repeat
 } from 'lucide-react';
 import { Share } from '@capacitor/share';
 import { Capacitor } from '@capacitor/core';
@@ -15,6 +15,7 @@ import { useRazorpay } from '@/hooks/useRazorpay';
 import { useAuthStore } from '@/store/authStore';
 import { useToastStore } from '@/store/toastStore';
 import { CreateHuddleModal } from '@/components/huddles/CreateHuddleModal';
+import { RecurringScheduleModal } from '@/components/huddles/RecurringScheduleModal';
 import { CircleLeaderboard } from '@/components/circles/CircleLeaderboard';
 import { ChallengeCard } from '@/components/circles/ChallengeCard';
 import { WhatsAppShareButton, buildShareEntityUrl } from '@/components/share/WhatsAppShareButton';
@@ -32,6 +33,7 @@ export const CircleDetails: React.FC = () => {
     const { initiatePayment } = useRazorpay();
     const [isPaying, setIsPaying] = useState(false);
     const [showCreateHuddle, setShowCreateHuddle] = useState(false);
+    const [showRecurring, setShowRecurring] = useState(false);
     const [showBroadcastModal, setShowBroadcastModal] = useState(false);
     const [broadcastContent, setBroadcastContent] = useState('');
     const [activeTab, setActiveTab] = useState<'announcements' | 'moments' | 'members' | 'leaderboard'>('announcements');
@@ -518,17 +520,30 @@ export const CircleDetails: React.FC = () => {
                     <div className="flex items-center justify-between mb-3">
                         <h3 className="text-lg font-bold" style={{ color: 'var(--text-primary)' }}>Upcoming Huddles</h3>
                         {isOperator && (
-                            <button
-                                onClick={() => setShowCreateHuddle(true)}
-                                className="flex items-center gap-1 text-[11px] font-bold px-3 py-1.5 rounded-full transition-all"
-                                style={{
-                                    color: 'var(--accent)',
-                                    backgroundColor: isDark ? 'rgba(139,92,246,0.1)' : 'rgba(59,130,246,0.1)',
-                                    border: `1px solid ${isDark ? 'rgba(139,92,246,0.2)' : 'rgba(59,130,246,0.2)'}`,
-                                }}
-                            >
-                                <Plus size={12} /> Schedule
-                            </button>
+                            <div className="flex items-center gap-2">
+                                <button
+                                    onClick={() => setShowRecurring(true)}
+                                    className="flex items-center gap-1 text-[11px] font-bold px-3 py-1.5 rounded-full transition-all"
+                                    style={{
+                                        color: 'var(--accent)',
+                                        backgroundColor: isDark ? 'rgba(139,92,246,0.1)' : 'rgba(59,130,246,0.1)',
+                                        border: `1px solid ${isDark ? 'rgba(139,92,246,0.2)' : 'rgba(59,130,246,0.2)'}`,
+                                    }}
+                                >
+                                    <Repeat size={12} /> Auto-schedule
+                                </button>
+                                <button
+                                    onClick={() => setShowCreateHuddle(true)}
+                                    className="flex items-center gap-1 text-[11px] font-bold px-3 py-1.5 rounded-full transition-all"
+                                    style={{
+                                        color: 'var(--accent)',
+                                        backgroundColor: isDark ? 'rgba(139,92,246,0.1)' : 'rgba(59,130,246,0.1)',
+                                        border: `1px solid ${isDark ? 'rgba(139,92,246,0.2)' : 'rgba(59,130,246,0.2)'}`,
+                                    }}
+                                >
+                                    <Plus size={12} /> Schedule
+                                </button>
+                            </div>
                         )}
                     </div>
                     {upcomingHuddles.length === 0 ? (
@@ -1145,6 +1160,16 @@ export const CircleDetails: React.FC = () => {
                 circleId={id}
                 circleName={circle.name}
             />
+
+            {showRecurring && id && (
+                <RecurringScheduleModal
+                    circleId={id}
+                    circleName={circle.name}
+                    lat={circle.lat}
+                    lon={circle.lon}
+                    onClose={() => setShowRecurring(false)}
+                />
+            )}
 
             {/* ── Broadcast Modal ── */}
             {showBroadcastModal && (
