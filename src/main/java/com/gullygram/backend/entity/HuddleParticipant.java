@@ -75,6 +75,11 @@ public class HuddleParticipant {
     @Column(name = "run_submitted_at")
     private LocalDateTime runSubmittedAt;
 
+    /** True once a session's route distance has been auto-credited to this attendee. */
+    @Column(name = "route_credited", nullable = false)
+    @Builder.Default
+    private Boolean routeCredited = false;
+
     public enum ParticipantStatus {
         JOINED, LEFT, REMOVED
     }
@@ -89,6 +94,6 @@ public class HuddleParticipant {
      * </ul>
      */
     public enum RunSource {
-        STRAVA_LINK, MANUAL
+        STRAVA_LINK, MANUAL, ROUTE_VERIFIED
     }
 }

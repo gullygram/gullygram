@@ -42,6 +42,12 @@ public class HuddleSeries {
     @com.fasterxml.jackson.annotation.JsonIgnore
     private User host;
 
+    /** Optional saved route copied onto each generated session. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "route_id")
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private Route route;
+
     @Column(nullable = false, length = 100)
     private String title;
 

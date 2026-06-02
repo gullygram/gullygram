@@ -49,6 +49,9 @@ public class HuddleService {
     private final PushNotificationService pushNotificationService;
     private final StreakService streakService;
     private final CircleService circleService;
+    private final com.gullygram.backend.repository.RouteRepository routeRepository;
+    private final com.gullygram.backend.repository.CircleChallengeRepository circleChallengeRepository;
+    private final com.gullygram.backend.repository.ChallengeRunLogRepository challengeRunLogRepository;
 
     @Transactional
     public HuddleResponse createHuddle(UUID userId, CreateHuddleRequest request) {
@@ -93,10 +96,17 @@ public class HuddleService {
             }
         }
 
+        com.gullygram.backend.entity.Route route = null;
+        if (request.getRouteId() != null) {
+            route = routeRepository.findById(request.getRouteId())
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Route not found"));
+        }
+
         Huddle huddle = Huddle.builder()
                 .creator(creator)
                 .circle(circle)
                 .host(host)
+                .route(route)
                 .title(request.getTitle())
                 .description(request.getDescription())
                 .lat(request.getLat())
@@ -837,12 +847,48 @@ public class HuddleService {
     }
 
     /**
+     * Auto-credit a completed session's route distance to every checked-in
+     * attendee — coach-defined distance + QR attendance = verified, no self-report.
+     * Idempotent via {@code routeCredited}. Feeds the distance leaderboard, and
+     * the circle's active challenge (as a non-flagged ROUTE run) when one exists.
+     */
+    private void creditRouteToAttendees(Huddle huddle) {
+        if (huddle.getRoute() == null || huddle.getCircle() == null) return;
+        java.math.BigDecimal dist = huddle.getRoute().getDistanceKm();
+        if (dist == null || dist.signum() <= 0) return;
+
+        var activeChallenge = circleChallengeRepository
+                .findFirstByCircleIdAndStatusOrderByStartDateDesc(
+                        huddle.getCircle().getId(),
+                        com.gullygram.backend.entity.CircleChallenge.Status.ACTIVE)
+                .orElse(null);
+
+        for (HuddleParticipant p : huddleParticipantRepository.findByHuddleId(huddle.getId())) {
+            if (Boolean.TRUE.equals(p.getRouteCredited())) continue;
+            if (!Boolean.TRUE.equals(p.getCheckedIn())) continue;
+
+            p.setRunDistanceKm(dist);
+            p.setRunSource(HuddleParticipant.RunSource.ROUTE_VERIFIED);
+            p.setRouteCredited(true);
+            huddleParticipantRepository.save(p);
+
+            if (activeChallenge != null) {
+                challengeRunLogRepository.save(com.gullygram.backend.entity.ChallengeRunLog.builder()
+                        .challenge(activeChallenge).user(p.getUser())
+                        .distanceKm(dist).source("ROUTE").flagged(false).build());
+            }
+        }
+    }
+
+    /**
      * Sends the "huddle ended — your report is ready" notification (in-app + push, via
      * {@link NotificationService#createNotification}) to the creator and every JOINED
      * participant. Idempotency across re-runs is not enforced — call once per completion.
      */
     @Transactional
     public void notifyHuddleCompleted(Huddle huddle) {
+        creditRouteToAttendees(huddle);
+
         UUID creatorId = huddle.getCreator().getId();
         String title = huddle.getTitle();
 

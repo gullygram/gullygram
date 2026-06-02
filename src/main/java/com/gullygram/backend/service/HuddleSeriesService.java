@@ -43,6 +43,7 @@ public class HuddleSeriesService {
     private final CircleRepository circleRepository;
     private final CircleMemberRepository circleMemberRepository;
     private final UserRepository userRepository;
+    private final com.gullygram.backend.repository.RouteRepository routeRepository;
 
     @Transactional
     public SeriesResult createSeries(UUID userId, CreateSeriesRequest req) {
@@ -67,10 +68,17 @@ public class HuddleSeriesService {
             }
         }
 
+        com.gullygram.backend.entity.Route route = null;
+        if (req.getRouteId() != null) {
+            route = routeRepository.findById(req.getRouteId())
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Route not found"));
+        }
+
         HuddleSeries series = HuddleSeries.builder()
                 .circle(circle)
                 .creator(creator)
                 .host(host)
+                .route(route)
                 .title(req.getTitle())
                 .description(req.getDescription())
                 .lat(req.getLat())
@@ -138,6 +146,7 @@ public class HuddleSeriesService {
                     .creator(series.getCreator())
                     .circle(series.getCircle())
                     .host(series.getHost())
+                    .route(series.getRoute())
                     .seriesId(series.getId())
                     .title(series.getTitle())
                     .description(series.getDescription())

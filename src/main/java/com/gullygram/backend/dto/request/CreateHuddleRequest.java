@@ -38,4 +38,6 @@ public class CreateHuddleRequest {
     private String photoUrl;
     private String externalLink;
     private BigDecimal entryFee;
+    /** Optional saved route — its distance is auto-credited to attendees on completion. */
+    private java.util.UUID routeId;
 }

@@ -5,7 +5,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import {
     ArrowLeft, Users, TrendingUp, Calendar, Plus,
     CheckCircle, Loader2, AlertCircle, Star, Lock, Globe, Crown, Image as ImageIcon,
-    Megaphone, Send, X, Shield, Share2, Camera, Settings, Wallet, MessageCircle, Sparkles, Repeat
+    Megaphone, Send, X, Shield, Share2, Camera, Settings, Wallet, MessageCircle, Sparkles, Repeat, Route as RouteIcon
 } from 'lucide-react';
 import { Share } from '@capacitor/share';
 import { Capacitor } from '@capacitor/core';
@@ -16,6 +16,7 @@ import { useAuthStore } from '@/store/authStore';
 import { useToastStore } from '@/store/toastStore';
 import { CreateHuddleModal } from '@/components/huddles/CreateHuddleModal';
 import { RecurringScheduleModal } from '@/components/huddles/RecurringScheduleModal';
+import { RoutesModal } from '@/components/circles/RoutesModal';
 import { CircleLeaderboard } from '@/components/circles/CircleLeaderboard';
 import { ChallengeCard } from '@/components/circles/ChallengeCard';
 import { WhatsAppShareButton, buildShareEntityUrl } from '@/components/share/WhatsAppShareButton';
@@ -34,6 +35,7 @@ export const CircleDetails: React.FC = () => {
     const [isPaying, setIsPaying] = useState(false);
     const [showCreateHuddle, setShowCreateHuddle] = useState(false);
     const [showRecurring, setShowRecurring] = useState(false);
+    const [showRoutes, setShowRoutes] = useState(false);
     const [showBroadcastModal, setShowBroadcastModal] = useState(false);
     const [broadcastContent, setBroadcastContent] = useState('');
     const [activeTab, setActiveTab] = useState<'announcements' | 'moments' | 'members' | 'leaderboard'>('announcements');
@@ -521,6 +523,17 @@ export const CircleDetails: React.FC = () => {
                         <h3 className="text-lg font-bold" style={{ color: 'var(--text-primary)' }}>Upcoming Huddles</h3>
                         {isOperator && (
                             <div className="flex items-center gap-2">
+                                <button
+                                    onClick={() => setShowRoutes(true)}
+                                    className="flex items-center gap-1 text-[11px] font-bold px-3 py-1.5 rounded-full transition-all"
+                                    style={{
+                                        color: 'var(--accent)',
+                                        backgroundColor: isDark ? 'rgba(139,92,246,0.1)' : 'rgba(59,130,246,0.1)',
+                                        border: `1px solid ${isDark ? 'rgba(139,92,246,0.2)' : 'rgba(59,130,246,0.2)'}`,
+                                    }}
+                                >
+                                    <RouteIcon size={12} /> Routes
+                                </button>
                                 <button
                                     onClick={() => setShowRecurring(true)}
                                     className="flex items-center gap-1 text-[11px] font-bold px-3 py-1.5 rounded-full transition-all"
@@ -1168,6 +1181,15 @@ export const CircleDetails: React.FC = () => {
                     lat={circle.lat}
                     lon={circle.lon}
                     onClose={() => setShowRecurring(false)}
+                />
+            )}
+
+            {showRoutes && id && (
+                <RoutesModal
+                    circleId={id}
+                    lat={circle.lat}
+                    lon={circle.lon}
+                    onClose={() => setShowRoutes(false)}
                 />
             )}
 

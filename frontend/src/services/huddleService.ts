@@ -101,6 +101,7 @@ export const huddleService = {
         lat: number; lon: number; locationName?: string;
         startTimeLocal: string; durationMinutes: number; daysOfWeek: string;
         startDate: string; endDate: string; maxParticipants: number; genderFilter: string;
+        routeId?: string;
     }): Promise<{ seriesId: string; generatedSessions: number }> => {
         const response = await api.post('/huddles/series', data);
         return response.data;
