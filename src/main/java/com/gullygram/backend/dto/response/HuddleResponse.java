@@ -43,4 +43,10 @@ public class HuddleResponse {
     private UUID hostId;
     private String hostAlias;
     private BigDecimal entryFee;
+
+    // Attached route (for map display + auto-credit)
+    private UUID routeId;
+    private String routeName;
+    private BigDecimal routeDistanceKm;
+    private String routePath; // JSON array of [lat,lon] points
 }

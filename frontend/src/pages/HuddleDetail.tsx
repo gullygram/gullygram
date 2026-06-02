@@ -12,6 +12,7 @@ import { huddleService } from '@/services/huddleService';
 import { api } from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
 import { VibeCheckModal } from '@/components/huddles/VibeCheckModal';
+import { RouteMap } from '@/components/circles/RouteMap';
 import { EditHuddleModal } from '@/components/huddles/EditHuddleModal';
 import { HuddleQRScreen } from '@/components/huddles/HuddleQRScreen';
 import { HuddleScanScreen } from '@/components/huddles/HuddleScanScreen';
@@ -441,6 +442,24 @@ export const HuddleDetail: React.FC = () => {
                         )}
                         <p className="text-xs mt-2 font-semibold" style={{ color: 'var(--accent)' }}>Open in Maps ↗</p>
                     </a>
+
+                    {/* Route — map + "you are here" */}
+                    {h.routeName && (
+                        <div className="glass-card rounded-xl p-4">
+                            <MapPin size={16} style={{ color: 'var(--accent)' }} className="mb-2" />
+                            <p className="text-xs theme-text-mut mb-1">Route</p>
+                            <p className="text-sm font-bold theme-text">
+                                {h.routeName}{h.routeDistanceKm != null ? ` · ${h.routeDistanceKm} km` : ''}
+                            </p>
+                            <p className="text-xs theme-text-mut mt-1 mb-3">Auto-credited to checked-in attendees on completion</p>
+                            {(() => {
+                                try {
+                                    const p = h.routePath ? JSON.parse(h.routePath) : null;
+                                    return Array.isArray(p) && p.length >= 2 ? <RouteMap path={p} height={220} /> : null;
+                                } catch { return null; }
+                            })()}
+                        </div>
+                    )}
 
                     {/* Participants */}
                     <div className="glass-card rounded-xl p-4">

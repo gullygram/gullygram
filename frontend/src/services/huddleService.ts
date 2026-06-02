@@ -32,6 +32,10 @@ export interface Huddle {
     entryFee?: number;
     hostId?: string | null;
     hostAlias?: string | null;
+    routeId?: string | null;
+    routeName?: string | null;
+    routeDistanceKm?: number | null;
+    routePath?: string | null; // JSON array of [lat,lon]
 }
 
 export interface HuddleReportAttendee {
