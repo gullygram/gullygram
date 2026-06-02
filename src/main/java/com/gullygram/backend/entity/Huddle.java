@@ -108,6 +108,10 @@ public class Huddle {
     @Builder.Default
     private BigDecimal entryFee = BigDecimal.ZERO;
 
+    /** The recurring series that generated this huddle, if any. */
+    @Column(name = "series_id")
+    private UUID seriesId;
+
     @Column(name = "qr_token", length = 64)
     private String qrToken;
 

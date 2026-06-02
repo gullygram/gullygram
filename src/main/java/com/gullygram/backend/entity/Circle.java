@@ -45,6 +45,18 @@ public class Circle {
     @com.fasterxml.jackson.annotation.JsonIgnore
     private User createdBy;
 
+    /** Optional umbrella academy. NULL for a standalone solo-coach batch. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "academy_id")
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private Academy academy;
+
+    /** Optional program grouping within the academy. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "program_id")
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private Program program;
+
     @Column(name = "community_invite_url", length = 500)
     private String communityInviteUrl;
 

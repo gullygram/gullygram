@@ -110,6 +110,19 @@ export const DashboardHub: React.FC = () => {
                         </button>
 
                         <button
+                            onClick={() => navigate('/academy')}
+                            className="w-full flex items-center justify-center gap-2 py-4 rounded-xl font-bold transition-all active:scale-[0.98]"
+                            style={{
+                                backgroundColor: 'var(--bg-card)',
+                                color: 'var(--text-primary)',
+                                border: '1px solid var(--border-accent)',
+                            }}
+                        >
+                            <Crown size={20} style={{ color: 'var(--accent)' }} />
+                            For Coaches · My Academy
+                        </button>
+
+                        <button
                             onClick={() => navigate('/circles/discover')}
                             className="w-full flex items-center justify-center gap-2 py-4 rounded-xl font-bold transition-all active:scale-[0.98]"
                             style={{

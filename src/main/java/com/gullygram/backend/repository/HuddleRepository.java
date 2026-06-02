@@ -41,4 +41,7 @@ public interface HuddleRepository extends JpaRepository<Huddle, UUID> {
             + "AND h.startTime < :to")
     List<Huddle> findHuddlesForReminder(@Param("from") LocalDateTime from,
                                         @Param("to") LocalDateTime to);
+
+    /** Dedup guard for the series generator — has this date already been made? */
+    boolean existsBySeriesIdAndStartTimeBetween(UUID seriesId, LocalDateTime from, LocalDateTime to);
 }
