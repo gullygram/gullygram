@@ -5,6 +5,21 @@ export interface ChallengeStanding {
     realName?: string;
     value: number;
     winner: boolean;
+    flagged: boolean;
+}
+
+export interface FlaggedRun {
+    logId: string;
+    userId: string;
+    alias?: string;
+    realName?: string;
+    distanceKm: number;
+    reason?: string;
+}
+
+export interface LogRunRequest {
+    distanceKm: number;
+    durationSeconds?: number;
 }
 
 export interface Challenge {
@@ -25,6 +40,7 @@ export interface Challenge {
     clubTotal: number;
     clubPct?: number | null;
     standings: ChallengeStanding[];
+    flaggedRuns?: FlaggedRun[];
 }
 
 export interface CreateChallengeRequest {

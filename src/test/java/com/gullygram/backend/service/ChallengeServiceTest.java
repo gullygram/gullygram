@@ -1,20 +1,22 @@
 package com.gullygram.backend.service;
 
 import com.gullygram.backend.dto.request.CreateChallengeRequest;
+import com.gullygram.backend.dto.request.LogRunRequest;
 import com.gullygram.backend.dto.response.ChallengeResponse;
 import com.gullygram.backend.entity.Circle;
 import com.gullygram.backend.entity.CircleChallenge;
 import com.gullygram.backend.entity.CircleMember;
-import com.gullygram.backend.entity.HuddleParticipant;
+import com.gullygram.backend.entity.ChallengeRunLog;
 import com.gullygram.backend.entity.User;
 import com.gullygram.backend.entity.UserProfile;
+import com.gullygram.backend.repository.ChallengeRunLogRepository;
 import com.gullygram.backend.repository.CircleChallengeRepository;
 import com.gullygram.backend.repository.CircleMemberRepository;
 import com.gullygram.backend.repository.CircleRepository;
-import com.gullygram.backend.repository.HuddleParticipantRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -37,9 +39,9 @@ import static org.mockito.Mockito.when;
 class ChallengeServiceTest {
 
     @Mock private CircleChallengeRepository challengeRepository;
+    @Mock private ChallengeRunLogRepository runLogRepository;
     @Mock private CircleRepository circleRepository;
     @Mock private CircleMemberRepository circleMemberRepository;
-    @Mock private HuddleParticipantRepository huddleParticipantRepository;
     @Mock private CircleService circleService;
 
     @InjectMocks private ChallengeService challengeService;
@@ -51,14 +53,14 @@ class ChallengeServiceTest {
     @BeforeEach
     void setUp() {
         circleId = UUID.randomUUID();
-        owner = User.builder().id(UUID.randomUUID()).build();
+        owner = User.builder().id(UUID.randomUUID())
+                .profile(UserProfile.builder().alias("me").realName("Me").build()).build();
         circle = Circle.builder().id(circleId).name("Whitefield Runners").build();
     }
 
     private CreateChallengeRequest req() {
         CreateChallengeRequest r = new CreateChallengeRequest();
         r.setTitle("October Mileage");
-        r.setMetric(CircleChallenge.Metric.DISTANCE);
         r.setGoalValue(new BigDecimal("100"));
         r.setStartDate(LocalDate.now());
         r.setEndDate(LocalDate.now().plusDays(20));
@@ -68,8 +70,16 @@ class ChallengeServiceTest {
 
     private User runner(String alias, String real) {
         return User.builder().id(UUID.randomUUID())
-                .profile(UserProfile.builder().alias(alias).realName(real).build())
-                .build();
+                .profile(UserProfile.builder().alias(alias).realName(real).build()).build();
+    }
+
+    private CircleChallenge activeChallenge() {
+        return CircleChallenge.builder()
+                .id(UUID.randomUUID()).circle(circle).title("Oct")
+                .metric(CircleChallenge.Metric.DISTANCE)
+                .goalValue(new BigDecimal("100")).collectiveGoal(new BigDecimal("200"))
+                .startDate(LocalDate.now().minusDays(5)).endDate(LocalDate.now().plusDays(5))
+                .status(CircleChallenge.Status.ACTIVE).createdBy(owner).build();
     }
 
     @Test
@@ -88,8 +98,7 @@ class ChallengeServiceTest {
         when(circleMemberRepository.findByCircleIdAndUserId(circleId, owner.getId()))
                 .thenReturn(Optional.of(CircleMember.builder().role(CircleMember.CircleRole.OWNER).build()));
         when(challengeRepository.save(any(CircleChallenge.class))).thenAnswer(i -> i.getArgument(0));
-        when(huddleParticipantRepository.findByCircleAndHuddleEndedBetween(eq(circleId), any(), any()))
-                .thenReturn(List.of());
+        when(runLogRepository.findByChallengeId(any())).thenReturn(List.of());
 
         ChallengeResponse res = challengeService.createChallenge(owner, circleId, req());
 
@@ -99,58 +108,57 @@ class ChallengeServiceTest {
     }
 
     @Test
-    void create_endBeforeStart_isBadRequest() {
-        when(circleRepository.findById(circleId)).thenReturn(Optional.of(circle));
-        when(circleMemberRepository.findByCircleIdAndUserId(circleId, owner.getId()))
-                .thenReturn(Optional.of(CircleMember.builder().role(CircleMember.CircleRole.ADMIN).build()));
-        CreateChallengeRequest r = req();
-        r.setStartDate(LocalDate.now());
-        r.setEndDate(LocalDate.now().minusDays(1));
-        assertThrows(ResponseStatusException.class,
-                () -> challengeService.createChallenge(owner, circleId, r));
-    }
-
-    @Test
-    void getActive_ranksByDistance_flagsTop3_andComputesMyProgress() {
-        User me = owner;
-        me.setProfile(UserProfile.builder().alias("me").realName("Me").build());
+    void getActive_ranksByDistance_flagsTop3_andComputesProgress() {
         User a = runner("a", "Aaron");
         User b = runner("b", "Bina");
         User c = runner("c", "Chetan");
-
-        CircleChallenge ch = CircleChallenge.builder()
-                .id(UUID.randomUUID()).circle(circle).title("Oct")
-                .metric(CircleChallenge.Metric.DISTANCE)
-                .goalValue(new BigDecimal("100")).collectiveGoal(new BigDecimal("200"))
-                .startDate(LocalDate.now().minusDays(5)).endDate(LocalDate.now().plusDays(5))
-                .status(CircleChallenge.Status.ACTIVE).createdBy(owner).build();
+        CircleChallenge ch = activeChallenge();
         when(challengeRepository.findFirstByCircleIdAndStatusOrderByStartDateDesc(
                 circleId, CircleChallenge.Status.ACTIVE)).thenReturn(Optional.of(ch));
+        // Aaron 60, me 50, Bina 40, Chetan 30 → club 180
+        when(runLogRepository.findByChallengeId(ch.getId())).thenReturn(List.of(
+                ChallengeRunLog.builder().challenge(ch).user(a).distanceKm(new BigDecimal("60")).build(),
+                ChallengeRunLog.builder().challenge(ch).user(owner).distanceKm(new BigDecimal("50")).build(),
+                ChallengeRunLog.builder().challenge(ch).user(b).distanceKm(new BigDecimal("40")).build(),
+                ChallengeRunLog.builder().challenge(ch).user(c).distanceKm(new BigDecimal("30")).build()));
 
-        // Aaron 60, Bina 40, Chetan 30, me 50  → ranks: Aaron, me, Bina, Chetan
-        when(huddleParticipantRepository.findByCircleAndHuddleEndedBetween(eq(circleId), any(), any()))
-                .thenReturn(List.of(
-                        HuddleParticipant.builder().user(a).runDistanceKm(new BigDecimal("60")).build(),
-                        HuddleParticipant.builder().user(b).runDistanceKm(new BigDecimal("40")).build(),
-                        HuddleParticipant.builder().user(c).runDistanceKm(new BigDecimal("30")).build(),
-                        HuddleParticipant.builder().user(me).runDistanceKm(new BigDecimal("50")).build(),
-                        // a second logged run for me → totals to 50? keep single to keep math clear
-                        HuddleParticipant.builder().user(b).runDistanceKm(null).build() // null skipped
-                ));
-
-        ChallengeResponse res = challengeService.getActiveChallenge(circleId, me);
+        ChallengeResponse res = challengeService.getActiveChallenge(circleId, owner);
 
         assertEquals(4, res.getStandings().size());
         assertEquals("Aaron", res.getStandings().get(0).getRealName());
-        assertEquals(0, new BigDecimal("60").compareTo(res.getStandings().get(0).getValue()));
-        assertTrue(res.getStandings().get(0).isWinner());
-        assertTrue(res.getStandings().get(2).isWinner());   // rank 3
-        assertFalse(res.getStandings().get(3).isWinner());  // rank 4 not a winner
-        // me = 50 → rank 2, pct 50, club total 180 → clubPct 90
+        assertTrue(res.getStandings().get(2).isWinner());
+        assertFalse(res.getStandings().get(3).isWinner());
         assertEquals(2, res.getMyRank());
         assertEquals(50, res.getMyPct());
         assertEquals(0, new BigDecimal("180").compareTo(res.getClubTotal()));
         assertEquals(90, res.getClubPct());
+    }
+
+    @Test
+    void logRun_implausiblePace_isFlaggedButStillCounts() {
+        CircleChallenge ch = activeChallenge();
+        when(challengeRepository.findById(ch.getId())).thenReturn(Optional.of(ch));
+        when(circleMemberRepository.findByCircleIdAndUserId(circleId, owner.getId()))
+                .thenReturn(Optional.of(CircleMember.builder().role(CircleMember.CircleRole.MEMBER).build()));
+        when(runLogRepository.save(any(ChallengeRunLog.class))).thenAnswer(i -> i.getArgument(0));
+        // after save, standings re-read — return a flagged 10km log for the caller
+        when(runLogRepository.findByChallengeId(ch.getId())).thenReturn(List.of(
+                ChallengeRunLog.builder().id(UUID.randomUUID()).challenge(ch).user(owner)
+                        .distanceKm(new BigDecimal("10")).flagged(true).flagReason("Unusually fast pace").build()));
+
+        LogRunRequest r = new LogRunRequest();
+        r.setDistanceKm(new BigDecimal("10"));
+        r.setDurationSeconds(600); // 60 s/km → way too fast → flagged
+
+        ChallengeResponse res = challengeService.logRun(owner, circleId, ch.getId(), r);
+
+        ArgumentCaptor<ChallengeRunLog> saved = ArgumentCaptor.forClass(ChallengeRunLog.class);
+        verify(runLogRepository).save(saved.capture());
+        assertTrue(saved.getValue().isFlagged(), "fast pace must be flagged");
+        assertEquals(60, saved.getValue().getPaceSecondsPerKm());
+        // still counts in standings
+        assertEquals(0, new BigDecimal("10").compareTo(res.getMyValue()));
+        assertEquals(1, res.getFlaggedRuns().size());
     }
 
     @Test

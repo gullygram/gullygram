@@ -1,16 +1,17 @@
 package com.gullygram.backend.service;
 
 import com.gullygram.backend.dto.request.CreateChallengeRequest;
+import com.gullygram.backend.dto.request.LogRunRequest;
 import com.gullygram.backend.dto.response.ChallengeResponse;
 import com.gullygram.backend.entity.Circle;
 import com.gullygram.backend.entity.CircleChallenge;
 import com.gullygram.backend.entity.CircleMember;
-import com.gullygram.backend.entity.HuddleParticipant;
+import com.gullygram.backend.entity.ChallengeRunLog;
 import com.gullygram.backend.entity.User;
+import com.gullygram.backend.repository.ChallengeRunLogRepository;
 import com.gullygram.backend.repository.CircleChallengeRepository;
 import com.gullygram.backend.repository.CircleMemberRepository;
 import com.gullygram.backend.repository.CircleRepository;
-import com.gullygram.backend.repository.HuddleParticipantRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -21,7 +22,6 @@ import org.springframework.web.server.ResponseStatusException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -34,9 +34,9 @@ import java.util.stream.Collectors;
 
 /**
  * Circle challenges. The owner/admin defines a challenge, it is posted to the
- * circle (broadcast), and standings are computed live from logged runs over the
- * challenge window — reusing the same per-user distance sum the leaderboard uses.
- * v1 ranks by DISTANCE; the top 3 are flagged as winners.
+ * circle (broadcast), and members self-log runs toward it (no session / no QR).
+ * Standings sum each member's logged distance; the top 3 are winners. Pace-
+ * implausible logs are flagged (kept in standings but surfaced for review).
  */
 @Service
 @RequiredArgsConstructor
@@ -44,11 +44,13 @@ import java.util.stream.Collectors;
 public class ChallengeService {
 
     private static final int WINNER_COUNT = 3;
+    /** Faster than this sustained pace (seconds/km) is implausible → flag. ~2:30/km. */
+    private static final int MIN_PLAUSIBLE_PACE = 150;
 
     private final CircleChallengeRepository challengeRepository;
+    private final ChallengeRunLogRepository runLogRepository;
     private final CircleRepository circleRepository;
     private final CircleMemberRepository circleMemberRepository;
-    private final HuddleParticipantRepository huddleParticipantRepository;
     private final CircleService circleService;
 
     @Transactional
@@ -79,7 +81,6 @@ public class ChallengeService {
                 .build();
         ch = challengeRepository.save(ch);
 
-        // Post it to the circle — push + circle announcement, reusing broadcast.
         String msg = "🏁 New challenge: " + ch.getTitle()
                 + (ch.getReward() != null && !ch.getReward().isBlank() ? " — " + ch.getReward() : "");
         try {
@@ -87,7 +88,60 @@ public class ChallengeService {
         } catch (Exception e) {
             log.warn("Challenge {} created but broadcast failed: {}", ch.getId(), e.getMessage());
         }
+        return mapToResponse(ch, caller);
+    }
 
+    /** Any circle member can self-log a run toward the active challenge. */
+    @Transactional
+    public ChallengeResponse logRun(User caller, UUID circleId, UUID challengeId, LogRunRequest req) {
+        CircleChallenge ch = challengeRepository.findById(challengeId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Challenge not found"));
+        if (!ch.getCircle().getId().equals(circleId)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Challenge does not belong to this circle");
+        }
+        if (ch.getStatus() != CircleChallenge.Status.ACTIVE) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Challenge has ended");
+        }
+        circleMemberRepository.findByCircleIdAndUserId(circleId, caller.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Join the circle to log a run"));
+
+        Integer pace = null;
+        boolean flagged = false;
+        String reason = null;
+        if (req.getDurationSeconds() != null && req.getDistanceKm().signum() > 0) {
+            pace = BigDecimal.valueOf(req.getDurationSeconds())
+                    .divide(req.getDistanceKm(), 0, RoundingMode.HALF_UP).intValue();
+            if (pace < MIN_PLAUSIBLE_PACE) {
+                flagged = true;
+                reason = "Unusually fast pace (" + (pace / 60) + ":" + String.format("%02d", pace % 60) + "/km)";
+            }
+        }
+
+        runLogRepository.save(ChallengeRunLog.builder()
+                .challenge(ch).user(caller)
+                .distanceKm(req.getDistanceKm())
+                .durationSeconds(req.getDurationSeconds())
+                .paceSecondsPerKm(pace)
+                .source("MANUAL")
+                .flagged(flagged)
+                .flagReason(reason)
+                .build());
+
+        return mapToResponse(ch, caller);
+    }
+
+    /** Owner/admin removes a (usually flagged) run from the challenge. */
+    @Transactional
+    public ChallengeResponse removeRun(User caller, UUID circleId, UUID challengeId, UUID logId) {
+        CircleChallenge ch = challengeRepository.findById(challengeId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Challenge not found"));
+        requireOperator(circleId, caller);
+        ChallengeRunLog runLog = runLogRepository.findById(logId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Run not found"));
+        if (!runLog.getChallenge().getId().equals(challengeId)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Run does not belong to this challenge");
+        }
+        runLogRepository.delete(runLog);
         return mapToResponse(ch, caller);
     }
 
@@ -127,18 +181,26 @@ public class ChallengeService {
     }
 
     private ChallengeResponse mapToResponse(CircleChallenge ch, User caller) {
-        // v1: only DISTANCE produces standings (others reserved for later).
+        List<ChallengeRunLog> logs = runLogRepository.findByChallengeId(ch.getId());
+
         Map<UUID, BigDecimal> valueByUser = new LinkedHashMap<>();
         Map<UUID, User> userById = new HashMap<>();
-        if (ch.getMetric() == CircleChallenge.Metric.DISTANCE) {
-            LocalDateTime from = ch.getStartDate().atStartOfDay();
-            LocalDateTime to = ch.getEndDate().plusDays(1).atStartOfDay();
-            for (HuddleParticipant p : huddleParticipantRepository
-                    .findByCircleAndHuddleEndedBetween(ch.getCircle().getId(), from, to)) {
-                if (p.getRunDistanceKm() == null) continue;
-                UUID uid = p.getUser().getId();
-                valueByUser.merge(uid, p.getRunDistanceKm(), BigDecimal::add);
-                userById.putIfAbsent(uid, p.getUser());
+        Map<UUID, Boolean> flaggedByUser = new HashMap<>();
+        List<ChallengeResponse.FlaggedRun> flaggedRuns = new ArrayList<>();
+        for (ChallengeRunLog rl : logs) {
+            UUID uid = rl.getUser().getId();
+            valueByUser.merge(uid, rl.getDistanceKm(), BigDecimal::add);  // flagged runs still count
+            userById.putIfAbsent(uid, rl.getUser());
+            if (rl.isFlagged()) {
+                flaggedByUser.put(uid, true);
+                var pf = rl.getUser().getProfile();
+                flaggedRuns.add(ChallengeResponse.FlaggedRun.builder()
+                        .logId(rl.getId()).userId(uid)
+                        .alias(pf != null ? pf.getAlias() : null)
+                        .realName(pf != null ? pf.getRealName() : null)
+                        .distanceKm(rl.getDistanceKm())
+                        .reason(rl.getFlagReason())
+                        .build());
             }
         }
 
@@ -154,12 +216,12 @@ public class ChallengeService {
             User u = userById.get(e.getKey());
             var profile = u.getProfile();
             standings.add(ChallengeResponse.Standing.builder()
-                    .rank(rank)
-                    .userId(e.getKey())
+                    .rank(rank).userId(e.getKey())
                     .alias(profile != null ? profile.getAlias() : null)
                     .realName(profile != null ? profile.getRealName() : null)
                     .value(e.getValue())
                     .winner(rank <= WINNER_COUNT)
+                    .flagged(flaggedByUser.getOrDefault(e.getKey(), false))
                     .build());
             clubTotal = clubTotal.add(e.getValue());
             if (caller != null && e.getKey().equals(caller.getId())) {
@@ -169,10 +231,7 @@ public class ChallengeService {
             rank++;
         }
 
-        Integer myPct = pct(myValue, ch.getGoalValue());
-        Integer clubPct = pct(clubTotal, ch.getCollectiveGoal());
         int daysLeft = (int) Math.max(0, ChronoUnit.DAYS.between(LocalDate.now(), ch.getEndDate()));
-
         return ChallengeResponse.builder()
                 .id(ch.getId())
                 .title(ch.getTitle())
@@ -187,14 +246,14 @@ public class ChallengeService {
                 .collectiveGoal(ch.getCollectiveGoal())
                 .myValue(myValue)
                 .myRank(myRank)
-                .myPct(myPct)
+                .myPct(pct(myValue, ch.getGoalValue()))
                 .clubTotal(clubTotal)
-                .clubPct(clubPct)
+                .clubPct(pct(clubTotal, ch.getCollectiveGoal()))
                 .standings(standings)
+                .flaggedRuns(flaggedRuns)
                 .build();
     }
 
-    /** value/target as an int percent capped at 100, or null when no target. */
     private static Integer pct(BigDecimal value, BigDecimal target) {
         if (target == null || target.signum() <= 0) return null;
         int p = value.multiply(BigDecimal.valueOf(100))
