@@ -121,6 +121,24 @@ class AcademyServiceTest {
     }
 
     @Test
+    void getKpis_asCoach_hidesRevenue() {
+        UUID academyId = UUID.randomUUID();
+        Circle batch = Circle.builder().id(UUID.randomUUID()).name("Dolphins").build();
+        when(circleRepository.findByAcademyId(academyId)).thenReturn(List.of(batch));
+        when(circleMemberRepository.findByCircleId(batch.getId())).thenReturn(List.of());
+        when(programRepository.findByAcademyId(academyId)).thenReturn(List.of());
+        when(staffRepository.findByAcademyId(academyId)).thenReturn(List.of());
+        // Caller is a COACH → revenue must be null, payments never queried.
+        when(staffRepository.findByAcademyIdAndUserId(academyId, owner.getId()))
+                .thenReturn(Optional.of(AcademyStaff.builder().role(AcademyStaff.StaffRole.COACH).build()));
+
+        AcademyKpiResponse kpi = academyService.getKpis(academyId, owner);
+
+        assertNull(kpi.getMonthlyRevenue(), "coach must not see revenue");
+        verify(paymentRepository, never()).findByStatusAndPlanIn(any(), any());
+    }
+
+    @Test
     void getStudents_whenCallerNotStaff_isForbidden() {
         UUID academyId = UUID.randomUUID();
         when(staffRepository.findByAcademyIdAndUserId(academyId, owner.getId())).thenReturn(Optional.empty());

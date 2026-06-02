@@ -28,7 +28,7 @@ export interface CreateAcademyRequest {
 
 export interface AcademyKpis {
     activeMembers: number;
-    monthlyRevenue: number;
+    monthlyRevenue: number | null; // null when the caller isn't the owner (revenue is owner-only)
     batchCount: number;
     programCount: number;
     coachCount: number;
