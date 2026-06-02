@@ -490,6 +490,10 @@ public class HuddleService {
                                 .map(m -> m.getRole() == com.gullygram.backend.entity.CircleMember.CircleRole.OWNER
                                         || m.getRole() == com.gullygram.backend.entity.CircleMember.CircleRole.ADMIN)
                                 .orElse(false))
+                .routeId(huddle.getRoute() != null ? huddle.getRoute().getId() : null)
+                .routeName(huddle.getRoute() != null ? huddle.getRoute().getName() : null)
+                .routeDistanceKm(huddle.getRoute() != null ? huddle.getRoute().getDistanceKm() : null)
+                .routePath(huddle.getRoute() != null ? huddle.getRoute().getPath() : null)
                 .hostId(huddle.getHost() != null ? huddle.getHost().getId() : null)
                 .hostAlias(huddle.getHost() != null && huddle.getHost().getProfile() != null
                         ? huddle.getHost().getProfile().getAlias()

@@ -27,6 +27,7 @@ export const CreateHuddleModal: React.FC<CreateHuddleModalProps> = ({ isOpen, on
     // Per-huddle host — only meaningful for circle huddles. Defaults to the
     // creator; OWNER/ADMIN can pick any other circle member to run the Saturday.
     const [hostUserId, setHostUserId] = useState<string>('');
+    const [routeId, setRouteId] = useState<string>('');
 
     // Fetch circle members so the host picker can render avatars + aliases.
     const { data: circleMembers = [] } = useQuery({
@@ -35,6 +36,13 @@ export const CreateHuddleModal: React.FC<CreateHuddleModalProps> = ({ isOpen, on
             const res = await api.get(`/circles/${circleId}/members`);
             return res.data as CircleMemberSummary[];
         },
+        enabled: !!circleId && isOpen,
+    });
+
+    // Saved routes for this circle — optional, auto-credits distance on completion.
+    const { data: circleRoutes = [] } = useQuery({
+        queryKey: ['routes', circleId],
+        queryFn: async () => (await api.get(`/circles/${circleId}/routes`)).data as { id: string; name: string; distanceKm: number }[],
         enabled: !!circleId && isOpen,
     });
 
@@ -184,6 +192,7 @@ export const CreateHuddleModal: React.FC<CreateHuddleModalProps> = ({ isOpen, on
                 genderFilter: womenOnly ? 'WOMEN_ONLY' : 'EVERYONE',
                 ...(circleId ? { circleId } : {}),
                 ...(circleId && hostUserId && hostUserId !== currentUserId ? { hostUserId } : {}),
+                ...(circleId && routeId ? { routeId } : {}),
                 ...(photoUrl ? { photoUrl } : {}),
                 ...(externalLink.trim() ? { externalLink: externalLink.trim() } : {}),
             } as any);
@@ -561,6 +570,29 @@ export const CreateHuddleModal: React.FC<CreateHuddleModalProps> = ({ isOpen, on
                                         Selected host gets QR rights and the recap-approval prompt for this huddle.
                                     </p>
                                 )}
+                            </div>
+                        )}
+
+                        {/* ─── Route picker (circle huddles only) ─── */}
+                        {circleId && circleRoutes.length > 0 && (
+                            <div>
+                                <label className="block text-sm font-semibold theme-text-sec mb-2 uppercase tracking-wider">
+                                    Route
+                                    <span className="ml-2 normal-case tracking-normal text-[10px] font-medium theme-text-mut">
+                                        Optional — auto-credits distance to attendees
+                                    </span>
+                                </label>
+                                <select
+                                    value={routeId}
+                                    onChange={(e) => setRouteId(e.target.value)}
+                                    className="w-full px-3 py-3 rounded-xl text-sm"
+                                    style={{ backgroundColor: 'var(--bg-input)', border: '1px solid var(--border-subtle)', color: 'var(--text-primary)' }}
+                                >
+                                    <option value="">No route (members self-log)</option>
+                                    {circleRoutes.map((r) => (
+                                        <option key={r.id} value={r.id}>{r.name} · {r.distanceKm} km</option>
+                                    ))}
+                                </select>
                             </div>
                         )}
 

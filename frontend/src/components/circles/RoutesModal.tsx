@@ -2,8 +2,10 @@ import React, { useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { MapContainer, TileLayer, Polyline, Marker, useMapEvents } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
-import { X, Route as RouteIcon, Plus, Undo2, MapPin } from 'lucide-react';
+import { X, Route as RouteIcon, Plus, Undo2, MapPin, ArrowLeft, ChevronRight } from 'lucide-react';
 import { routeService } from '@/services/routeService';
+import type { Route } from '@/types/route';
+import { RouteMap } from './RouteMap';
 import { useToastStore } from '@/store/toastStore';
 
 const haversineKm = (a: number[], b: number[]) => {
@@ -24,6 +26,7 @@ export const RoutesModal: React.FC<Props> = ({ circleId, lat, lon, onClose }) =>
     const qc = useQueryClient();
     const { addToast } = useToastStore();
     const [creating, setCreating] = useState(false);
+    const [viewing, setViewing] = useState<Route | null>(null);
     const [name, setName] = useState('');
     const [points, setPoints] = useState<number[][]>([]);
     const [manualKm, setManualKm] = useState('');
@@ -58,22 +61,45 @@ export const RoutesModal: React.FC<Props> = ({ circleId, lat, lon, onClose }) =>
             <div className="w-full max-w-md rounded-2xl p-5 max-h-[92vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}
                 style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)' }}>
                 <div className="flex items-center gap-2 mb-4">
+                    {viewing && <button onClick={() => setViewing(null)}><ArrowLeft size={18} style={{ color: 'var(--text-secondary)' }} /></button>}
                     <RouteIcon size={18} style={{ color: 'var(--accent)' }} />
-                    <h3 className="font-black flex-1" style={{ color: 'var(--text-primary)' }}>Saved routes</h3>
+                    <h3 className="font-black flex-1" style={{ color: 'var(--text-primary)' }}>
+                        {viewing ? viewing.name : 'Saved routes'}
+                    </h3>
                     <button onClick={onClose}><X size={20} style={{ color: 'var(--text-muted)' }} /></button>
                 </div>
 
-                {!creating && (
+                {/* View a saved route on the map with "you are here" */}
+                {viewing && (
+                    <>
+                        <div className="flex items-center gap-2 mb-2 text-sm">
+                            <MapPin size={15} style={{ color: 'var(--accent)' }} />
+                            <span className="font-semibold" style={{ color: 'var(--text-primary)' }}>{viewing.distanceKm} km</span>
+                            <span style={{ color: 'var(--text-muted)' }}>· auto-credited to attendees on completion</span>
+                        </div>
+                        {viewing.path && viewing.path.length >= 2 ? (
+                            <RouteMap path={viewing.path} height={300} />
+                        ) : (
+                            <p className="text-xs py-6 text-center" style={{ color: 'var(--text-muted)' }}>
+                                This route has a distance but no drawn path to show on the map.
+                            </p>
+                        )}
+                    </>
+                )}
+
+                {!creating && !viewing && (
                     <>
                         <div className="space-y-2 mb-3">
                             {routes.length === 0 && <p className="text-xs" style={{ color: 'var(--text-muted)' }}>No routes yet. Create one to attach to sessions.</p>}
                             {routes.map((r) => (
-                                <div key={r.id} className="flex items-center gap-2 rounded-xl p-3"
+                                <button key={r.id} onClick={() => setViewing(r)}
+                                    className="w-full flex items-center gap-2 rounded-xl p-3 text-left"
                                     style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)' }}>
                                     <MapPin size={15} style={{ color: 'var(--accent)' }} />
                                     <span className="flex-1 font-semibold text-sm" style={{ color: 'var(--text-primary)' }}>{r.name}</span>
                                     <span className="text-sm font-bold" style={{ color: 'var(--accent)' }}>{r.distanceKm} km</span>
-                                </div>
+                                    <ChevronRight size={15} style={{ color: 'var(--text-muted)' }} />
+                                </button>
                             ))}
                         </div>
                         <button onClick={() => setCreating(true)}
