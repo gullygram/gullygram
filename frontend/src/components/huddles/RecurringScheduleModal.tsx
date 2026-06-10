@@ -83,7 +83,7 @@ export const RecurringScheduleModal: React.FC<Props> = ({ circleId, circleName, 
     );
 
     return (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4"
+        <div className="fixed inset-0 z-[120] flex items-end sm:items-center justify-center p-4"
             style={{ background: 'rgba(0,0,0,0.6)' }} onClick={onClose}>
             <div className="w-full max-w-md rounded-2xl p-5 max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}
                 style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)' }}>

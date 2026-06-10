@@ -74,7 +74,7 @@ const deg2rad = (deg: number) => {
 
 export const useLocationStore = create<LocationState>()(
     persist(
-        (set, get) => ({
+        (set) => ({
             coords: null,
             radius: 5, // Default 5km - enforced request
             addressLabel: 'Locating...',
@@ -82,22 +82,11 @@ export const useLocationStore = create<LocationState>()(
             isSupportedZone: true, // Optimistic default
 
             setLocation: (coords, label, mode) => {
-                let isSupported = get().checkZone(coords);
-
-                // DEMO HACK: Force supported if name matches key areas (Fail-safe)
-                const lowerLabel = label.toLowerCase();
-                if (lowerLabel.includes('indiranagar') ||
-                    lowerLabel.includes('koramangala') ||
-                    lowerLabel.includes('whitefield') ||
-                    lowerLabel.includes('marathahalli')) {
-                    isSupported = true;
-                }
-
                 set({
                     coords,
                     addressLabel: label,
                     mode,
-                    isSupportedZone: isSupported
+                    isSupportedZone: true,
                 });
             },
 
