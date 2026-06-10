@@ -4,6 +4,20 @@ import 'leaflet/dist/leaflet.css';
 import { LatLngBounds } from 'leaflet';
 import { Navigation } from 'lucide-react';
 
+// Leaflet renders blank/collapsed when mounted inside a modal whose size isn't
+// settled yet (esp. on mobile bottom-sheets). Recompute size after mount + on resize.
+export const InvalidateSize: React.FC = () => {
+    const map = useMap();
+    useEffect(() => {
+        const fix = () => map.invalidateSize();
+        const t1 = setTimeout(fix, 100);
+        const t2 = setTimeout(fix, 400);
+        window.addEventListener('resize', fix);
+        return () => { clearTimeout(t1); clearTimeout(t2); window.removeEventListener('resize', fix); };
+    }, [map]);
+    return null;
+};
+
 // Fit the map to the route once it's known.
 const FitToRoute: React.FC<{ path: number[][] }> = ({ path }) => {
     const map = useMap();
@@ -65,6 +79,7 @@ export const RouteMap: React.FC<Props> = ({ path, height = 240 }) => {
         <div style={{ position: 'relative', height, borderRadius: 12, overflow: 'hidden' }}>
             <MapContainer center={center} zoom={15} style={{ height: '100%', width: '100%' }}>
                 <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+                <InvalidateSize />
                 {path.length >= 2 && (
                     <>
                         <Polyline positions={path as any} pathOptions={{ color: '#8b5cf6', weight: 5 }} />

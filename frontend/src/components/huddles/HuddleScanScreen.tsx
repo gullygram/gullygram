@@ -3,6 +3,7 @@ import { Capacitor } from '@capacitor/core';
 import { checkinService, CheckInResponse } from '../../services/checkinService';
 
 const isNative = Capacitor.isNativePlatform();
+const isAndroid = Capacitor.getPlatform() === 'android';
 
 interface Props {
   huddleId: string;
@@ -42,7 +43,7 @@ export const HuddleScanScreen: React.FC<Props> = ({
 
   useEffect(() => {
     return () => {
-      if (isNative) {
+      if (isAndroid) {
         import('@capacitor-mlkit/barcode-scanning').then(({ BarcodeScanner }) => {
           BarcodeScanner.stopScan().catch(() => {});
         });
@@ -150,7 +151,7 @@ export const HuddleScanScreen: React.FC<Props> = ({
 
   const startScan = async () => {
     setError('');
-    if (!isNative) {
+    if (!isAndroid) {
       if (webToken.trim()) {
         setScanning(true);
         await submitToken(webToken.trim());

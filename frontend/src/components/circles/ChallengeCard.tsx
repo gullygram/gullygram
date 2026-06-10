@@ -166,7 +166,7 @@ const LogRunModal: React.FC<{ circleId: string; challengeId: string; onClose: ()
     });
 
     return (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4"
+        <div className="fixed inset-0 z-[120] flex items-end sm:items-center justify-center p-4"
             style={{ background: 'rgba(0,0,0,0.6)' }} onClick={onClose}>
             <div className="w-full max-w-sm rounded-2xl p-5" onClick={(e) => e.stopPropagation()}
                 style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)' }}>
@@ -235,7 +235,7 @@ const ChallengeForm: React.FC<{ circleId: string; onClose: () => void }> = ({ ci
     );
 
     return (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4"
+        <div className="fixed inset-0 z-[120] flex items-end sm:items-center justify-center p-4"
             style={{ background: 'rgba(0,0,0,0.6)' }} onClick={onClose}>
             <div className="w-full max-w-md rounded-2xl p-5" onClick={(e) => e.stopPropagation()}
                 style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)' }}>

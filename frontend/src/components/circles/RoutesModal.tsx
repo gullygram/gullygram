@@ -5,7 +5,7 @@ import 'leaflet/dist/leaflet.css';
 import { X, Route as RouteIcon, Plus, Undo2, MapPin, ArrowLeft, ChevronRight } from 'lucide-react';
 import { routeService } from '@/services/routeService';
 import type { Route } from '@/types/route';
-import { RouteMap } from './RouteMap';
+import { RouteMap, InvalidateSize } from './RouteMap';
 import { useToastStore } from '@/store/toastStore';
 
 const haversineKm = (a: number[], b: number[]) => {
@@ -56,7 +56,7 @@ export const RoutesModal: React.FC<Props> = ({ circleId, lat, lon, onClose }) =>
     const canSave = name.trim() && (points.length >= 2 || Number(manualKm) > 0);
 
     return (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4"
+        <div className="fixed inset-0 z-[120] flex items-end sm:items-center justify-center p-4"
             style={{ background: 'rgba(0,0,0,0.6)' }} onClick={onClose}>
             <div className="w-full max-w-md rounded-2xl p-5 max-h-[92vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}
                 style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)' }}>
@@ -120,6 +120,7 @@ export const RoutesModal: React.FC<Props> = ({ circleId, lat, lon, onClose }) =>
                             <div style={{ height: 260, borderRadius: 12, overflow: 'hidden' }}>
                                 <MapContainer center={[lat || 12.97, lon || 77.59]} zoom={14} style={{ height: '100%', width: '100%' }}>
                                     <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+                                    <InvalidateSize />
                                     <ClickCapture onAdd={(p) => setPoints((prev) => [...prev, p])} />
                                     {points.length > 0 && <Marker position={points[0] as any} />}
                                     {points.length >= 2 && <Polyline positions={points as any} pathOptions={{ color: '#8b5cf6', weight: 4 }} />}
