@@ -5,7 +5,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import {
     ArrowLeft, Users, TrendingUp, Calendar, Plus,
     CheckCircle, Loader2, AlertCircle, Star, Lock, Globe, Crown, Image as ImageIcon,
-    Megaphone, Send, X, Shield, Share2, Camera, Settings, Wallet, MessageCircle, Sparkles, Repeat, Route as RouteIcon
+    Megaphone, Send, X, Shield, Share2, Camera, Settings, Wallet, MessageCircle, Sparkles, Repeat, Route as RouteIcon, MapPin
 } from 'lucide-react';
 import { Share } from '@capacitor/share';
 import { Capacitor } from '@capacitor/core';
@@ -17,6 +17,8 @@ import { useToastStore } from '@/store/toastStore';
 import { CreateHuddleModal } from '@/components/huddles/CreateHuddleModal';
 import { RecurringScheduleModal } from '@/components/huddles/RecurringScheduleModal';
 import { RoutesModal } from '@/components/circles/RoutesModal';
+import { FacilitiesModal } from '@/components/circles/FacilitiesModal';
+import { AddChildModal } from '@/components/circles/AddChildModal';
 import { CircleLeaderboard } from '@/components/circles/CircleLeaderboard';
 import { ChallengeCard } from '@/components/circles/ChallengeCard';
 import { WhatsAppShareButton, buildShareEntityUrl } from '@/components/share/WhatsAppShareButton';
@@ -36,6 +38,8 @@ export const CircleDetails: React.FC = () => {
     const [showCreateHuddle, setShowCreateHuddle] = useState(false);
     const [showRecurring, setShowRecurring] = useState(false);
     const [showRoutes, setShowRoutes] = useState(false);
+    const [showFacilities, setShowFacilities] = useState(false);
+    const [showAddChild, setShowAddChild] = useState(false);
     const [showBroadcastModal, setShowBroadcastModal] = useState(false);
     const [broadcastContent, setBroadcastContent] = useState('');
     const [activeTab, setActiveTab] = useState<'announcements' | 'moments' | 'members' | 'leaderboard'>('announcements');
@@ -533,6 +537,28 @@ export const CircleDetails: React.FC = () => {
                                     }}
                                 >
                                     <RouteIcon size={12} /> Routes
+                                </button>
+                                <button
+                                    onClick={() => setShowFacilities(true)}
+                                    className="flex items-center gap-1 text-[11px] font-bold px-3 py-1.5 rounded-full transition-all"
+                                    style={{
+                                        color: 'var(--accent)',
+                                        backgroundColor: isDark ? 'rgba(139,92,246,0.1)' : 'rgba(59,130,246,0.1)',
+                                        border: `1px solid ${isDark ? 'rgba(139,92,246,0.2)' : 'rgba(59,130,246,0.2)'}`,
+                                    }}
+                                >
+                                    <MapPin size={12} /> Facilities
+                                </button>
+                                <button
+                                    onClick={() => setShowAddChild(true)}
+                                    className="flex items-center gap-1 text-[11px] font-bold px-3 py-1.5 rounded-full transition-all"
+                                    style={{
+                                        color: 'var(--accent)',
+                                        backgroundColor: isDark ? 'rgba(139,92,246,0.1)' : 'rgba(59,130,246,0.1)',
+                                        border: `1px solid ${isDark ? 'rgba(139,92,246,0.2)' : 'rgba(59,130,246,0.2)'}`,
+                                    }}
+                                >
+                                    <Plus size={12} /> Add child
                                 </button>
                                 <button
                                     onClick={() => setShowRecurring(true)}
@@ -1191,6 +1217,14 @@ export const CircleDetails: React.FC = () => {
                     lon={circle.lon}
                     onClose={() => setShowRoutes(false)}
                 />
+            )}
+
+            {showFacilities && id && (
+                <FacilitiesModal circleId={id} isOperator={isOperator} onClose={() => setShowFacilities(false)} />
+            )}
+
+            {showAddChild && id && (
+                <AddChildModal circleId={id} onClose={() => setShowAddChild(false)} />
             )}
 
             {/* ── Broadcast Modal ── */}

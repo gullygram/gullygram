@@ -44,4 +44,10 @@ public interface HuddleRepository extends JpaRepository<Huddle, UUID> {
 
     /** Dedup guard for the series generator — has this date already been made? */
     boolean existsBySeriesIdAndStartTimeBetween(UUID seriesId, LocalDateTime from, LocalDateTime to);
+
+    /** OPEN circle sessions starting in a window — for the evening-before parent reminder. */
+    @Query("SELECT h FROM Huddle h WHERE h.status = 'OPEN' AND h.circle IS NOT NULL "
+            + "AND h.startTime >= :from AND h.startTime < :to")
+    List<Huddle> findCircleHuddlesStartingBetween(@Param("from") LocalDateTime from,
+                                                  @Param("to") LocalDateTime to);
 }

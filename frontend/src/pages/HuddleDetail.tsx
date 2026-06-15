@@ -13,6 +13,7 @@ import { api } from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
 import { VibeCheckModal } from '@/components/huddles/VibeCheckModal';
 import { RouteMap } from '@/components/circles/RouteMap';
+import { RosterCheckin } from '@/components/huddles/RosterCheckin';
 import { EditHuddleModal } from '@/components/huddles/EditHuddleModal';
 import { HuddleQRScreen } from '@/components/huddles/HuddleQRScreen';
 import { HuddleScanScreen } from '@/components/huddles/HuddleScanScreen';
@@ -459,6 +460,11 @@ export const HuddleDetail: React.FC = () => {
                                 } catch { return null; }
                             })()}
                         </div>
+                    )}
+
+                    {/* Coach roster check-in (operators only) */}
+                    {h.viewerIsCircleAdminOrOwner && h.circleId && (
+                        <RosterCheckin huddleId={h.id} circleId={h.circleId} />
                     )}
 
                     {/* Participants */}

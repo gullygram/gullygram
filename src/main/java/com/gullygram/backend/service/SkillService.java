@@ -38,6 +38,7 @@ public class SkillService {
     private final CircleRepository circleRepository;
     private final CircleMemberRepository circleMemberRepository;
     private final UserRepository userRepository;
+    private final NudgeService nudgeService;
 
     @Transactional
     public SkillProfileResponse updateSkills(User coach, UUID circleId, UUID studentId, UpdateSkillRequest req) {
@@ -53,6 +54,7 @@ public class SkillService {
                 .orElseGet(() -> StudentSkillProfile.builder()
                         .circle(circle).user(student).build());
 
+        String previousStage = profile.getCurrentStage();
         profile.setCurrentStage(req.getCurrentStage());
         profile.setUpdatedBy(coach);
 
@@ -82,6 +84,16 @@ public class SkillService {
         }
         profile.getSkills().removeIf(s -> !incoming.contains(s.getSkillName()));
         profile = profileRepository.save(profile);
+
+        // Notify the student's parent when they advance to a new stage.
+        String newStage = req.getCurrentStage();
+        if (newStage != null && !newStage.isBlank() && !newStage.equals(previousStage)) {
+            String who = student.getProfile() != null ? student.getProfile().getRealName() : "Your child";
+            nudgeService.notifyMemberOrGuardian(student,
+                    "🏅 Leveled up!",
+                    who + " reached " + newStage.replace('_', ' ') + " in " + circle.getName(),
+                    java.util.Map.of("type", "SKILL_LEVEL_UP", "circleId", circleId.toString()));
+        }
         return toResponse(profile);
     }
 

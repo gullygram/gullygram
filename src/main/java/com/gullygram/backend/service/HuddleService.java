@@ -52,6 +52,9 @@ public class HuddleService {
     private final com.gullygram.backend.repository.RouteRepository routeRepository;
     private final com.gullygram.backend.repository.CircleChallengeRepository circleChallengeRepository;
     private final com.gullygram.backend.repository.ChallengeRunLogRepository challengeRunLogRepository;
+    private final NudgeService nudgeService;
+    private final com.gullygram.backend.repository.FacilityRepository facilityRepository;
+    private final FacilityService facilityService;
 
     @Transactional
     public HuddleResponse createHuddle(UUID userId, CreateHuddleRequest request) {
@@ -102,11 +105,21 @@ public class HuddleService {
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Route not found"));
         }
 
+        com.gullygram.backend.entity.Facility facility = null;
+        if (request.getFacilityId() != null) {
+            facility = facilityRepository.findById(request.getFacilityId())
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Facility not found"));
+            if (!facilityService.isSlotFree(facility.getId(), request.getStartTime(), request.getEndTime())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "That facility slot is already booked");
+            }
+        }
+
         Huddle huddle = Huddle.builder()
                 .creator(creator)
                 .circle(circle)
                 .host(host)
                 .route(route)
+                .facility(facility)
                 .title(request.getTitle())
                 .description(request.getDescription())
                 .lat(request.getLat())
@@ -124,6 +137,11 @@ public class HuddleService {
                 .build();
 
         huddle = huddleRepository.save(huddle);
+
+        // Reserve the facility slot for this session (conflict was pre-checked above).
+        if (facility != null) {
+            facilityService.reserveForHuddle(facility, huddle);
+        }
 
         // Creator automatically joins
         joinHuddle(huddle.getId(), userId);
@@ -680,6 +698,54 @@ public class HuddleService {
                 .build();
     }
 
+    /**
+     * Coach roster check-in for a managed child (kids have no app/QR): the coach
+     * (huddle operator) taps the kid present. Reuses the check-in internals
+     * (streak tick, trial usage) and notifies the kid's parent.
+     */
+    @Transactional
+    public com.gullygram.backend.dto.response.CheckInResponse markChildPresent(
+            UUID coachUserId, UUID huddleId, UUID childUserId) {
+        Huddle huddle = huddleRepository.findById(huddleId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Huddle not found"));
+        if (!isHuddleAdmin(huddle, coachUserId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the coach can mark attendance");
+        }
+        User child = userRepository.findById(childUserId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Child not found"));
+
+        LocalDateTime now = LocalDateTime.now(java.time.ZoneOffset.UTC);
+        HuddleParticipant participant = huddleParticipantRepository
+                .findByHuddleIdAndUserId(huddleId, childUserId)
+                .orElseGet(() -> HuddleParticipant.builder()
+                        .huddle(huddle).user(child)
+                        .status(HuddleParticipant.ParticipantStatus.JOINED)
+                        .build());
+
+        boolean already = Boolean.TRUE.equals(participant.getCheckedIn());
+        participant.setStatus(HuddleParticipant.ParticipantStatus.JOINED);
+        participant.setCheckedIn(true);
+        if (participant.getCheckedInAt() == null) participant.setCheckedInAt(now);
+        huddleParticipantRepository.save(participant);
+
+        if (!already) {
+            try { streakService.tick(childUserId); } catch (Exception ignored) {}
+            try { trackTrialSessionUsage(huddle, childUserId); } catch (Exception ignored) {}
+            String kid = child.getProfile() != null ? child.getProfile().getRealName() : "Your child";
+            nudgeService.notifyMemberOrGuardian(child,
+                    "✅ Checked in",
+                    kid + " checked in to " + huddle.getTitle(),
+                    java.util.Map.of("type", "CHILD_CHECKED_IN", "huddleId", huddleId.toString()));
+        }
+
+        long count = huddleParticipantRepository.countByHuddleIdAndCheckedInTrue(huddleId);
+        return com.gullygram.backend.dto.response.CheckInResponse.builder()
+                .arrivalPosition((int) count).totalCheckedIn((int) count)
+                .checkedInAt(participant.getCheckedInAt())
+                .streakDays(child.getStreakCount() != null ? child.getStreakCount() : 0)
+                .build();
+    }
+
     public com.gullygram.backend.dto.response.QRResponse getCheckinStatus(UUID huddleId, UUID userId) {
         Huddle huddle = huddleRepository.findById(huddleId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Huddle not found"));
@@ -840,6 +906,8 @@ public class HuddleService {
         return com.gullygram.backend.dto.response.HuddleReportResponse.Attendee.builder()
                 .userId(p.getUser().getId())
                 .alias(profile != null ? profile.getAlias() : "Unknown")
+                .realName(profile != null ? profile.getRealName() : null)
+                .managed(p.getUser().isManaged())
                 .avatarUrl(profile != null ? profile.getAvatarUrlAlias() : null)
                 .checkedInAt(p.getCheckedInAt())
                 .arrivalPosition(arrivalPosition)

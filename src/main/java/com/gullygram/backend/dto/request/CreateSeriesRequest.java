@@ -58,4 +58,7 @@ public class CreateSeriesRequest {
 
     /** Optional saved route copied onto each generated session. */
     private UUID routeId;
+
+    /** Optional facility — each generated session reserves the slot on it. */
+    private UUID facilityId;
 }

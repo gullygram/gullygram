@@ -233,9 +233,12 @@ export const HuddleReport: React.FC = () => {
                 background: avatarColors[i % avatarColors.length],
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 fontSize: 12, fontWeight: 700,
-              }}>{(a.alias || '?').charAt(0).toUpperCase()}</div>
+              }}>{((a.realName || a.alias) || '?').charAt(0).toUpperCase()}</div>
             )}
-            <div style={{ flex: 1, fontSize: 13, fontWeight: 600 }}>{a.alias}</div>
+            <div style={{ flex: 1, fontSize: 13, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}>
+              {a.realName || a.alias}
+              {a.managed && <span style={{ fontSize: 9, fontWeight: 800, color: '#8b5cf6', background: 'rgba(139,92,246,0.15)', padding: '1px 5px', borderRadius: 4, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Kid</span>}
+            </div>
             <div style={{ color: 'rgba(255,255,255,0.3)', fontSize: 11 }}>{fmtServerTime(a.checkedInAt)}</div>
           </div>
         ))}
@@ -265,7 +268,7 @@ export const HuddleReport: React.FC = () => {
                   }}>
                     <div style={{ fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}>
                       {a.runSource === 'STRAVA_LINK' && <span style={{ fontSize: 10, color: '#fc4c02', fontWeight: 800 }}>STR</span>}
-                      {a.alias}
+                      {a.realName || a.alias}
                     </div>
                     <div style={{ textAlign: 'right', fontWeight: 700, color: '#8b5cf6' }}>{a.runDistanceKm} km</div>
                     <div style={{ textAlign: 'right', color: 'rgba(255,255,255,0.6)' }}>{fmtDuration(a.runDurationSeconds!)}</div>
@@ -299,9 +302,12 @@ export const HuddleReport: React.FC = () => {
                   background: 'rgba(255,255,255,0.1)',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                   fontSize: 12, fontWeight: 700,
-                }}>{(a.alias || '?').charAt(0).toUpperCase()}</div>
+                }}>{((a.realName || a.alias) || '?').charAt(0).toUpperCase()}</div>
               )}
-              <div style={{ flex: 1, fontSize: 13, fontWeight: 600 }}>{a.alias}</div>
+              <div style={{ flex: 1, fontSize: 13, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}>
+                {a.realName || a.alias}
+                {a.managed && <span style={{ fontSize: 9, fontWeight: 800, color: '#8b5cf6', background: 'rgba(139,92,246,0.15)', padding: '1px 5px', borderRadius: 4, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Kid</span>}
+              </div>
               <div style={{ color: 'rgba(255,255,255,0.25)', fontSize: 11 }}>no-show</div>
             </div>
           ))}

@@ -40,4 +40,6 @@ public class CreateHuddleRequest {
     private BigDecimal entryFee;
     /** Optional saved route — its distance is auto-credited to attendees on completion. */
     private java.util.UUID routeId;
+    /** Optional facility (court/pool) — reserves the slot for this session. */
+    private java.util.UUID facilityId;
 }

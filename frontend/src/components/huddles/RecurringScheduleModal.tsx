@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { X, Repeat, CalendarClock } from 'lucide-react';
 import { huddleService } from '@/services/huddleService';
 import { routeService } from '@/services/routeService';
+import { facilityService } from '@/services/facilityService';
 import { useToastStore } from '@/store/toastStore';
 
 const DAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S']; // Mon..Sun
@@ -37,10 +38,15 @@ export const RecurringScheduleModal: React.FC<Props> = ({ circleId, circleName, 
     const [endDate, setEndDate] = useState(monthEndISO());
     const maxParticipants = '30';
     const [routeId, setRouteId] = useState('');
+    const [facilityId, setFacilityId] = useState('');
 
     const { data: routes = [] } = useQuery({
         queryKey: ['routes', circleId],
         queryFn: () => routeService.list(circleId),
+    });
+    const { data: facilities = [] } = useQuery({
+        queryKey: ['facilities', circleId],
+        queryFn: () => facilityService.list(circleId),
     });
 
     const bitmask = days.map((d) => (d ? '1' : '0')).join('');
@@ -65,6 +71,7 @@ export const RecurringScheduleModal: React.FC<Props> = ({ circleId, circleName, 
             daysOfWeek: bitmask, startDate, endDate,
             maxParticipants: Number(maxParticipants) || 30, genderFilter: 'EVERYONE',
             routeId: routeId || undefined,
+            facilityId: facilityId || undefined,
         }),
         onSuccess: (r) => {
             addToast({ type: 'success', message: `Scheduled — ${r.generatedSessions} session(s) created, more roll out automatically` });
@@ -164,6 +171,20 @@ export const RecurringScheduleModal: React.FC<Props> = ({ circleId, circleName, 
                             style={{ background: 'var(--bg-input)', border: '1px solid var(--border-subtle)', color: 'var(--text-primary)' }}>
                             <option value="">No route (members self-log)</option>
                             {routes.map((r) => <option key={r.id} value={r.id}>{r.name} · {r.distanceKm} km</option>)}
+                        </select>
+                    </div>
+                )}
+
+                {facilities.length > 0 && (
+                    <div className="mb-4">
+                        <label className="block text-xs font-semibold mb-1.5" style={{ color: 'var(--input-label)' }}>
+                            Facility <span style={{ color: 'var(--text-muted)' }}>· reserves the court for each session</span>
+                        </label>
+                        <select value={facilityId} onChange={(e) => setFacilityId(e.target.value)}
+                            className="w-full rounded-xl px-3 py-2.5 text-sm outline-none"
+                            style={{ background: 'var(--bg-input)', border: '1px solid var(--border-subtle)', color: 'var(--text-primary)' }}>
+                            <option value="">No facility</option>
+                            {facilities.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
                         </select>
                     </div>
                 )}

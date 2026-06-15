@@ -58,6 +58,17 @@ public class User {
     @Builder.Default
     private AccountType accountType = AccountType.INDIVIDUAL;
 
+    /** Set on a managed child (no credentials) → points to the parent who manages them. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "managed_by_user_id")
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private User managedBy;
+
+    /** True for a managed child profile (kid; no login). */
+    public boolean isManaged() {
+        return managedBy != null;
+    }
+
     @Column(name = "marketing_category", length = 50)
     private String marketingCategory;
 

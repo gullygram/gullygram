@@ -41,6 +41,8 @@ export interface Huddle {
 export interface HuddleReportAttendee {
     userId: string;
     alias: string;
+    realName?: string;
+    managed?: boolean;
     avatarUrl?: string;
     checkedInAt?: string;
     arrivalPosition?: number;
@@ -105,7 +107,7 @@ export const huddleService = {
         lat: number; lon: number; locationName?: string;
         startTimeLocal: string; durationMinutes: number; daysOfWeek: string;
         startDate: string; endDate: string; maxParticipants: number; genderFilter: string;
-        routeId?: string;
+        routeId?: string; facilityId?: string;
     }): Promise<{ seriesId: string; generatedSessions: number }> => {
         const response = await api.post('/huddles/series', data);
         return response.data;

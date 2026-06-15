@@ -46,6 +46,15 @@ public class HuddleController {
         return ResponseEntity.ok().build();
     }
 
+    /** Coach roster check-in: mark a managed child present (kids have no QR). */
+    @PostMapping("/{huddleId}/roster/{childId}/present")
+    public ResponseEntity<CheckInResponse> markChildPresent(
+            @AuthenticationPrincipal UUID userId,
+            @PathVariable UUID huddleId,
+            @PathVariable UUID childId) {
+        return ResponseEntity.ok(huddleService.markChildPresent(userId, huddleId, childId));
+    }
+
     @GetMapping("/{id}/participants")
     public ResponseEntity<List<HuddleParticipantResponse>> getParticipants(@PathVariable UUID id) {
         return ResponseEntity.ok(huddleService.getParticipants(id));

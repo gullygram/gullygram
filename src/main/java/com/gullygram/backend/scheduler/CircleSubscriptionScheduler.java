@@ -33,7 +33,7 @@ import java.util.Map;
 public class CircleSubscriptionScheduler {
 
     private final CircleMemberRepository circleMemberRepository;
-    private final PushNotificationService pushNotificationService;
+    private final com.gullygram.backend.service.NudgeService nudgeService;
     private final Clock clock;
 
     @Scheduled(cron = "0 0 4 * * *")
@@ -52,7 +52,7 @@ public class CircleSubscriptionScheduler {
         log.info("CircleSubscriptionScheduler: expiring {} lapsed membership(s)", lapsed.size());
         for (CircleMember m : lapsed) {
             m.setSubscriptionStatus(SubscriptionStatus.EXPIRED);
-            pushNotificationService.sendPushToUser(m.getUser().getId(),
+            nudgeService.notifyMemberOrGuardian(m.getUser(),
                     "Membership expired",
                     "Your " + m.getCircle().getName() + " membership ended. Renew ₹"
                             + m.getCircle().getPricePerMonth().intValue() + " to keep your spot.",
@@ -72,7 +72,7 @@ public class CircleSubscriptionScheduler {
 
         log.info("CircleSubscriptionScheduler: {} membership(s) up for renewal reminder", expiringSoon.size());
         for (CircleMember m : expiringSoon) {
-            pushNotificationService.sendPushToUser(m.getUser().getId(),
+            nudgeService.notifyMemberOrGuardian(m.getUser(),
                     "Renew " + m.getCircle().getName() + "?",
                     "Your membership ends soon. Renew ₹"
                             + m.getCircle().getPricePerMonth().intValue() + " to stay in.",
