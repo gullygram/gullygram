@@ -25,6 +25,7 @@ export const AcademyDashboard: React.FC = () => {
     const qc = useQueryClient();
     const [tab, setTab] = useState<Tab>('students');
     const [coachEmail, setCoachEmail] = useState('');
+    const [batchFilter, setBatchFilter] = useState<string>(''); // '' = all batches
 
     const { data: academy } = useQuery({ queryKey: ['academy', id], queryFn: () => academyService.getById(id) });
     const { data: kpis } = useQuery({ queryKey: ['academyKpis', id], queryFn: () => academyService.getKpis(id) });
@@ -152,7 +153,20 @@ export const AcademyDashboard: React.FC = () => {
                 {/* Students roll-up */}
                 {tab === 'students' && (
                     <div className="space-y-2.5">
-                        {students?.map((s) => (
+                        {/* Batch filter — keeps the roster manageable across many batches */}
+                        {batches && batches.length > 1 && (
+                            <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
+                                <FilterChip label="All" active={batchFilter === ''} onClick={() => setBatchFilter('')} />
+                                {batches.map((b) => (
+                                    <FilterChip key={b.id} label={b.name} active={batchFilter === b.id} onClick={() => setBatchFilter(b.id)} />
+                                ))}
+                            </div>
+                        )}
+                        {students === undefined && [0, 1, 2, 3].map((i) => (
+                            <div key={`sk-${i}`} className="rounded-2xl p-3.5 animate-pulse"
+                                style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', height: 64 }} />
+                        ))}
+                        {students?.filter((s) => !batchFilter || s.batchId === batchFilter).map((s) => (
                             <button
                                 key={`${s.batchId}-${s.userId}`}
                                 onClick={() => navigate(`/academy/${id}/skills/${s.batchId}/${s.userId}`)}
@@ -160,7 +174,7 @@ export const AcademyDashboard: React.FC = () => {
                                 style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)' }}
                             >
                                 <div className="w-9 h-9 rounded-xl grid place-items-center font-bold text-sm"
-                                    style={{ background: 'linear-gradient(135deg,#ec4899,#be185d)', color: '#fff' }}>
+                                    style={{ background: 'linear-gradient(135deg,#8b5cf6,#6d28d9)', color: '#fff' }}>
                                     {(s.realName || s.alias || '?').charAt(0)}
                                 </div>
                                 <div className="flex-1 min-w-0">
@@ -183,7 +197,9 @@ export const AcademyDashboard: React.FC = () => {
                                 <ChevronRight size={16} style={{ color: 'var(--text-muted)' }} />
                             </button>
                         ))}
-                        {(!students || students.length === 0) && <Empty label="No students enrolled yet" />}
+                        {students && students.filter((s) => !batchFilter || s.batchId === batchFilter).length === 0 && (
+                            <Empty label={batchFilter ? 'No students in this batch' : 'No students enrolled yet'} />
+                        )}
                     </div>
                 )}
             </div>
@@ -196,4 +212,13 @@ const Empty: React.FC<{ label: string }> = ({ label }) => (
         style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', color: 'var(--text-muted)' }}>
         {label}
     </div>
+);
+
+const FilterChip: React.FC<{ label: string; active: boolean; onClick: () => void }> = ({ label, active, onClick }) => (
+    <button onClick={onClick} className="whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-bold flex-shrink-0"
+        style={active
+            ? { background: 'linear-gradient(135deg,#8b5cf6,#6d28d9)', color: '#fff' }
+            : { background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', color: 'var(--text-secondary)' }}>
+        {label}
+    </button>
 );

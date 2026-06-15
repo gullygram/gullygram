@@ -55,6 +55,30 @@ public class HuddleController {
         return ResponseEntity.ok(huddleService.markChildPresent(userId, huddleId, childId));
     }
 
+    /** Coach flips a member back to absent (e.g. a no-show after Mark all present). */
+    @PostMapping("/{huddleId}/roster/{childId}/absent")
+    public ResponseEntity<CheckInResponse> markChildAbsent(
+            @AuthenticationPrincipal UUID userId,
+            @PathVariable UUID huddleId,
+            @PathVariable UUID childId) {
+        return ResponseEntity.ok(huddleService.markChildAbsent(userId, huddleId, childId));
+    }
+
+    /** Coach marks the whole batch present in one tap. */
+    @PostMapping("/{huddleId}/roster/present-all")
+    public ResponseEntity<CheckInResponse> markAllPresent(
+            @AuthenticationPrincipal UUID userId,
+            @PathVariable UUID huddleId) {
+        return ResponseEntity.ok(huddleService.markAllPresent(userId, huddleId));
+    }
+
+    /** Coach "Today" hub: every session today across the batches I run. */
+    @GetMapping("/me/today")
+    public ResponseEntity<List<HuddleService.TodaySession>> todaySessions(
+            @AuthenticationPrincipal UUID userId) {
+        return ResponseEntity.ok(huddleService.getTodaySessionsForCoach(userId));
+    }
+
     @GetMapping("/{id}/participants")
     public ResponseEntity<List<HuddleParticipantResponse>> getParticipants(@PathVariable UUID id) {
         return ResponseEntity.ok(huddleService.getParticipants(id));

@@ -529,6 +529,8 @@ public class HuddleService {
                         .alias(p.getUser().getProfile() != null ? p.getUser().getProfile().getAlias() : "Unknown")
                         .realName(p.getUser().getProfile() != null ? p.getUser().getProfile().getRealName() : null)
                         .avatarUrl(p.getUser().getProfile() != null ? p.getUser().getProfile().getAvatarUrlAlias() : null)
+                        .checkedIn(Boolean.TRUE.equals(p.getCheckedIn()))
+                        .managed(p.getUser().isManaged())
                         .build())
                 .collect(java.util.stream.Collectors.toList());
     }
@@ -714,9 +716,21 @@ public class HuddleService {
         User child = userRepository.findById(childUserId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Child not found"));
 
+        HuddleParticipant participant = presentOne(huddle, child);
+
+        long count = huddleParticipantRepository.countByHuddleIdAndCheckedInTrue(huddleId);
+        return com.gullygram.backend.dto.response.CheckInResponse.builder()
+                .arrivalPosition((int) count).totalCheckedIn((int) count)
+                .checkedInAt(participant.getCheckedInAt())
+                .streakDays(child.getStreakCount() != null ? child.getStreakCount() : 0)
+                .build();
+    }
+
+    /** Upsert a present check-in for one member and notify the parent (once). */
+    private HuddleParticipant presentOne(Huddle huddle, User child) {
         LocalDateTime now = LocalDateTime.now(java.time.ZoneOffset.UTC);
         HuddleParticipant participant = huddleParticipantRepository
-                .findByHuddleIdAndUserId(huddleId, childUserId)
+                .findByHuddleIdAndUserId(huddle.getId(), child.getId())
                 .orElseGet(() -> HuddleParticipant.builder()
                         .huddle(huddle).user(child)
                         .status(HuddleParticipant.ParticipantStatus.JOINED)
@@ -729,22 +743,87 @@ public class HuddleService {
         huddleParticipantRepository.save(participant);
 
         if (!already) {
-            try { streakService.tick(childUserId); } catch (Exception ignored) {}
-            try { trackTrialSessionUsage(huddle, childUserId); } catch (Exception ignored) {}
+            try { streakService.tick(child.getId()); } catch (Exception ignored) {}
+            try { trackTrialSessionUsage(huddle, child.getId()); } catch (Exception ignored) {}
             String kid = child.getProfile() != null ? child.getProfile().getRealName() : "Your child";
             nudgeService.notifyMemberOrGuardian(child,
+                    com.gullygram.backend.entity.Notification.NotificationType.CHILD_CHECKED_IN,
                     "✅ Checked in",
                     kid + " checked in to " + huddle.getTitle(),
-                    java.util.Map.of("type", "CHILD_CHECKED_IN", "huddleId", huddleId.toString()));
+                    "huddle", huddle.getId());
         }
+        return participant;
+    }
 
+    /** Coach marks every batch member present in one tap. Returns the new checked-in total. */
+    @Transactional
+    public com.gullygram.backend.dto.response.CheckInResponse markAllPresent(UUID coachUserId, UUID huddleId) {
+        Huddle huddle = huddleRepository.findById(huddleId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Huddle not found"));
+        if (!isHuddleAdmin(huddle, coachUserId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the coach can mark attendance");
+        }
+        if (huddle.getCircle() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Not a batch session");
+        }
+        for (com.gullygram.backend.entity.CircleMember m : circleMemberRepository.findByCircleId(huddle.getCircle().getId())) {
+            if (m.getRole() == com.gullygram.backend.entity.CircleMember.CircleRole.MEMBER && m.getUser() != null) {
+                presentOne(huddle, m.getUser());
+            }
+        }
         long count = huddleParticipantRepository.countByHuddleIdAndCheckedInTrue(huddleId);
         return com.gullygram.backend.dto.response.CheckInResponse.builder()
-                .arrivalPosition((int) count).totalCheckedIn((int) count)
-                .checkedInAt(participant.getCheckedInAt())
-                .streakDays(child.getStreakCount() != null ? child.getStreakCount() : 0)
-                .build();
+                .arrivalPosition((int) count).totalCheckedIn((int) count).build();
     }
+
+    /** Coach flips a member back to absent (e.g. tapped by mistake, or marked-all then a no-show). */
+    @Transactional
+    public com.gullygram.backend.dto.response.CheckInResponse markChildAbsent(
+            UUID coachUserId, UUID huddleId, UUID childUserId) {
+        Huddle huddle = huddleRepository.findById(huddleId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Huddle not found"));
+        if (!isHuddleAdmin(huddle, coachUserId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the coach can mark attendance");
+        }
+        huddleParticipantRepository.findByHuddleIdAndUserId(huddleId, childUserId).ifPresent(p -> {
+            p.setCheckedIn(false);
+            p.setCheckedInAt(null);
+            huddleParticipantRepository.save(p);
+        });
+        long count = huddleParticipantRepository.countByHuddleIdAndCheckedInTrue(huddleId);
+        return com.gullygram.backend.dto.response.CheckInResponse.builder()
+                .totalCheckedIn((int) count).build();
+    }
+
+    /** All of today's OPEN sessions across the batches a coach operates, with live attendance. */
+    @Transactional(readOnly = true)
+    public List<TodaySession> getTodaySessionsForCoach(UUID coachUserId) {
+        User coach = userRepository.findById(coachUserId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+        List<UUID> circleIds = circleMemberRepository.findByUser(coach).stream()
+                .filter(m -> m.getRole() == com.gullygram.backend.entity.CircleMember.CircleRole.OWNER
+                        || m.getRole() == com.gullygram.backend.entity.CircleMember.CircleRole.ADMIN)
+                .map(m -> m.getCircle().getId())
+                .collect(java.util.stream.Collectors.toList());
+        if (circleIds.isEmpty()) return java.util.List.of();
+
+        LocalDateTime from = java.time.LocalDate.now().atStartOfDay();
+        LocalDateTime to = from.plusDays(1);
+        List<TodaySession> out = new java.util.ArrayList<>();
+        for (Huddle h : huddleRepository.findByCirclesAndStartBetween(circleIds, from, to)) {
+            long present = huddleParticipantRepository.countByHuddleIdAndCheckedInTrue(h.getId());
+            long total = circleMemberRepository.findByCircleId(h.getCircle().getId()).stream()
+                    .filter(m -> m.getRole() == com.gullygram.backend.entity.CircleMember.CircleRole.MEMBER)
+                    .count();
+            out.add(new TodaySession(h.getId(), h.getTitle(),
+                    h.getCircle().getId(), h.getCircle().getName(),
+                    h.getStartTime(), (int) present, (int) total));
+        }
+        return out;
+    }
+
+    public record TodaySession(UUID huddleId, String title, UUID circleId, String batchName,
+                               LocalDateTime startTime, int present, int total) {}
 
     public com.gullygram.backend.dto.response.QRResponse getCheckinStatus(UUID huddleId, UUID userId) {
         Huddle huddle = huddleRepository.findById(huddleId)

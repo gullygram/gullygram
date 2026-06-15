@@ -53,11 +53,11 @@ public class CircleSubscriptionScheduler {
         for (CircleMember m : lapsed) {
             m.setSubscriptionStatus(SubscriptionStatus.EXPIRED);
             nudgeService.notifyMemberOrGuardian(m.getUser(),
+                    com.gullygram.backend.entity.Notification.NotificationType.MEMBERSHIP,
                     "Membership expired",
                     "Your " + m.getCircle().getName() + " membership ended. Renew ₹"
                             + m.getCircle().getPricePerMonth().intValue() + " to keep your spot.",
-                    Map.of("type", "CIRCLE_SUBSCRIPTION_EXPIRED",
-                            "circleId", m.getCircle().getId().toString()));
+                    "circle", m.getCircle().getId());
         }
         circleMemberRepository.saveAll(lapsed);
     }
@@ -73,11 +73,11 @@ public class CircleSubscriptionScheduler {
         log.info("CircleSubscriptionScheduler: {} membership(s) up for renewal reminder", expiringSoon.size());
         for (CircleMember m : expiringSoon) {
             nudgeService.notifyMemberOrGuardian(m.getUser(),
+                    com.gullygram.backend.entity.Notification.NotificationType.MEMBERSHIP,
                     "Renew " + m.getCircle().getName() + "?",
                     "Your membership ends soon. Renew ₹"
                             + m.getCircle().getPricePerMonth().intValue() + " to stay in.",
-                    Map.of("type", "CIRCLE_SUBSCRIPTION_RENEWAL",
-                            "circleId", m.getCircle().getId().toString()));
+                    "circle", m.getCircle().getId());
         }
     }
 }

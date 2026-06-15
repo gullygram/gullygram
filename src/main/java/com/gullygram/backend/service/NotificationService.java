@@ -32,6 +32,29 @@ public class NotificationService {
     /**
      * Create a new notification
      */
+    /**
+     * Persist an in-app notification only (the Alerts bell), WITHOUT sending a
+     * push. Used by {@link NudgeService} which sends its own richly-titled push
+     * separately — this avoids a duplicate generic "GullyGram" push.
+     */
+    @Transactional(Transactional.TxType.REQUIRES_NEW)
+    public void createInApp(
+            UUID userId,
+            Notification.NotificationType type,
+            UUID actorId,
+            String entityType,
+            UUID entityId,
+            String message
+    ) {
+        User user = userRepository.findById(userId).orElse(null);
+        if (user == null) return;
+        User actor = actorId != null ? userRepository.findById(actorId).orElse(null) : null;
+        notificationRepository.save(Notification.builder()
+                .user(user).type(type).actor(actor)
+                .entityType(entityType).entityId(entityId)
+                .message(message).isRead(false).build());
+    }
+
     @Transactional
     public void createNotification(
             UUID userId,

@@ -64,6 +64,11 @@ public class Notification {
         /** Sent to the huddle creator/host ~2h before start. The frontend opens
          *  a modal with a pre-filled WhatsApp share so the owner can forward
          *  the reminder to their WhatsApp group. */
-        HUDDLE_REMINDER_OWNER
+        HUDDLE_REMINDER_OWNER,
+        /** Parent-facing nudges for a managed kid (kids have no app). */
+        CHILD_CHECKED_IN,
+        SKILL_LEVEL_UP,
+        SESSION_REMINDER,
+        MEMBERSHIP
     }
 }

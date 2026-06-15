@@ -64,9 +64,14 @@ public class User {
     @com.fasterxml.jackson.annotation.JsonIgnore
     private User managedBy;
 
-    /** True for a managed child profile (kid; no login). */
+    /** True once a parent has linked this kid (has a guardian). */
     public boolean isManaged() {
         return managedBy != null;
+    }
+
+    /** True for a credential-less managed kid profile, whether or not a parent has linked yet. */
+    public boolean isManagedKid() {
+        return email == null && phone == null && passwordHash == null;
     }
 
     @Column(name = "marketing_category", length = 50)

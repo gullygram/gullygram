@@ -54,8 +54,9 @@ public class SessionReminderScheduler {
                         ? (member.getProfile() != null ? member.getProfile().getRealName() : "Your child")
                             + " has " + h.getTitle() + " tomorrow at " + time
                         : h.getTitle() + " is tomorrow at " + time;
-                nudgeService.notifyMemberOrGuardian(member, "Session tomorrow", body,
-                        Map.of("type", "SESSION_REMINDER", "huddleId", h.getId().toString()));
+                nudgeService.notifyMemberOrGuardian(member,
+                        com.gullygram.backend.entity.Notification.NotificationType.SESSION_REMINDER,
+                        "Session tomorrow", body, "huddle", h.getId());
                 sent++;
             }
         }
