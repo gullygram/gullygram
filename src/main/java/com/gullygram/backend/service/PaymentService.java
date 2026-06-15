@@ -137,16 +137,29 @@ public class PaymentService {
         }
     }
 
-    /** Plan format for circle subscriptions: CIRCLE_&lt;circleId&gt;_MONTHLY. */
+    /**
+     * Plan formats:
+     *   CIRCLE_&lt;circleId&gt;_MONTHLY                       — activate the payer's membership
+     *   CIRCLE_&lt;circleId&gt;_CHILD_&lt;childId&gt;_MONTHLY   — parent pays; activate the child's membership
+     */
     private void activateCircleIfApplicable(Payment payment) {
         String plan = payment.getPlan();
         if (plan == null || !plan.startsWith("CIRCLE_") || !plan.endsWith("_MONTHLY")) {
             return;
         }
-        String circleIdStr = plan.substring("CIRCLE_".length(), plan.length() - "_MONTHLY".length());
+        String middle = plan.substring("CIRCLE_".length(), plan.length() - "_MONTHLY".length());
         try {
-            java.util.UUID circleId = java.util.UUID.fromString(circleIdStr);
-            circleService.activateCircleSubscription(circleId, payment.getUser().getId());
+            java.util.UUID circleId;
+            java.util.UUID memberId;
+            int childIdx = middle.indexOf("_CHILD_");
+            if (childIdx >= 0) {
+                circleId = java.util.UUID.fromString(middle.substring(0, childIdx));
+                memberId = java.util.UUID.fromString(middle.substring(childIdx + "_CHILD_".length()));
+            } else {
+                circleId = java.util.UUID.fromString(middle);
+                memberId = payment.getUser().getId();
+            }
+            circleService.activateCircleSubscription(circleId, memberId);
         } catch (Exception e) {
             log.error("PAYMENT RECONCILE NEEDED — payment {} verified but circle activation failed (plan={}): {}",
                     payment.getId(), plan, e.getMessage());

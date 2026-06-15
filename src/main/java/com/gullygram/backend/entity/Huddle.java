@@ -118,6 +118,12 @@ public class Huddle {
     @com.fasterxml.jackson.annotation.JsonIgnore
     private Route route;
 
+    /** Optional facility (court/pool) this session is held at — reserves the slot. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "facility_id")
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private Facility facility;
+
     @Column(name = "qr_token", length = 64)
     private String qrToken;
 

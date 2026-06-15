@@ -33,6 +33,7 @@ class SkillServiceTest {
     @Mock private CircleRepository circleRepository;
     @Mock private CircleMemberRepository circleMemberRepository;
     @Mock private UserRepository userRepository;
+    @Mock private NudgeService nudgeService;
 
     @InjectMocks private SkillService skillService;
 

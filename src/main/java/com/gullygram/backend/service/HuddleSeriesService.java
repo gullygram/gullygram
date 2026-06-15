@@ -44,6 +44,8 @@ public class HuddleSeriesService {
     private final CircleMemberRepository circleMemberRepository;
     private final UserRepository userRepository;
     private final com.gullygram.backend.repository.RouteRepository routeRepository;
+    private final com.gullygram.backend.repository.FacilityRepository facilityRepository;
+    private final FacilityService facilityService;
 
     @Transactional
     public SeriesResult createSeries(UUID userId, CreateSeriesRequest req) {
@@ -74,11 +76,18 @@ public class HuddleSeriesService {
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Route not found"));
         }
 
+        com.gullygram.backend.entity.Facility facility = null;
+        if (req.getFacilityId() != null) {
+            facility = facilityRepository.findById(req.getFacilityId())
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Facility not found"));
+        }
+
         HuddleSeries series = HuddleSeries.builder()
                 .circle(circle)
                 .creator(creator)
                 .host(host)
                 .route(route)
+                .facility(facility)
                 .title(req.getTitle())
                 .description(req.getDescription())
                 .lat(req.getLat())
@@ -142,11 +151,19 @@ public class HuddleSeriesService {
             LocalDateTime dayEnd = date.plusDays(1).atStartOfDay();
             if (huddleRepository.existsBySeriesIdAndStartTimeBetween(series.getId(), dayStart, dayEnd)) continue;
 
+            LocalDateTime end = start.plusMinutes(series.getDurationMinutes());
+            // If a facility is attached, skip any date whose slot is already taken.
+            if (series.getFacility() != null
+                    && !facilityService.isSlotFree(series.getFacility().getId(), start, end)) {
+                continue;
+            }
+
             Huddle huddle = Huddle.builder()
                     .creator(series.getCreator())
                     .circle(series.getCircle())
                     .host(series.getHost())
                     .route(series.getRoute())
+                    .facility(series.getFacility())
                     .seriesId(series.getId())
                     .title(series.getTitle())
                     .description(series.getDescription())
@@ -161,7 +178,10 @@ public class HuddleSeriesService {
                     .entryFee(series.getEntryFee())
                     .status(Huddle.HuddleStatus.OPEN)
                     .build();
-            huddleRepository.save(huddle);
+            huddle = huddleRepository.save(huddle);
+            if (series.getFacility() != null) {
+                facilityService.reserveForHuddle(series.getFacility(), huddle);
+            }
             created++;
         }
         if (created > 0) {

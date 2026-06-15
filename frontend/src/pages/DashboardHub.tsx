@@ -119,7 +119,20 @@ export const DashboardHub: React.FC = () => {
                             }}
                         >
                             <Crown size={20} style={{ color: 'var(--accent)' }} />
-                            For Coaches · My Academy
+                            For Coaches
+                        </button>
+
+                        <button
+                            onClick={() => navigate('/my-kids')}
+                            className="w-full flex items-center justify-center gap-2 py-4 rounded-xl font-bold transition-all active:scale-[0.98]"
+                            style={{
+                                backgroundColor: 'var(--bg-card)',
+                                color: 'var(--text-primary)',
+                                border: '1px solid var(--border-accent)',
+                            }}
+                        >
+                            <Users size={20} style={{ color: 'var(--accent)' }} />
+                            For Parents · My Kids
                         </button>
 
                         <button

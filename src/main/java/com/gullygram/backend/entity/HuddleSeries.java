@@ -48,6 +48,12 @@ public class HuddleSeries {
     @com.fasterxml.jackson.annotation.JsonIgnore
     private Route route;
 
+    /** Optional facility — each generated session reserves the slot on it. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "facility_id")
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private Facility facility;
+
     @Column(nullable = false, length = 100)
     private String title;
 

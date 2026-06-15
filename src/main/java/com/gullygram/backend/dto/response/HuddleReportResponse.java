@@ -48,6 +48,9 @@ public class HuddleReportResponse {
     public static class Attendee {
         private UUID userId;
         private String alias;
+        /** Real name — shown for managed kids (whose alias is auto-generated). */
+        private String realName;
+        private boolean managed;
         private String avatarUrl;
         private LocalDateTime checkedInAt;
         private Integer arrivalPosition;
