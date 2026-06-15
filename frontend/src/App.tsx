@@ -37,6 +37,8 @@ const AcademyRegister = React.lazy(() => import('@/pages/AcademyRegister').then(
 const AcademyDashboard = React.lazy(() => import('@/pages/AcademyDashboard').then(module => ({ default: module.AcademyDashboard })));
 const StudentSkills = React.lazy(() => import('@/pages/StudentSkills').then(module => ({ default: module.StudentSkills })));
 const MyKids = React.lazy(() => import('@/pages/MyKids').then(module => ({ default: module.MyKids })));
+const MyKidDetail = React.lazy(() => import('@/pages/MyKidDetail').then(module => ({ default: module.MyKidDetail })));
+const CoachToday = React.lazy(() => import('@/pages/CoachToday').then(module => ({ default: module.CoachToday })));
 const ReputationProfile = React.lazy(() => import('@/pages/ReputationProfile').then(module => ({ default: module.ReputationProfile })));
 const DiscoverCircles = React.lazy(() => import('@/pages/DiscoverCircles').then(module => ({ default: module.DiscoverCircles })));
 const HuddleDetail = React.lazy(() => import('@/pages/HuddleDetail').then(module => ({ default: module.HuddleDetail })));
@@ -292,6 +294,8 @@ const AppRoutes: React.FC = () => {
                     <Route path="/academy/:id" element={<ProtectedRoute><AcademyDashboard /></ProtectedRoute>} />
                     <Route path="/academy/:id/skills/:circleId/:studentId" element={<ProtectedRoute><StudentSkills /></ProtectedRoute>} />
                     <Route path="/my-kids" element={<ProtectedRoute><MyKids /></ProtectedRoute>} />
+                    <Route path="/my-kids/:childId" element={<ProtectedRoute><MyKidDetail /></ProtectedRoute>} />
+                    <Route path="/coach/today" element={<ProtectedRoute><CoachToday /></ProtectedRoute>} />
                     <Route
                         path="/circles/create"
                         element={

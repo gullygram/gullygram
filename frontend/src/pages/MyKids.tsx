@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Flame, Link2, Baby } from 'lucide-react';
+import { ArrowLeft, Flame, Link2, Baby, ChevronRight, CalendarClock } from 'lucide-react';
 import { guardianService } from '@/services/guardianService';
 import { useToastStore } from '@/store/toastStore';
+import { formatNextSession } from '@/utils/time';
 
 const feeColor = (s?: string) => {
     switch (s) {
@@ -62,7 +63,14 @@ export const MyKids: React.FC = () => {
                     </div>
                 </div>
 
-                {isLoading && <p style={{ color: 'var(--text-muted)' }}>Loading…</p>}
+                {isLoading && (
+                    <div className="space-y-3">
+                        {[0, 1].map((i) => (
+                            <div key={i} className="rounded-2xl p-4 animate-pulse"
+                                style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', height: 96 }} />
+                        ))}
+                    </div>
+                )}
                 {!isLoading && kids.length === 0 && (
                     <div className="rounded-2xl p-8 text-center text-sm"
                         style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', color: 'var(--text-muted)' }}>
@@ -72,7 +80,8 @@ export const MyKids: React.FC = () => {
 
                 <div className="space-y-3">
                     {kids.map((k) => (
-                        <div key={k.childId} className="rounded-2xl p-4"
+                        <button key={k.childId} onClick={() => navigate(`/my-kids/${k.childId}`)}
+                            className="w-full text-left rounded-2xl p-4 transition-all active:scale-[0.99]"
                             style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)' }}>
                             <div className="flex items-center gap-3 mb-2">
                                 <div className="w-10 h-10 rounded-xl grid place-items-center font-black text-white"
@@ -87,6 +96,7 @@ export const MyKids: React.FC = () => {
                                         <Flame size={14} fill="currentColor" /> {k.streak}
                                     </div>
                                 )}
+                                <ChevronRight size={18} style={{ color: 'var(--text-muted)' }} />
                             </div>
                             <div className="space-y-1.5">
                                 {k.batches.length === 0 && <div className="text-xs" style={{ color: 'var(--text-muted)' }}>Not in any batch yet.</div>}
@@ -100,7 +110,14 @@ export const MyKids: React.FC = () => {
                                     </div>
                                 ))}
                             </div>
-                        </div>
+                            {k.nextSessionTime && (
+                                <div className="flex items-center gap-1.5 mt-2.5 pt-2.5 text-xs font-semibold"
+                                    style={{ borderTop: '1px solid var(--border-subtle)', color: 'var(--accent)' }}>
+                                    <CalendarClock size={13} />
+                                    Next: {k.nextSessionBatch} · {formatNextSession(k.nextSessionTime)}
+                                </div>
+                            )}
+                        </button>
                     ))}
                 </div>
             </div>

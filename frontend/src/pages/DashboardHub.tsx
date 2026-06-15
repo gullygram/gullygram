@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Search, TrendingUp, Globe, Lock, Users, Crown, Flame } from 'lucide-react';
+import { Plus, Search, TrendingUp, Globe, Lock, Users, Crown, Flame, CalendarDays } from 'lucide-react';
 import { circleService } from '@/services/circleService';
 import { profileService } from '@/services/profileService';
 import { useThemeStore } from '@/store/themeStore';
@@ -107,6 +107,19 @@ export const DashboardHub: React.FC = () => {
                         >
                             <Plus size={20} />
                             Create New Circle
+                        </button>
+
+                        <button
+                            onClick={() => navigate('/coach/today')}
+                            className="w-full flex items-center justify-center gap-2 py-4 rounded-xl font-bold transition-all active:scale-[0.98]"
+                            style={{
+                                backgroundColor: 'var(--bg-card)',
+                                color: 'var(--text-primary)',
+                                border: '1px solid var(--border-accent)',
+                            }}
+                        >
+                            <CalendarDays size={20} style={{ color: 'var(--accent)' }} />
+                            Today's Classes
                         </button>
 
                         <button

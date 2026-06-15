@@ -20,6 +20,24 @@ export const fmtTimeIST = (iso?: string): string => {
     }
 };
 
+/** "Today · 6:00 AM" / "Tomorrow · 6:00 AM" / "Wed, 17 Jun · 6:00 AM" for an IST start time. */
+export const formatNextSession = (iso?: string | null): string => {
+    if (!iso) return '';
+    try {
+        const d = new Date(iso);
+        const now = new Date();
+        const startOf = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+        const diffDays = Math.round((startOf(d) - startOf(now)) / 86400000);
+        const time = fmtTimeIST(iso);
+        const day = diffDays === 0 ? 'Today'
+            : diffDays === 1 ? 'Tomorrow'
+            : d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+        return `${day} · ${time}`;
+    } catch {
+        return '';
+    }
+};
+
 export const fmtDateIST = (iso?: string, opts?: Intl.DateTimeFormatOptions): string => {
     if (!iso) return '';
     try {

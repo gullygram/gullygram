@@ -1,12 +1,30 @@
 import React, { useEffect, useState } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Plus, Trash2, Waves } from 'lucide-react';
+import { ArrowLeft, Plus, Trash2, Award } from 'lucide-react';
 import { academyService } from '@/services/academyService';
 import type { SkillBar } from '@/types/academy';
 import { useToastStore } from '@/store/toastStore';
 
-const STAGES = ['WATER', 'FLOAT', 'FREE_10M', 'FREE_25M', 'STROKES'];
+// Sport-specific stage ladders — the coach picks a chip or types a custom stage.
+const STAGE_PRESETS: Record<string, string[]> = {
+    swimming: ['Water Intro', 'Floating', 'Freestyle - Level 1', 'Freestyle - Level 2', 'Freestyle - Level 3', 'All Strokes'],
+    skating: ['Inline - Beginner', 'Inline - Intermediate', 'Inline - Advanced', 'Speed', 'Artistic'],
+    badminton: ['Singles - Level 1', 'Singles - Level 2', 'Singles - Level 3', 'Doubles', 'Competitive'],
+    karate: ['White Belt', 'Yellow Belt', 'Orange Belt', 'Green Belt', 'Blue Belt', 'Brown Belt', 'Black Belt'],
+    'table tennis': ['Rally - Level 1', 'Rally - Level 2', 'Rally - Level 3', 'Spin Mastery', 'Competitive'],
+    default: ['Beginner', 'Level 1', 'Level 2', 'Level 3', 'Advanced'],
+};
+
+function detectSport(name?: string): string {
+    const n = (name || '').toLowerCase();
+    if (n.includes('swim')) return 'swimming';
+    if (n.includes('skat')) return 'skating';
+    if (n.includes('badmin')) return 'badminton';
+    if (n.includes('karate') || n.includes('martial')) return 'karate';
+    if (n.includes('table tennis') || n.includes('ping') || /\btt\b/.test(n)) return 'table tennis';
+    return 'default';
+}
 
 export const StudentSkills: React.FC = () => {
     const { id = '', circleId = '', studentId = '' } = useParams();
@@ -18,13 +36,22 @@ export const StudentSkills: React.FC = () => {
         queryFn: () => academyService.getSkillProfile(circleId, studentId),
     });
 
+    // Look up this batch's name to choose a sport-appropriate stage ladder.
+    const { data: batches } = useQuery({
+        queryKey: ['academyBatches', id],
+        queryFn: () => academyService.getBatches(id),
+        enabled: !!id,
+    });
+    const batchName = batches?.find((b) => b.id === circleId)?.name;
+    const stages = STAGE_PRESETS[detectSport(batchName)] || STAGE_PRESETS.default;
+
     const [stage, setStage] = useState<string>('');
     const [skills, setSkills] = useState<SkillBar[]>([]);
 
     useEffect(() => {
         if (profile) {
             setStage(profile.currentStage || '');
-            setSkills(profile.skills?.length ? profile.skills : [{ skillName: 'Freestyle', level: 1, progressPct: 0 }]);
+            setSkills(profile.skills?.length ? profile.skills : [{ skillName: '', level: 1, progressPct: 0 }]);
         }
     }, [profile]);
 
@@ -50,17 +77,29 @@ export const StudentSkills: React.FC = () => {
                         <ArrowLeft size={22} style={{ color: 'var(--text-secondary)' }} />
                     </button>
                     <h1 className="text-xl font-black flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
-                        <Waves size={20} style={{ color: '#06b6d4' }} />
+                        <Award size={20} style={{ color: '#06b6d4' }} />
                         {profile?.realName || profile?.alias || 'Student'}
                     </h1>
                 </div>
+                {batchName && (
+                    <div className="text-xs font-semibold mb-4 -mt-2" style={{ color: 'var(--text-muted)' }}>
+                        {batchName}
+                    </div>
+                )}
 
-                {/* Stage ladder */}
+                {/* Stage ladder — sport-aware chips + free-text for any custom stage */}
                 <div className="text-xs font-bold uppercase tracking-wide mb-2" style={{ color: 'var(--text-muted)' }}>
                     Current stage
                 </div>
+                <input
+                    value={stage}
+                    placeholder="e.g. Yellow Belt, Freestyle - Level 2"
+                    onChange={(e) => setStage(e.target.value)}
+                    className="w-full rounded-xl px-3 py-2.5 text-sm font-semibold outline-none mb-2.5"
+                    style={{ background: 'var(--bg-input)', border: '1px solid var(--border-subtle)', color: 'var(--text-primary)' }}
+                />
                 <div className="flex flex-wrap gap-2 mb-6">
-                    {STAGES.map((st) => (
+                    {stages.map((st) => (
                         <button
                             key={st}
                             onClick={() => setStage(st)}
@@ -69,7 +108,7 @@ export const StudentSkills: React.FC = () => {
                                 ? { background: 'linear-gradient(135deg,#8b5cf6,#6d28d9)', color: '#fff' }
                                 : { background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)', color: 'var(--text-secondary)' }}
                         >
-                            {st.replace('_', ' ')}
+                            {st}
                         </button>
                     ))}
                 </div>
@@ -95,7 +134,7 @@ export const StudentSkills: React.FC = () => {
                             <div className="flex items-center gap-2 mb-3">
                                 <input
                                     value={s.skillName}
-                                    placeholder="Skill (e.g. Freestyle)"
+                                    placeholder="Skill name"
                                     onChange={(e) => setSkill(i, { skillName: e.target.value })}
                                     className="flex-1 rounded-lg px-2.5 py-2 text-sm outline-none"
                                     style={{ background: 'var(--bg-input)', border: '1px solid var(--border-subtle)', color: 'var(--text-primary)' }}

@@ -50,4 +50,15 @@ public interface HuddleRepository extends JpaRepository<Huddle, UUID> {
             + "AND h.startTime >= :from AND h.startTime < :to")
     List<Huddle> findCircleHuddlesStartingBetween(@Param("from") LocalDateTime from,
                                                   @Param("to") LocalDateTime to);
+
+    /** The next upcoming OPEN session for a batch — drives "next class" on the parent screens. */
+    @Query("SELECT h FROM Huddle h WHERE h.circle.id = :circleId AND h.status = 'OPEN' "
+            + "AND h.startTime >= :after ORDER BY h.startTime ASC")
+    List<Huddle> findUpcomingForCircle(@Param("circleId") UUID circleId, @Param("after") LocalDateTime after);
+
+    /** Today's OPEN sessions across a set of batches — for the coach "Today" hub. */
+    @Query("SELECT h FROM Huddle h WHERE h.circle.id IN :circleIds AND h.status = 'OPEN' "
+            + "AND h.startTime >= :from AND h.startTime < :to ORDER BY h.startTime ASC")
+    List<Huddle> findByCirclesAndStartBetween(@Param("circleIds") List<UUID> circleIds,
+                                              @Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 }

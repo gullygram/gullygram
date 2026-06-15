@@ -90,9 +90,10 @@ public class SkillService {
         if (newStage != null && !newStage.isBlank() && !newStage.equals(previousStage)) {
             String who = student.getProfile() != null ? student.getProfile().getRealName() : "Your child";
             nudgeService.notifyMemberOrGuardian(student,
+                    com.gullygram.backend.entity.Notification.NotificationType.SKILL_LEVEL_UP,
                     "🏅 Leveled up!",
                     who + " reached " + newStage.replace('_', ' ') + " in " + circle.getName(),
-                    java.util.Map.of("type", "SKILL_LEVEL_UP", "circleId", circleId.toString()));
+                    "circle", circleId);
         }
         return toResponse(profile);
     }
