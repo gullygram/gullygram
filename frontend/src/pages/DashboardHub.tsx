@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Search, TrendingUp, Globe, Lock, Users, Crown, Flame, CalendarDays } from 'lucide-react';
+import { Plus, Search, TrendingUp, Globe, Lock, Users, Crown, Flame, CalendarDays, Building2 } from 'lucide-react';
 import { circleService } from '@/services/circleService';
 import { profileService } from '@/services/profileService';
 import { useThemeStore } from '@/store/themeStore';
@@ -107,6 +107,18 @@ export const DashboardHub: React.FC = () => {
                         >
                             <Plus size={20} />
                             Create New Circle
+                        </button>
+
+                        <button
+                            onClick={() => navigate('/society/new')}
+                            className="w-full flex items-center justify-center gap-2 py-4 rounded-xl font-bold transition-all active:scale-[0.98]"
+                            style={{
+                                background: 'linear-gradient(135deg,#63c2ff,#2da8ff)',
+                                color: '#04111f',
+                            }}
+                        >
+                            <Building2 size={20} />
+                            Add your society
                         </button>
 
                         <button

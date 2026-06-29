@@ -58,6 +58,7 @@ public class AcademyService {
     private final StudentSkillProfileRepository skillProfileRepository;
     private final UserRepository userRepository;
     private final CircleService circleService;
+    private final AuditService auditService;
 
     // ── Registration ──────────────────────────────────────────────────────
 
@@ -165,7 +166,22 @@ public class AcademyService {
         Academy academy = loadAcademy(academyId);
         staffRepository.save(AcademyStaff.builder()
                 .academy(academy).user(coach).role(role).build());
+        auditService.log(academyId, caller.getId(), "COACH_ADD", "coach", coach.getId(), "Added coach " + req.getEmail());
         return toCoach(coach, role);
+    }
+
+    /** Owner/manager removes a coach from the academy. The owner cannot be removed. */
+    @Transactional
+    public void removeCoach(User caller, UUID academyId, UUID coachUserId) {
+        Academy academy = loadAcademy(academyId);
+        requireManager(academyId, caller);
+        AcademyStaff staff = staffRepository.findByAcademyIdAndUserId(academyId, coachUserId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Not on the roster"));
+        if (staff.getRole() == AcademyStaff.StaffRole.OWNER) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The owner cannot be removed");
+        }
+        staffRepository.delete(staff);
+        auditService.log(academyId, caller.getId(), "COACH_REMOVE", "coach", coachUserId, "Removed a coach");
     }
 
     @Transactional(readOnly = true)

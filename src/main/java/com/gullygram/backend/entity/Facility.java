@@ -53,6 +53,16 @@ public class Facility {
     @com.fasterxml.jackson.annotation.JsonIgnore
     private User createdBy;
 
+    @Column(name = "under_maintenance", nullable = false)
+    @Builder.Default
+    private boolean underMaintenance = false;
+
+    @Column(name = "maintenance_note", length = 300)
+    private String maintenanceNote;
+
+    @Column(name = "maintenance_until")
+    private LocalDateTime maintenanceUntil;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;

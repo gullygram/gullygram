@@ -34,6 +34,7 @@ class SkillServiceTest {
     @Mock private CircleMemberRepository circleMemberRepository;
     @Mock private UserRepository userRepository;
     @Mock private NudgeService nudgeService;
+    @Mock private com.gullygram.backend.repository.StudentSkillHistoryRepository skillHistoryRepository;
 
     @InjectMocks private SkillService skillService;
 

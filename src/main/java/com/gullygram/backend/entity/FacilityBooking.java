@@ -47,6 +47,14 @@ public class FacilityBooking {
     @Builder.Default
     private Status status = Status.BOOKED;
 
+    /** BOOKING = a real reservation; BLOCK = admin block for offline/walk-in/maintenance. */
+    @Column(nullable = false, length = 16)
+    @Builder.Default
+    private String kind = "BOOKING";
+
+    @Column(length = 300)
+    private String note;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;

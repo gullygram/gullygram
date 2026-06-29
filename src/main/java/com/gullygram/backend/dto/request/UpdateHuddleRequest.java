@@ -38,4 +38,7 @@ public class UpdateHuddleRequest {
     private String photoUrl;
     private String externalLink;
     private BigDecimal entryFee;
+
+    /** Venue to reserve at the new time. Null keeps the current one; the court is re-checked + moved. */
+    private java.util.UUID facilityId;
 }

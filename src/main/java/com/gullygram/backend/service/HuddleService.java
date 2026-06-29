@@ -55,6 +55,8 @@ public class HuddleService {
     private final NudgeService nudgeService;
     private final com.gullygram.backend.repository.FacilityRepository facilityRepository;
     private final FacilityService facilityService;
+    private final com.gullygram.backend.repository.AcademyStaffRepository academyStaffRepository;
+    private final AuditService auditService;
 
     @Transactional
     public HuddleResponse createHuddle(UUID userId, CreateHuddleRequest request) {
@@ -261,19 +263,34 @@ public class HuddleService {
 
         huddle = huddleRepository.save(huddle);
 
-        if (timeOrLocationChanged) {
-            List<HuddleParticipant> participants = huddleParticipantRepository.findByHuddleId(huddleId);
-            for (HuddleParticipant hp : participants) {
-                if (!hp.getUser().getId().equals(userId) && hp.getStatus() == HuddleParticipant.ParticipantStatus.JOINED) {
-                    notificationService.createNotification(
-                            hp.getUser().getId(),
-                            Notification.NotificationType.HUDDLE_UPDATE,
-                            userId,
-                            "Huddle",
-                            huddle.getId(),
-                            "Huddle '" + huddle.getTitle() + "' was updated (Time/Location changed)"
-                    );
+        // Keep the venue reservation in sync with the new time/facility (DEF-02/05):
+        // release the old slot, re-check and reserve the new one (409 rolls the whole edit back).
+        java.util.UUID currentFacilityId = huddle.getFacility() != null ? huddle.getFacility().getId() : null;
+        java.util.UUID targetFacilityId = request.getFacilityId() != null ? request.getFacilityId() : currentFacilityId;
+        if (timeOrLocationChanged || !java.util.Objects.equals(targetFacilityId, currentFacilityId)) {
+            facilityService.releaseHuddleBooking(huddleId);
+            if (targetFacilityId != null) {
+                com.gullygram.backend.entity.Facility fac = facilityRepository.findById(targetFacilityId)
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Facility not found"));
+                if (!facilityService.reserveForHuddle(fac, huddle)) {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT, "That venue is already booked for the new time");
                 }
+                huddle.setFacility(fac);
+            } else {
+                huddle.setFacility(null);
+            }
+            huddle = huddleRepository.save(huddle);
+        }
+
+        if (timeOrLocationChanged) {
+            auditService.log(academyIdOf(huddle), userId, "CLASS_RESCHEDULE", "huddle", huddleId, "Rescheduled “" + huddle.getTitle() + "”");
+            for (HuddleParticipant hp : huddleParticipantRepository.findByHuddleId(huddleId)) {
+                if (hp.getUser().getId().equals(userId) || hp.getStatus() != HuddleParticipant.ParticipantStatus.JOINED) continue;
+                nudgeService.notifyMemberOrGuardian(hp.getUser(),
+                        Notification.NotificationType.HUDDLE_UPDATE,
+                        "🔄 Class rescheduled",
+                        "“" + huddle.getTitle() + "” has a new time.",
+                        "huddle", huddle.getId());
             }
         }
 
@@ -452,6 +469,21 @@ public class HuddleService {
 
         huddle.setStatus(Huddle.HuddleStatus.CANCELLED);
         huddleRepository.save(huddle);
+
+        // Free the court so the slot is bookable again.
+        try { facilityService.releaseHuddleBooking(huddleId); } catch (Exception e) { log.warn("Facility release on cancel failed: {}", e.getMessage()); }
+        auditService.log(academyIdOf(huddle), userId, "CLASS_CANCEL", "huddle", huddleId, "Cancelled “" + huddle.getTitle() + "”");
+
+        // Tell everyone enrolled (managed kids → their parent).
+        for (HuddleParticipant hp : huddleParticipantRepository.findByHuddleId(huddleId)) {
+            if (hp.getStatus() != HuddleParticipant.ParticipantStatus.JOINED) continue;
+            if (hp.getUser().getId().equals(userId)) continue;
+            nudgeService.notifyMemberOrGuardian(hp.getUser(),
+                    com.gullygram.backend.entity.Notification.NotificationType.HUDDLE_UPDATE,
+                    "❌ Class cancelled",
+                    "“" + huddle.getTitle() + "” has been cancelled.",
+                    "huddle", huddleId);
+        }
         log.info("Huddle {} cancelled by creator {}", huddleId, userId);
     }
 
@@ -869,13 +901,25 @@ public class HuddleService {
         circleMemberRepository.save(member);
     }
 
+    private UUID academyIdOf(Huddle huddle) {
+        return huddle.getCircle() != null && huddle.getCircle().getAcademy() != null
+                ? huddle.getCircle().getAcademy().getId() : null;
+    }
+
     private boolean isHuddleAdmin(Huddle huddle, UUID userId) {
         if (huddle.getCreator().getId().equals(userId)) return true;
         if (huddle.getHost() != null && huddle.getHost().getId().equals(userId)) return true;
         if (huddle.getCircle() == null) return false;
-        return circleMemberRepository.findByCircleId(huddle.getCircle().getId()).stream()
-                .anyMatch(m -> m.getUser().getId().equals(userId)
-                        && isOperatorRole(m.getRole()));
+        boolean circleOperator = circleMemberRepository.findByCircleId(huddle.getCircle().getId()).stream()
+                .anyMatch(m -> m.getUser().getId().equals(userId) && isOperatorRole(m.getRole()));
+        if (circleOperator) return true;
+        // Any coach/manager of the batch's academy can run its sessions (backup/substitute coach).
+        if (huddle.getCircle().getAcademy() != null) {
+            return academyStaffRepository
+                    .findByAcademyIdAndUserId(huddle.getCircle().getAcademy().getId(), userId)
+                    .isPresent();
+        }
+        return false;
     }
 
     /**

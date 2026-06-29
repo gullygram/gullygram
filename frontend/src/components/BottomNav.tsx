@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { Home, Search, PlusSquare, Bell, User } from 'lucide-react';
 import clsx from 'clsx';
 import notificationService from '../services/notificationService';
+import { societyService } from '@/services/societyService';
 import { useAuthStore } from '@/store/authStore';
 import { useHuddleModalStore } from '@/store/huddleModalStore';
 
@@ -20,6 +22,15 @@ export const BottomNav: React.FC = () => {
 
     const { isAuthenticated } = useAuthStore();
     const openHuddleModal = useHuddleModalStore((state) => state.openModal);
+
+    // Home = your society (residents); falls back to the feed for everyone else.
+    const { data: societies } = useQuery({
+        queryKey: ['mySocieties'],
+        queryFn: () => societyService.mine(),
+        enabled: isAuthenticated,
+        staleTime: 5 * 60 * 1000,
+    });
+    const homePath = societies && societies.length > 0 ? `/my-society/${societies[0].id}` : '/feed';
 
     useEffect(() => {
         if (!isAuthenticated) return;
@@ -66,7 +77,7 @@ export const BottomNav: React.FC = () => {
     };
 
     const navItems: NavItem[] = [
-        { path: '/feed', icon: Home, label: 'Home' },
+        { path: homePath, icon: Home, label: 'Home' },
         { path: '/search', icon: Search, label: 'Explore' },
         { path: '/create-post', icon: PlusSquare, label: 'Create' },
         { path: '/notifications', icon: Bell, label: 'Alerts', badge: unreadCount },
@@ -81,8 +92,9 @@ export const BottomNav: React.FC = () => {
             <div className="max-w-2xl mx-auto flex items-center justify-around py-2">
                 {navItems.map((item) => {
                     const Icon = item.icon;
-                    const isActive = item.path === '/feed'
-                        ? location.pathname === '/feed' || location.pathname === '/huddles'
+                    const isHome = item.label === 'Home';
+                    const isActive = isHome
+                        ? location.pathname === '/feed' || location.pathname === '/huddles' || location.pathname.startsWith('/my-society')
                         : location.pathname === item.path;
 
                     return (

@@ -1,7 +1,7 @@
 import React, { Suspense, useEffect } from 'react';
 import { api } from '@/services/api';
 import { BrowserRouter, Routes, Route, Navigate, useNavigate, useParams } from 'react-router-dom';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
 import { useAuthStore } from '@/store/authStore';
 import { useThemeStore } from '@/store/themeStore';
@@ -39,6 +39,8 @@ const StudentSkills = React.lazy(() => import('@/pages/StudentSkills').then(modu
 const MyKids = React.lazy(() => import('@/pages/MyKids').then(module => ({ default: module.MyKids })));
 const MyKidDetail = React.lazy(() => import('@/pages/MyKidDetail').then(module => ({ default: module.MyKidDetail })));
 const CoachToday = React.lazy(() => import('@/pages/CoachToday').then(module => ({ default: module.CoachToday })));
+const MySociety = React.lazy(() => import('@/pages/MySociety').then(module => ({ default: module.MySociety })));
+const CreateSociety = React.lazy(() => import('@/pages/CreateSociety').then(module => ({ default: module.CreateSociety })));
 const ReputationProfile = React.lazy(() => import('@/pages/ReputationProfile').then(module => ({ default: module.ReputationProfile })));
 const DiscoverCircles = React.lazy(() => import('@/pages/DiscoverCircles').then(module => ({ default: module.DiscoverCircles })));
 const HuddleDetail = React.lazy(() => import('@/pages/HuddleDetail').then(module => ({ default: module.HuddleDetail })));
@@ -75,6 +77,19 @@ const PostAuthRedirect: React.FC<{ fallback: string }> = ({ fallback }) => {
 
 const HuddleShortLink = () => { const { id } = useParams(); return <Navigate to={`/huddles/${id}`} replace />; };
 const CircleShortLink = () => { const { id } = useParams(); return <Navigate to={`/circles/${id}`} replace />; };
+
+// Authenticated landing: a resident of a society lands on their "My Society" home;
+// everyone else falls back to the feed.
+const AuthedHome: React.FC = () => {
+    const { data, isLoading, isError } = useQuery({
+        queryKey: ['mySocieties'],
+        queryFn: () => import('@/services/societyService').then(m => m.societyService.mine()),
+        staleTime: 5 * 60 * 1000,
+    });
+    if (isLoading) return null;
+    if (!isError && data && data.length > 0) return <Navigate to={`/my-society/${data[0].id}`} replace />;
+    return <Navigate to="/feed" replace />;
+};
 
 const AppRoutes: React.FC = () => {
     const { isAuthenticated, _hasHydrated, isNewUser } = useAuthStore();
@@ -158,7 +173,7 @@ const AppRoutes: React.FC = () => {
                 {/* Public Routes */}
                 <Route
                     path="/"
-                    element={isAuthenticated ? <Navigate to="/feed" replace /> : <Landing />}
+                    element={isAuthenticated ? <AuthedHome /> : <Landing />}
                 />
                 <Route
                     path="/signup"
@@ -215,6 +230,14 @@ const AppRoutes: React.FC = () => {
                     element={
                         <ProtectedRoute>
                             <RadiusSelection />
+                        </ProtectedRoute>
+                    }
+                />
+                <Route
+                    path="/society/new"
+                    element={
+                        <ProtectedRoute>
+                            <CreateSociety />
                         </ProtectedRoute>
                     }
                 />
@@ -296,6 +319,7 @@ const AppRoutes: React.FC = () => {
                     <Route path="/my-kids" element={<ProtectedRoute><MyKids /></ProtectedRoute>} />
                     <Route path="/my-kids/:childId" element={<ProtectedRoute><MyKidDetail /></ProtectedRoute>} />
                     <Route path="/coach/today" element={<ProtectedRoute><CoachToday /></ProtectedRoute>} />
+                    <Route path="/my-society/:id" element={<ProtectedRoute><MySociety /></ProtectedRoute>} />
                     <Route
                         path="/circles/create"
                         element={

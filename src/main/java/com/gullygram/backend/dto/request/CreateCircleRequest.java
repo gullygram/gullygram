@@ -44,4 +44,7 @@ public class CreateCircleRequest {
 
     /** Optional program grouping within the academy. */
     private UUID programId;
+
+    /** Who the batch is for: KIDS | ADULTS | ALL. Defaults to KIDS. */
+    private String audience;
 }
