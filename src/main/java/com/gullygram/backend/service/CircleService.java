@@ -105,6 +105,7 @@ public class CircleService {
                 .createdBy(user)
                 .academy(academy)
                 .program(program)
+                .audience(normalizeAudience(request.getAudience()))
                 .build();
 
         circle = circleRepository.save(circle);
@@ -120,6 +121,13 @@ public class CircleService {
         circleMemberRepository.save(member);
 
         return mapToResponse(circle, user);
+    }
+
+    /** KIDS | ADULTS | ALL — defaults to KIDS for a batch with no audience set. */
+    private String normalizeAudience(String audience) {
+        if (audience == null) return "KIDS";
+        String a = audience.trim().toUpperCase();
+        return (a.equals("KIDS") || a.equals("ADULTS") || a.equals("ALL")) ? a : "KIDS";
     }
 
     /** First non-blank of the given values, or null. Used for academy bank inheritance. */

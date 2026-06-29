@@ -50,4 +50,46 @@ public class FacilityController {
         facilityService.cancelBooking(currentUser.getCurrentUserEntity(), bookingId);
         return ResponseEntity.ok().build();
     }
+
+    /** Operator blocks a slot for an offline/walk-in booking (online↔offline single source of truth). */
+    @PostMapping("/api/facilities/{facilityId}/blocks")
+    public ResponseEntity<FacilityService.BookingResponse> block(
+            @PathVariable UUID facilityId, @RequestBody java.util.Map<String, String> body) {
+        return ResponseEntity.ok(facilityService.blockSlot(currentUser.getCurrentUserEntity(), facilityId,
+                java.time.LocalDateTime.parse(body.get("startTime")),
+                java.time.LocalDateTime.parse(body.get("endTime")), body.get("note")));
+    }
+
+    /** Operator toggles/updates the maintenance window (the weekly maintenance update). */
+    @PutMapping("/api/facilities/{facilityId}/maintenance")
+    public ResponseEntity<FacilityService.FacilityResponse> maintenance(
+            @PathVariable UUID facilityId, @RequestBody java.util.Map<String, String> body) {
+        boolean on = Boolean.parseBoolean(body.getOrDefault("underMaintenance", "true"));
+        java.time.LocalDateTime until = body.get("until") != null ? java.time.LocalDateTime.parse(body.get("until")) : null;
+        return ResponseEntity.ok(facilityService.setMaintenance(currentUser.getCurrentUserEntity(), facilityId, on, body.get("note"), until));
+    }
+
+    /** Edit a venue. */
+    @PutMapping("/api/facilities/{facilityId}")
+    public ResponseEntity<FacilityService.FacilityResponse> update(
+            @PathVariable UUID facilityId, @RequestBody CreateFacilityRequest request) {
+        return ResponseEntity.ok(facilityService.updateFacility(currentUser.getCurrentUserEntity(), facilityId, request));
+    }
+
+    /** Delete a venue (refused if it has upcoming bookings). */
+    @DeleteMapping("/api/facilities/{facilityId}")
+    public ResponseEntity<Void> deleteFacility(@PathVariable UUID facilityId) {
+        facilityService.deleteFacility(currentUser.getCurrentUserEntity(), facilityId);
+        return ResponseEntity.noContent().build();
+    }
+
+    /** Resident joins the waitlist for a taken slot. */
+    @PostMapping("/api/facilities/{facilityId}/waitlist")
+    public ResponseEntity<Void> waitlist(
+            @PathVariable UUID facilityId, @RequestBody java.util.Map<String, String> body) {
+        facilityService.joinWaitlist(currentUser.getCurrentUserEntity(), facilityId,
+                java.time.LocalDateTime.parse(body.get("startTime")),
+                java.time.LocalDateTime.parse(body.get("endTime")));
+        return ResponseEntity.noContent().build();
+    }
 }

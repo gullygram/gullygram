@@ -40,6 +40,8 @@ class FacilityServiceTest {
     @Mock private CircleRepository circleRepository;
     @Mock private CircleMemberRepository circleMemberRepository;
     @Mock private HuddleRepository huddleRepository;
+    @Mock private com.gullygram.backend.repository.AcademyRepository academyRepository;
+    @Mock private com.gullygram.backend.repository.UserRepository userRepository;
 
     @InjectMocks private FacilityService facilityService;
 
@@ -88,7 +90,7 @@ class FacilityServiceTest {
 
     @Test
     void bookSlot_overlap_isRejected() {
-        when(facilityRepository.findById(facilityId)).thenReturn(Optional.of(facility));
+        when(facilityRepository.lockById(facilityId)).thenReturn(Optional.of(facility));
         asMember(CircleMember.CircleRole.MEMBER);
         when(bookingRepository.existsOverlap(eq(facilityId), any(), any())).thenReturn(true);
 
@@ -101,7 +103,7 @@ class FacilityServiceTest {
 
     @Test
     void bookSlot_casual_succeeds_withoutHuddle() {
-        when(facilityRepository.findById(facilityId)).thenReturn(Optional.of(facility));
+        when(facilityRepository.lockById(facilityId)).thenReturn(Optional.of(facility));
         asMember(CircleMember.CircleRole.MEMBER);
         when(bookingRepository.existsOverlap(eq(facilityId), any(), any())).thenReturn(false);
         when(bookingRepository.save(any(FacilityBooking.class))).thenAnswer(i -> { FacilityBooking b = i.getArgument(0); b.setId(UUID.randomUUID()); return b; });
@@ -117,12 +119,24 @@ class FacilityServiceTest {
 
     @Test
     void bookSlot_asSession_byPlainMember_isForbidden() {
-        when(facilityRepository.findById(facilityId)).thenReturn(Optional.of(facility));
+        when(facilityRepository.lockById(facilityId)).thenReturn(Optional.of(facility));
         asMember(CircleMember.CircleRole.MEMBER);
         BookSlotRequest req = new BookSlotRequest();
         req.setStartTime(LocalDateTime.of(2026, 7, 1, 6, 0));
         req.setEndTime(LocalDateTime.of(2026, 7, 1, 7, 0));
         req.setAsSession(true);
+        assertThrows(ResponseStatusException.class, () -> facilityService.bookSlot(user, facilityId, req));
+    }
+
+    @Test
+    void bookSlot_underMaintenance_isRejected() {
+        Facility maint = Facility.builder().id(facilityId).circle(circle).name("Court 1")
+                .openTime("06:00").closeTime("22:00").slotMinutes(60).underMaintenance(true).build();
+        when(facilityRepository.lockById(facilityId)).thenReturn(Optional.of(maint));
+        asMember(CircleMember.CircleRole.MEMBER);
+        BookSlotRequest req = new BookSlotRequest();
+        req.setStartTime(LocalDateTime.of(2026, 7, 1, 6, 0));
+        req.setEndTime(LocalDateTime.of(2026, 7, 1, 7, 0));
         assertThrows(ResponseStatusException.class, () -> facilityService.bookSlot(user, facilityId, req));
     }
 

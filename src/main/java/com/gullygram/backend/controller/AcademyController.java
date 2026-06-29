@@ -64,6 +64,12 @@ public class AcademyController {
         return ResponseEntity.ok(academyService.listCoaches(id, currentUser.getCurrentUserEntity()));
     }
 
+    @DeleteMapping("/{id}/coaches/{coachUserId}")
+    public ResponseEntity<Void> removeCoach(@PathVariable UUID id, @PathVariable UUID coachUserId) {
+        academyService.removeCoach(currentUser.getCurrentUserEntity(), id, coachUserId);
+        return ResponseEntity.noContent().build();
+    }
+
     // ── Batches ──
     @PostMapping("/{id}/batches")
     public ResponseEntity<CircleResponse> createBatch(

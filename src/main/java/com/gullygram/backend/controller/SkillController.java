@@ -43,4 +43,10 @@ public class SkillController {
     public ResponseEntity<List<SkillProfileResponse>> getCircleProfiles(@PathVariable UUID circleId) {
         return ResponseEntity.ok(skillService.getCircleProfiles(circleId));
     }
+
+    @GetMapping("/students/{studentId}/skills/history")
+    public ResponseEntity<List<SkillService.SkillHistoryEntry>> getHistory(
+            @PathVariable UUID circleId, @PathVariable UUID studentId) {
+        return ResponseEntity.ok(skillService.getHistory(circleId, studentId));
+    }
 }

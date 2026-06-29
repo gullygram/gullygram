@@ -39,6 +39,7 @@ public class SkillService {
     private final CircleMemberRepository circleMemberRepository;
     private final UserRepository userRepository;
     private final NudgeService nudgeService;
+    private final com.gullygram.backend.repository.StudentSkillHistoryRepository skillHistoryRepository;
 
     @Transactional
     public SkillProfileResponse updateSkills(User coach, UUID circleId, UUID studentId, UpdateSkillRequest req) {
@@ -85,6 +86,15 @@ public class SkillService {
         profile.getSkills().removeIf(s -> !incoming.contains(s.getSkillName()));
         profile = profileRepository.save(profile);
 
+        // Snapshot this update so reports keep a progress timeline (DEF-06).
+        String snapshot = profile.getSkills().stream()
+                .map(s -> s.getSkillName() + ":L" + (s.getLevel() != null ? s.getLevel() : 0) + ":" + (s.getProgressPct() != null ? s.getProgressPct() : 0) + "%")
+                .collect(Collectors.joining(", "));
+        skillHistoryRepository.save(com.gullygram.backend.entity.StudentSkillHistory.builder()
+                .circleId(circleId).userId(studentId)
+                .stage(req.getCurrentStage()).skillsJson(snapshot)
+                .updatedBy(coach.getId()).build());
+
         // Notify the student's parent when they advance to a new stage.
         String newStage = req.getCurrentStage();
         if (newStage != null && !newStage.isBlank() && !newStage.equals(previousStage)) {
@@ -121,6 +131,15 @@ public class SkillService {
                 .map(this::toResponse)
                 .collect(Collectors.toList());
     }
+
+    /** Progress timeline — every stage/skill snapshot for a student, newest first. */
+    public List<SkillHistoryEntry> getHistory(UUID circleId, UUID studentId) {
+        return skillHistoryRepository.findByCircleIdAndUserIdOrderByCreatedAtDesc(circleId, studentId).stream()
+                .map(h -> new SkillHistoryEntry(h.getStage(), h.getSkillsJson(), h.getCreatedAt()))
+                .collect(Collectors.toList());
+    }
+
+    public record SkillHistoryEntry(String stage, String skills, java.time.LocalDateTime at) {}
 
     // ── helpers ──
 

@@ -36,6 +36,11 @@ public class Circle {
     @Column(name = "banner_url")
     private String bannerUrl;
 
+    /** Who a batch is for: KIDS | ADULTS | ALL. Drives child- vs adult-class grouping. */
+    @Column(name = "audience", length = 12)
+    @Builder.Default
+    private String audience = "KIDS";
+
     @Column(name = "price_per_month", precision = 10, scale = 2)
     @Builder.Default
     private BigDecimal pricePerMonth = BigDecimal.ZERO;

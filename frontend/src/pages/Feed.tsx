@@ -13,6 +13,7 @@ import { useAuthStore } from '@/store/authStore';
 import { useLocationStore } from '@/store/locationStore';
 import { ComingSoonView } from '@/components/ComingSoonView';
 import { LocationSettings } from '@/components/LocationSettings';
+import { HomeSwitch } from '@/components/HomeSwitch';
 import { CreateHuddleModal } from '@/components/huddles/CreateHuddleModal';
 
 // --- Helper: Time Until Start ---
@@ -395,6 +396,9 @@ export const Feed: React.FC = () => {
                             <RefreshCw className={`w-5 h-5 ${isLoadingFeed ? 'animate-spin' : ''}`} />
                         </button>
                     </div>
+
+                    {/* Society ⇄ Feed switch (only for society residents) */}
+                    <div className="mb-3"><HomeSwitch current="feed" /></div>
 
                     {/* Sensor Readout (Location) */}
                     <button

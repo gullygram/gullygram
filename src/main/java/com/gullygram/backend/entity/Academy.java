@@ -65,6 +65,18 @@ public class Academy {
     @Column(name = "default_whatsapp_number", length = 20)
     private String defaultWhatsappNumber;
 
+    /** The society's community circle — residents are members, facilities live here. */
+    @Column(name = "home_circle_id")
+    private UUID homeCircleId;
+
+    /** Display name of the residential society (e.g. "Prestige Lakeside Habitat").
+     *  Distinct from {@link #name}, which is the academy/program brand. */
+    @Column(name = "society_name", length = 120)
+    private String societyName;
+
+    @Column(name = "society_banner_url", length = 500)
+    private String societyBannerUrl;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
