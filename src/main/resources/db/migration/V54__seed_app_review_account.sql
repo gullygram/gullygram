@@ -1,7 +1,8 @@
 -- Apple App Store review account: email/password login (no SMS OTP needed)
 -- Login: review@gullygram.test / GullyReview2026!
-INSERT INTO users (email, password_hash, status, account_type, email_verified)
+INSERT INTO users (id, email, password_hash, status, account_type, email_verified)
 VALUES (
+    gen_random_uuid(),
     'review@gullygram.test',
     '$2a$10$GcEn9JicSf/FugqmstiTU.IoAyZtgjFu6CZPyk9dD/uFNhWiZi3IO',
     'ACTIVE',
