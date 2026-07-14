@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useThemeStore } from '@/store/themeStore';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import {
     ArrowLeft, Users, TrendingUp, Calendar, Plus,
     CheckCircle, Loader2, AlertCircle, Star, Lock, Globe, Crown, Image as ImageIcon,
@@ -30,6 +30,7 @@ export const CircleDetails: React.FC = () => {
     const isDark = theme === 'dark';
     const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
+    const location = useLocation();
     const queryClient = useQueryClient();
     const { userId: currentUserId, alias, isAuthenticated } = useAuthStore();
     const { addToast } = useToastStore();
@@ -39,7 +40,9 @@ export const CircleDetails: React.FC = () => {
     const [showRecurring, setShowRecurring] = useState(false);
     const [showRoutes, setShowRoutes] = useState(false);
     const [showFacilities, setShowFacilities] = useState(false);
-    const [showAddChild, setShowAddChild] = useState(false);
+    // A freshly-created batch lands here with this flag set (see CreateBatchModal) so
+    // the coach can start adding kids immediately, instead of the busy circle page.
+    const [showAddChild, setShowAddChild] = useState(!!(location.state as { openAddChild?: boolean } | null)?.openAddChild);
     const [showBroadcastModal, setShowBroadcastModal] = useState(false);
     const [broadcastContent, setBroadcastContent] = useState('');
     const [activeTab, setActiveTab] = useState<'announcements' | 'moments' | 'members' | 'leaderboard'>('announcements');

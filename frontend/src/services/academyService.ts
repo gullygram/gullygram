@@ -26,6 +26,11 @@ export const academyService = {
         return res.data;
     },
 
+    async updateBankDetails(id: string, data: { bankAccountHolder?: string; bankAccountNumber?: string; bankIfsc?: string; upiId?: string }): Promise<Academy> {
+        const res = await api.put(`/academies/${id}/bank-details`, data);
+        return res.data;
+    },
+
     async getKpis(id: string): Promise<AcademyKpis> {
         const res = await api.get(`/academies/${id}/kpis`);
         return res.data;

@@ -1,8 +1,12 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Users, IndianRupee, Activity, Layers, UserPlus, ChevronRight, Flame } from 'lucide-react';
+import { ArrowLeft, Users, IndianRupee, Activity, Layers, UserPlus, ChevronRight, Flame, Plus, Camera, X, Landmark } from 'lucide-react';
 import { academyService } from '@/services/academyService';
+import { societyService } from '@/services/societyService';
+import { CreateBatchModal } from '@/components/academy/CreateBatchModal';
+import { PayoutDetailsModal } from '@/components/academy/PayoutDetailsModal';
+import { ImageUpload } from '@/components/ImageUpload';
 import { useToastStore } from '@/store/toastStore';
 
 type Tab = 'batches' | 'coaches' | 'students';
@@ -26,6 +30,9 @@ export const AcademyDashboard: React.FC = () => {
     const [tab, setTab] = useState<Tab>('students');
     const [coachEmail, setCoachEmail] = useState('');
     const [batchFilter, setBatchFilter] = useState<string>(''); // '' = all batches
+    const [showCreateBatch, setShowCreateBatch] = useState(false);
+    const [editingBanner, setEditingBanner] = useState(false);
+    const [showPayoutDetails, setShowPayoutDetails] = useState(false);
 
     const { data: academy } = useQuery({ queryKey: ['academy', id], queryFn: () => academyService.getById(id) });
     const { data: kpis } = useQuery({ queryKey: ['academyKpis', id], queryFn: () => academyService.getKpis(id) });
@@ -41,6 +48,17 @@ export const AcademyDashboard: React.FC = () => {
             qc.invalidateQueries({ queryKey: ['academyCoaches', id] });
         },
         onError: (e: any) => addToast({ type: 'error', message: e.message || 'Could not add coach' }),
+    });
+
+    const updateBanner = useMutation({
+        mutationFn: (bannerUrl: string) => societyService.update(id, { societyBannerUrl: bannerUrl }),
+        onSuccess: () => {
+            addToast({ type: 'success', message: 'Banner updated' });
+            qc.invalidateQueries({ queryKey: ['academy', id] });
+            qc.invalidateQueries({ queryKey: ['society', id] });
+            setEditingBanner(false);
+        },
+        onError: (e: any) => addToast({ type: 'error', message: e.message || 'Could not update banner' }),
     });
 
     const kpiCard = (label: string, value: React.ReactNode, Icon: any, accent?: boolean) => (
@@ -64,9 +82,14 @@ export const AcademyDashboard: React.FC = () => {
                     <button onClick={() => navigate('/academy')} aria-label="Back">
                         <ArrowLeft size={22} style={{ color: 'var(--text-secondary)' }} />
                     </button>
-                    <h1 className="text-xl font-black truncate" style={{ color: 'var(--text-primary)' }}>
+                    <h1 className="text-xl font-black truncate flex-1" style={{ color: 'var(--text-primary)' }}>
                         {academy?.name || 'Academy'}
                     </h1>
+                    <button onClick={() => setEditingBanner(true)}
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold flex-shrink-0"
+                        style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', color: 'var(--text-secondary)' }}>
+                        <Camera size={13} /> Banner
+                    </button>
                 </div>
 
                 {/* KPI strip — revenue card shows only to the owner (null for others) */}
@@ -97,16 +120,23 @@ export const AcademyDashboard: React.FC = () => {
                 {/* Batches */}
                 {tab === 'batches' && (
                     <div className="space-y-2.5">
+                        <button onClick={() => setShowCreateBatch(true)}
+                            className="w-full flex items-center justify-center gap-2 py-3 rounded-xl font-bold text-sm"
+                            style={{ background: 'linear-gradient(135deg,#8b5cf6,#6d28d9)', color: '#fff' }}>
+                            <Plus size={16} /> Create batch
+                        </button>
                         {batches?.map((b) => (
-                            <div key={b.id} className="rounded-2xl p-4 flex items-center gap-3"
+                            <button key={b.id} onClick={() => navigate(`/circles/${b.id}`)}
+                                className="w-full rounded-2xl p-4 flex items-center gap-3 text-left"
                                 style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)' }}>
                                 <div className="flex-1">
                                     <div className="font-bold" style={{ color: 'var(--text-primary)' }}>{b.name}</div>
                                     <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                                        {b.paid ? `₹${b.pricePerMonth}/mo` : 'Free'} · {b.memberCount ?? 0} members
+                                        {b.paid ? `₹${b.pricePerMonth}/mo` : 'Free'} · {b.memberCount ?? 0} members · tap to add kids & take attendance
                                     </div>
                                 </div>
-                            </div>
+                                <ChevronRight size={16} style={{ color: 'var(--text-muted)' }} />
+                            </button>
                         ))}
                         {(!batches || batches.length === 0) && <Empty label="No batches yet" />}
                     </div>
@@ -115,6 +145,19 @@ export const AcademyDashboard: React.FC = () => {
                 {/* Coaches */}
                 {tab === 'coaches' && (
                     <div className="space-y-2.5">
+                        {academy?.myRole === 'OWNER' && (
+                            <button onClick={() => setShowPayoutDetails(true)}
+                                className="w-full flex items-center justify-between rounded-2xl px-3.5 py-3"
+                                style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)' }}>
+                                <span className="flex items-center gap-2 text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
+                                    <Landmark size={15} style={{ color: academy?.hasBankAccount ? '#22c55e' : 'var(--accent)' }} />
+                                    Payout details
+                                </span>
+                                <span className="text-xs font-bold" style={{ color: academy?.hasBankAccount ? '#22c55e' : 'var(--accent)' }}>
+                                    {academy?.hasBankAccount ? '✓ On file' : 'Set up →'}
+                                </span>
+                            </button>
+                        )}
                         <div className="flex gap-2 mb-1">
                             <input
                                 value={coachEmail}
@@ -203,6 +246,43 @@ export const AcademyDashboard: React.FC = () => {
                     </div>
                 )}
             </div>
+
+            {showCreateBatch && (
+                <CreateBatchModal
+                    academyId={id}
+                    societyName={academy?.name || 'the academy'}
+                    lat={academy?.lat}
+                    lon={academy?.lon}
+                    hasAcademyBankAccount={academy?.hasBankAccount}
+                    onClose={() => setShowCreateBatch(false)}
+                />
+            )}
+
+            {editingBanner && (
+                <div className="fixed inset-0 z-[120] flex items-end sm:items-center justify-center p-4"
+                    style={{ background: 'rgba(0,0,0,0.6)' }} onClick={() => setEditingBanner(false)}>
+                    <div className="w-full max-w-sm rounded-2xl p-5" onClick={(e) => e.stopPropagation()}
+                        style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)' }}>
+                        <div className="flex items-center gap-2 mb-4">
+                            <Camera size={18} style={{ color: 'var(--accent)' }} />
+                            <h3 className="font-black flex-1" style={{ color: 'var(--text-primary)' }}>Society banner</h3>
+                            <button onClick={() => setEditingBanner(false)}><X size={20} style={{ color: 'var(--text-muted)' }} /></button>
+                        </div>
+                        <ImageUpload
+                            folder="society-banners"
+                            currentImageUrl={academy?.bannerUrl || undefined}
+                            label="Upload a photo of your venue or kids training"
+                            className="w-full"
+                            onImageUploaded={(url) => { if (url) updateBanner.mutate(url); }}
+                        />
+                        {updateBanner.isPending && <p className="text-xs mt-2 text-center" style={{ color: 'var(--text-muted)' }}>Saving…</p>}
+                    </div>
+                </div>
+            )}
+
+            {showPayoutDetails && (
+                <PayoutDetailsModal academyId={id} hasBankAccount={academy?.hasBankAccount} upiId={academy?.upiId} onClose={() => setShowPayoutDetails(false)} />
+            )}
         </div>
     );
 };

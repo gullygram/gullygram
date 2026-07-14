@@ -20,6 +20,9 @@ public class AcademyResponse {
     private String defaultWhatsappNumber;
     private boolean hasBankAccount;
 
+    /** UPI ID parents pay directly — used to render a QR on the batch roster. */
+    private String upiId;
+
     /** The caller's role on this academy: OWNER / MANAGER / COACH, or null. */
     private String myRole;
 

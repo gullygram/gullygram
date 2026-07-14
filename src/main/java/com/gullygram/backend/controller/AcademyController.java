@@ -4,6 +4,7 @@ import com.gullygram.backend.dto.request.AddCoachRequest;
 import com.gullygram.backend.dto.request.CreateAcademyRequest;
 import com.gullygram.backend.dto.request.CreateCircleRequest;
 import com.gullygram.backend.dto.request.CreateProgramRequest;
+import com.gullygram.backend.dto.request.UpdateBankDetailsRequest;
 import com.gullygram.backend.dto.response.AcademyKpiResponse;
 import com.gullygram.backend.dto.response.AcademyResponse;
 import com.gullygram.backend.dto.response.CircleResponse;
@@ -38,6 +39,13 @@ public class AcademyController {
     @GetMapping("/{id}")
     public ResponseEntity<AcademyResponse> get(@PathVariable UUID id) {
         return ResponseEntity.ok(academyService.getAcademy(id, currentUser.getCurrentUserEntity()));
+    }
+
+    /** Owner-only: set payout bank details once so every future paid batch inherits them. */
+    @PutMapping("/{id}/bank-details")
+    public ResponseEntity<AcademyResponse> updateBankDetails(
+            @PathVariable UUID id, @Valid @RequestBody UpdateBankDetailsRequest request) {
+        return ResponseEntity.ok(academyService.updateBankDetails(currentUser.getCurrentUserEntity(), id, request));
     }
 
     // ── Programs ──

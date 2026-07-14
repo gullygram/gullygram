@@ -62,6 +62,10 @@ public class Academy {
     @Column(name = "bank_ifsc", length = 15)
     private String bankIfsc;
 
+    /** UPI ID parents pay directly (rendered as a QR on the batch roster) — separate from the bank payout above. */
+    @Column(name = "upi_id", length = 80)
+    private String upiId;
+
     @Column(name = "default_whatsapp_number", length = 20)
     private String defaultWhatsappNumber;
 
