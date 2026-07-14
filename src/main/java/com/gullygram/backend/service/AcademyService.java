@@ -118,6 +118,32 @@ public class AcademyService {
         return toResponse(academy, role);
     }
 
+    /** Owner-only: save payout details once so every future paid batch inherits them automatically. */
+    @Transactional
+    public AcademyResponse updateBankDetails(User caller, UUID academyId, com.gullygram.backend.dto.request.UpdateBankDetailsRequest req) {
+        Academy academy = loadAcademy(academyId);
+        AcademyStaff.StaffRole role = staffRepository
+                .findByAcademyIdAndUserId(academyId, caller.getId())
+                .map(AcademyStaff::getRole).orElse(null);
+        if (role != AcademyStaff.StaffRole.OWNER) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the owner can set payout details");
+        }
+        if (req.getBankAccountHolder() != null && !req.getBankAccountHolder().isBlank()) {
+            academy.setBankAccountHolder(req.getBankAccountHolder().trim());
+        }
+        if (req.getBankAccountNumber() != null && !req.getBankAccountNumber().isBlank()) {
+            academy.setBankAccountNumber(req.getBankAccountNumber().trim());
+        }
+        if (req.getBankIfsc() != null && !req.getBankIfsc().isBlank()) {
+            academy.setBankIfsc(req.getBankIfsc().trim());
+        }
+        if (req.getUpiId() != null && !req.getUpiId().isBlank()) {
+            academy.setUpiId(req.getUpiId().trim());
+        }
+        academy = academyRepository.save(academy);
+        return toResponse(academy, role);
+    }
+
     // ── Programs ──────────────────────────────────────────────────────────
 
     @Transactional
@@ -319,6 +345,7 @@ public class AcademyService {
                 .ownerId(a.getOwner() != null ? a.getOwner().getId() : null)
                 .defaultWhatsappNumber(a.getDefaultWhatsappNumber())
                 .hasBankAccount(a.getBankAccountNumber() != null && !a.getBankAccountNumber().isBlank())
+                .upiId(a.getUpiId())
                 .myRole(role != null ? role.name() : null)
                 .createdAt(a.getCreatedAt())
                 .build();

@@ -80,6 +80,13 @@ public class CircleController {
         return ResponseEntity.ok(circleService.getCircleMembers(id));
     }
 
+    /** Coach confirms a UPI/GPay payment received outside Razorpay and activates the member's subscription. */
+    @PostMapping("/{id}/members/{userId}/mark-paid")
+    public ResponseEntity<Void> markPaid(@PathVariable UUID id, @PathVariable UUID userId) {
+        circleService.markPaymentReceived(currentUser.getCurrentUserEntity(), id, userId);
+        return ResponseEntity.noContent().build();
+    }
+
     @PatchMapping("/{id}/visibility")
     public ResponseEntity<CircleResponse> toggleVisibility(
             @PathVariable UUID id,

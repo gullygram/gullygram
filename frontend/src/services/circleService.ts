@@ -67,6 +67,16 @@ export const circleService = {
         return response.data;
     },
 
+    async getMembers(circleId: string): Promise<CircleMemberSummary[]> {
+        const response = await api.get(`/circles/${circleId}/members`);
+        return response.data;
+    },
+
+    // Coach confirms a UPI/GPay payment received outside Razorpay — activates the member's subscription.
+    async markPaid(circleId: string, userId: string): Promise<void> {
+        await api.post(`/circles/${circleId}/members/${userId}/mark-paid`);
+    },
+
     // Get invite link + stats for the current user in a circle
     async getInviteStats(id: string): Promise<InviteStats> {
         const response = await api.get(`/circles/${id}/invite`);
@@ -99,6 +109,8 @@ export interface CircleMemberSummary {
     realName: string | null;
     role: 'OWNER' | 'ADMIN' | 'MEMBER';
     joinedAt: string;
+    subscriptionStatus?: 'FREE' | 'TRIAL' | 'TRIAL_EXPIRED' | 'ACTIVE' | 'EXPIRED' | null;
+    subscriptionExpiresAt?: string | null;
 }
 
 export interface LeaderboardEntryBase {

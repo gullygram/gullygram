@@ -42,6 +42,7 @@ public class CircleService {
     private final HuddleParticipantRepository huddleParticipantRepository;
     private final AcademyRepository academyRepository;
     private final ProgramRepository programRepository;
+    private final com.gullygram.backend.repository.AcademyStaffRepository academyStaffRepository;
 
     @Transactional
     public CircleResponse createCircle(User user, CreateCircleRequest request) {
@@ -265,6 +266,8 @@ public class CircleService {
                         .realName(profile != null ? profile.getRealName() : null)
                         .role(m.getRole().name())
                         .joinedAt(m.getJoinedAt())
+                        .subscriptionStatus(m.getSubscriptionStatus() != null ? m.getSubscriptionStatus().name() : null)
+                        .subscriptionExpiresAt(m.getSubscriptionExpiresAt())
                         .build();
                 })
                 .collect(Collectors.toList());
@@ -511,6 +514,36 @@ public class CircleService {
         }
     }
 
+    /**
+     * Coach confirms a UPI/GPay payment they received outside Razorpay (shown to the
+     * parent as a QR on the batch roster) and activates the member's subscription —
+     * same 30-day activation math as {@link #activateCircleSubscription}, just triggered
+     * by the coach instead of a payment-gateway callback.
+     */
+    @Transactional
+    public void markPaymentReceived(User caller, UUID circleId, UUID memberUserId) {
+        Circle circle = circleRepository.findById(circleId)
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.NOT_FOUND, "Circle not found"));
+        if (!isCircleOperator(circle, caller.getId())) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.FORBIDDEN, "Only the coach can confirm a payment");
+        }
+        activateCircleSubscription(circleId, memberUserId);
+    }
+
+    /** OWNER/ADMIN on this specific circle, or any staff member of its academy (substitute coach). */
+    private boolean isCircleOperator(Circle circle, UUID userId) {
+        boolean circleOperator = circleMemberRepository.findByCircleId(circle.getId()).stream()
+                .anyMatch(m -> m.getUser() != null && m.getUser().getId().equals(userId)
+                        && (m.getRole() == CircleMember.CircleRole.OWNER || m.getRole() == CircleMember.CircleRole.ADMIN));
+        if (circleOperator) return true;
+        if (circle.getAcademy() != null) {
+            return academyStaffRepository.findByAcademyIdAndUserId(circle.getAcademy().getId(), userId).isPresent();
+        }
+        return false;
+    }
+
     // ── Circle Moments ──
 
     @Transactional
@@ -581,6 +614,8 @@ public class CircleService {
         private String realName;
         private String role;
         private java.time.LocalDateTime joinedAt;
+        private String subscriptionStatus;
+        private java.time.LocalDateTime subscriptionExpiresAt;
     }
 
     @lombok.Data

@@ -10,6 +10,11 @@ export interface SocietyHome {
     isOperator: boolean; isResident: boolean;
 }
 export interface SocietyBrief { id: string; name: string; bannerUrl?: string | null; }
+export interface CoachUtil { coach: string; sessions: number; }
+export interface SocietyAnalytics {
+    attendancePercent: number; venueUtilizationPercent: number;
+    cancelledClasses: number; rescheduledClasses: number; coaches: CoachUtil[];
+}
 
 export const societyService = {
     async home(societyId: string): Promise<SocietyHome> {
@@ -22,6 +27,13 @@ export const societyService = {
     },
     async create(payload: { name: string; category?: string; lat?: number; lon?: number }): Promise<SocietyBrief> {
         const res = await api.post('/society', payload);
+        return res.data;
+    },
+    async update(societyId: string, payload: { societyName?: string; societyBannerUrl?: string }): Promise<void> {
+        await api.put(`/society/${societyId}`, payload);
+    },
+    async analytics(societyId: string): Promise<SocietyAnalytics> {
+        const res = await api.get(`/society/${societyId}/analytics`);
         return res.data;
     },
 };

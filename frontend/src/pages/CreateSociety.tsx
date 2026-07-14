@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, MapPin, Check, Users, CalendarDays, Building2 } from 'lucide-react';
+import { ArrowLeft, MapPin, Check, Users, CalendarDays, Building2, X } from 'lucide-react';
 import { societyService } from '@/services/societyService';
+import { geocodingService } from '@/services/geocodingService';
 import { useToastStore } from '@/store/toastStore';
 
 const ACCENT = '#2da8ff';
@@ -24,16 +25,35 @@ export const CreateSociety: React.FC = () => {
     const [name, setName] = useState('');
     const [category, setCategory] = useState('Multi-sport');
     const [coords, setCoords] = useState<{ lat?: number; lon?: number }>({});
-    const [locating, setLocating] = useState(true);
+
+    // Manual location: type your area, pick a match from the dropdown.
+    const [locQuery, setLocQuery] = useState('');
+    const [locLabel, setLocLabel] = useState('');
+    const [locResults, setLocResults] = useState<{ lat: number; lon: number; display_name: string }[]>([]);
+    const [searching, setSearching] = useState(false);
+    const [showResults, setShowResults] = useState(false);
 
     useEffect(() => {
-        if (!navigator.geolocation) { setLocating(false); return; }
-        navigator.geolocation.getCurrentPosition(
-            (p) => { setCoords({ lat: p.coords.latitude, lon: p.coords.longitude }); setLocating(false); },
-            () => setLocating(false),
-            { timeout: 6000 },
-        );
-    }, []);
+        const q = locQuery.trim();
+        if (q.length < 3 || q === locLabel) { setLocResults([]); setSearching(false); return; }
+        setSearching(true);
+        const t = setTimeout(async () => {
+            const res = await geocodingService.searchAddresses(q);
+            setLocResults(res);
+            setShowResults(true);
+            setSearching(false);
+        }, 350);
+        return () => clearTimeout(t);
+    }, [locQuery, locLabel]);
+
+    const pickLocation = (r: { lat: number; lon: number; display_name: string }) => {
+        const short = r.display_name.split(',').slice(0, 3).join(',').trim();
+        setCoords({ lat: r.lat, lon: r.lon });
+        setLocLabel(short);
+        setLocQuery(short);
+        setLocResults([]);
+        setShowResults(false);
+    };
 
     const mut = useMutation({
         mutationFn: () => societyService.create({ name: name.trim(), category, lat: coords.lat, lon: coords.lon }),
@@ -125,12 +145,48 @@ export const CreateSociety: React.FC = () => {
                     <p className="text-[11px] mt-2" style={{ color: 'var(--text-muted)' }}>Pick the main one — you can add every sport later.</p>
                 </div>
 
-                {/* Location */}
-                <div className="cs-rise flex items-center gap-2 rounded-xl px-3.5 py-3 mb-6 text-xs font-semibold" style={{ animationDelay: '.2s', background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', color: 'var(--text-secondary)' }}>
-                    <MapPin size={15} style={{ color: ACCENT }} />
-                    {locating ? 'Pinning your location…' : coords.lat
-                        ? <span className="flex items-center gap-1.5">Location pinned <Check size={14} style={{ color: '#22c55e' }} /></span>
-                        : 'Location skipped — you can set it later'}
+                {/* Location — manual type-ahead area search */}
+                <div className="cs-rise mb-6" style={{ animationDelay: '.2s' }}>
+                    <label htmlFor="cs-loc" className="block text-xs font-bold mb-2" style={{ color: 'var(--input-label)' }}>Location</label>
+                    <div className="relative">
+                        <MapPin size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 z-10" style={{ color: coords.lat ? '#22c55e' : 'var(--text-muted)' }} />
+                        <input id="cs-loc" value={locQuery} autoComplete="off"
+                            onChange={(e) => { setLocQuery(e.target.value); if (locLabel) { setLocLabel(''); setCoords({}); } }}
+                            onFocus={() => { if (locResults.length) setShowResults(true); }}
+                            placeholder="Type your area, e.g. Whitefield"
+                            className="cs-input w-full rounded-2xl pl-11 pr-10 py-3.5 text-base font-semibold outline-none transition-all"
+                            style={{ background: 'var(--bg-input)', border: '1px solid var(--border-subtle)', color: 'var(--text-primary)' }} />
+                        {searching && <span className="absolute right-9 top-1/2 -translate-y-1/2 text-[11px] font-bold" style={{ color: 'var(--text-muted)' }}>…</span>}
+                        {locQuery && (
+                            <button type="button" aria-label="Clear location"
+                                onClick={() => { setLocQuery(''); setLocLabel(''); setCoords({}); setLocResults([]); setShowResults(false); }}
+                                className="absolute right-3 top-1/2 -translate-y-1/2">
+                                <X size={16} style={{ color: 'var(--text-muted)' }} />
+                            </button>
+                        )}
+
+                        {showResults && locResults.length > 0 && (
+                            <div className="absolute left-0 right-0 top-full mt-1.5 rounded-2xl overflow-hidden z-20"
+                                style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', boxShadow: '0 18px 40px -16px rgba(0,0,0,.6)' }}>
+                                {locResults.map((r, i) => {
+                                    const short = r.display_name.split(',').slice(0, 3).join(',').trim();
+                                    return (
+                                        <button key={i} type="button" onClick={() => pickLocation(r)}
+                                            className="w-full text-left px-4 py-3 flex items-start gap-2.5 transition-opacity hover:opacity-75"
+                                            style={{ borderTop: i ? '1px solid var(--border-subtle)' : 'none' }}>
+                                            <MapPin size={15} className="mt-0.5 flex-shrink-0" style={{ color: ACCENT }} />
+                                            <span className="text-[13px] font-semibold leading-snug" style={{ color: 'var(--text-secondary)' }}>{short}</span>
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        )}
+                    </div>
+                    <p className="text-[11px] mt-2" style={{ color: 'var(--text-muted)' }}>
+                        {coords.lat
+                            ? <span className="inline-flex items-center gap-1" style={{ color: '#22c55e' }}><Check size={12} /> Location set</span>
+                            : 'Start typing and pick your area from the list.'}
+                    </p>
                 </div>
 
                 {/* CTA */}

@@ -9,6 +9,7 @@ export interface Academy {
     ownerId: string;
     defaultWhatsappNumber?: string;
     hasBankAccount: boolean;
+    upiId?: string;
     myRole?: 'OWNER' | 'MANAGER' | 'COACH' | null;
     createdAt: string;
 }

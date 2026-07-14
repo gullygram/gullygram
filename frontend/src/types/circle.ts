@@ -62,6 +62,12 @@ export interface CreateCircleRequest {
     coachBankAccountNumber?: string;
     coachBankIfsc?: string;
     communityInviteUrl?: string;
+    /** When set, the batch is created under this academy (bank inherited). */
+    academyId?: string;
+    /** Optional program grouping within the academy. */
+    programId?: string;
+    /** Who the batch is for: KIDS | ADULTS | ALL. Defaults to KIDS. */
+    audience?: string;
 }
 
 export interface CircleWithMembers extends Circle {

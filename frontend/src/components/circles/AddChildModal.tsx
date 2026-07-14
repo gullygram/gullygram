@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { X, Baby, Copy, Check, UserPlus } from 'lucide-react';
 import { guardianService, type AddChildResult } from '@/services/guardianService';
@@ -14,6 +14,13 @@ export const AddChildModal: React.FC<{ circleId: string; onClose: () => void }> 
     const [contact, setContact] = useState('');
     const [result, setResult] = useState<AddChildResult | null>(null);
     const [copied, setCopied] = useState(false);
+    const [addedNames, setAddedNames] = useState<string[]>([]);
+    const nameInputRef = useRef<HTMLInputElement>(null);
+
+    // Keep the name field ready to type into — on first open and after each "Add another".
+    useEffect(() => {
+        if (tab === 'new' && !result) nameInputRef.current?.focus();
+    }, [tab, result]);
 
     const invalidate = () => {
         qc.invalidateQueries({ queryKey: ['circleMembers', circleId] });
@@ -23,9 +30,15 @@ export const AddChildModal: React.FC<{ circleId: string; onClose: () => void }> 
 
     const mut = useMutation({
         mutationFn: () => guardianService.addChild(circleId, name.trim(), contact.trim() || undefined),
-        onSuccess: (r) => { setResult(r); invalidate(); },
+        onSuccess: (r) => { setResult(r); setAddedNames((n) => [...n, r.realName]); invalidate(); },
         onError: (e: any) => addToast({ type: 'error', message: e.message || 'Could not add child' }),
     });
+
+    const addAnother = () => {
+        setResult(null);
+        setName('');
+        setContact('');
+    };
 
     // Existing-kid picker: kids the coach already coaches, not yet in THIS batch.
     const { data: coached = [] } = useQuery({
@@ -59,11 +72,16 @@ export const AddChildModal: React.FC<{ circleId: string; onClose: () => void }> 
             style={{ background: 'rgba(0,0,0,0.6)' }} onClick={onClose}>
             <div className="w-full max-w-sm rounded-2xl p-5" onClick={(e) => e.stopPropagation()}
                 style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)' }}>
-                <div className="flex items-center gap-2 mb-4">
+                <div className={`flex items-center gap-2 ${addedNames.length > 0 ? 'mb-1' : 'mb-4'}`}>
                     <Baby size={18} style={{ color: 'var(--accent)' }} />
                     <h3 className="font-black flex-1" style={{ color: 'var(--text-primary)' }}>Add a child</h3>
                     <button onClick={onClose}><X size={20} style={{ color: 'var(--text-muted)' }} /></button>
                 </div>
+                {addedNames.length > 0 && (
+                    <p className="text-xs mb-4" style={{ color: '#22c55e' }}>
+                        ✓ Added so far: {addedNames.join(', ')}
+                    </p>
+                )}
 
                 {!result && (
                     <div className="flex gap-2 mb-4">
@@ -82,18 +100,26 @@ export const AddChildModal: React.FC<{ circleId: string; onClose: () => void }> 
                             <span className="text-2xl font-black tracking-widest" style={{ color: 'var(--accent)' }}>{result.code}</span>
                             {copied ? <Check size={16} style={{ color: '#22c55e' }} /> : <Copy size={16} style={{ color: 'var(--text-muted)' }} />}
                         </button>
-                        <button onClick={onClose} className="w-full rounded-xl py-3 font-bold text-sm"
-                            style={{ background: 'var(--accent)', color: '#fff' }}>Done</button>
+                        <div className="flex gap-2">
+                            <button onClick={addAnother} className="flex-1 rounded-xl py-3 font-bold text-sm"
+                                style={{ background: 'var(--bg-input)', border: '1px solid var(--border-subtle)', color: 'var(--text-primary)' }}>
+                                + Add another
+                            </button>
+                            <button onClick={onClose} className="flex-1 rounded-xl py-3 font-bold text-sm"
+                                style={{ background: 'var(--accent)', color: '#fff' }}>Done</button>
+                        </div>
                     </>
                 ) : tab === 'new' ? (
                     <>
                         <p className="text-xs mb-3" style={{ color: 'var(--text-muted)' }}>
                             Adds the kid to this batch (no app for them) and gives you a code to share with the parent.
                         </p>
-                        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Child's name"
+                        <input ref={nameInputRef} value={name} onChange={(e) => setName(e.target.value)} placeholder="Child's name"
+                            onKeyDown={(e) => { if (e.key === 'Enter' && name.trim() && !mut.isPending) mut.mutate(); }}
                             className="w-full rounded-xl px-3 py-2.5 text-sm outline-none mb-2"
                             style={{ background: 'var(--bg-input)', border: '1px solid var(--border-subtle)', color: 'var(--text-primary)' }} />
                         <input value={contact} onChange={(e) => setContact(e.target.value)} placeholder="Parent phone/email (optional)"
+                            onKeyDown={(e) => { if (e.key === 'Enter' && name.trim() && !mut.isPending) mut.mutate(); }}
                             className="w-full rounded-xl px-3 py-2.5 text-sm outline-none mb-4"
                             style={{ background: 'var(--bg-input)', border: '1px solid var(--border-subtle)', color: 'var(--text-primary)' }} />
                         <button disabled={!name.trim() || mut.isPending} onClick={() => mut.mutate()}
