@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, LogOut, User, Bell, Shield, HelpCircle, ChevronRight, LayoutDashboard, Sun, Moon } from 'lucide-react';
+import { ArrowLeft, LogOut, Trash2, User, Bell, Shield, HelpCircle, ChevronRight, LayoutDashboard, Sun, Moon } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { useThemeStore } from '@/store/themeStore';
 import { Button } from '@/components/ui/Button';
 import notificationService from '@/services/notificationService';
+import { profileService } from '@/services/profileService';
 
 export const Settings: React.FC = () => {
     const navigate = useNavigate();
@@ -12,6 +13,10 @@ export const Settings: React.FC = () => {
     const { theme, toggleTheme } = useThemeStore();
     const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
     const [isLoggingOut, setIsLoggingOut] = useState(false);
+    const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+    const [deleteTyped, setDeleteTyped] = useState('');
+    const [isDeleting, setIsDeleting] = useState(false);
+    const [deleteError, setDeleteError] = useState<string | null>(null);
     const isDark = theme === 'dark';
 
     const handleLogout = async () => {
@@ -26,6 +31,23 @@ export const Settings: React.FC = () => {
         } finally {
             logout();
             navigate('/');
+        }
+    };
+
+    const handleDeleteAccount = async () => {
+        setIsDeleting(true);
+        setDeleteError(null);
+        try {
+            if (fcmToken) {
+                await notificationService.unregisterFcmToken(fcmToken).catch(() => {});
+            }
+            await profileService.deleteAccount();
+            logout();
+            navigate('/');
+        } catch (e) {
+            console.error('Failed to delete account', e);
+            setDeleteError('Something went wrong. Please try again.');
+            setIsDeleting(false);
         }
     };
 
@@ -164,7 +186,7 @@ export const Settings: React.FC = () => {
 
                 {/* Logout Button */}
                 <div
-                    className="rounded-xl theme-surface theme-shadow p-4"
+                    className="rounded-xl theme-surface theme-shadow p-4 mb-6"
                     style={{ border: '1px solid var(--border-subtle)' }}
                 >
                     <button
@@ -173,6 +195,24 @@ export const Settings: React.FC = () => {
                     >
                         <LogOut className="w-5 h-5" />
                         <span className="font-semibold">Log Out</span>
+                    </button>
+                </div>
+
+                {/* Delete Account */}
+                <div
+                    className="rounded-xl theme-surface theme-shadow p-4"
+                    style={{ border: '1px solid var(--border-subtle)' }}
+                >
+                    <button
+                        onClick={() => {
+                            setDeleteTyped('');
+                            setDeleteError(null);
+                            setShowDeleteConfirm(true);
+                        }}
+                        className="w-full flex items-center gap-3 px-4 py-3 text-red-500 hover:bg-red-500/10 rounded-lg transition-colors"
+                    >
+                        <Trash2 className="w-5 h-5" />
+                        <span className="font-semibold">Delete Account</span>
                     </button>
                 </div>
 
@@ -209,6 +249,59 @@ export const Settings: React.FC = () => {
                                 disabled={isLoggingOut}
                             >
                                 {isLoggingOut ? 'Logging out...' : 'Log Out'}
+                            </Button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Delete Account Confirmation Modal */}
+            {showDeleteConfirm && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 animate-fade-in">
+                    <div
+                        className="rounded-xl w-full max-w-sm p-6 text-center theme-surface theme-shadow"
+                        style={{ border: '1px solid var(--border-subtle)' }}
+                    >
+                        <div className="w-16 h-16 rounded-full bg-red-500/10 flex items-center justify-center mx-auto mb-4">
+                            <Trash2 className="w-8 h-8 text-red-500" />
+                        </div>
+                        <h2 className="text-xl font-bold theme-text mb-2">Delete Account?</h2>
+                        <p className="theme-text-sec mb-4">
+                            This permanently deletes your account. Your login, profile, and personal
+                            information will be removed and cannot be recovered.
+                        </p>
+                        <p className="text-sm theme-text-sec mb-2">
+                            Type <span className="font-bold theme-text">DELETE</span> to confirm.
+                        </p>
+                        <input
+                            type="text"
+                            value={deleteTyped}
+                            onChange={(e) => setDeleteTyped(e.target.value)}
+                            className="w-full mb-4 px-3 py-2 rounded-lg text-center theme-text"
+                            style={{ border: '1px solid var(--border-subtle)', backgroundColor: 'var(--bg-base)' }}
+                            placeholder="DELETE"
+                            autoCapitalize="characters"
+                            autoCorrect="off"
+                        />
+                        {deleteError && (
+                            <p className="text-sm text-red-500 mb-4">{deleteError}</p>
+                        )}
+                        <div className="flex gap-3">
+                            <Button
+                                variant="secondary"
+                                className="flex-1"
+                                onClick={() => setShowDeleteConfirm(false)}
+                                disabled={isDeleting}
+                            >
+                                Cancel
+                            </Button>
+                            <Button
+                                variant="primary"
+                                className="flex-1 !bg-red-600 hover:!bg-red-700"
+                                onClick={handleDeleteAccount}
+                                disabled={isDeleting || deleteTyped !== 'DELETE'}
+                            >
+                                {isDeleting ? 'Deleting...' : 'Delete Account'}
                             </Button>
                         </div>
                     </div>

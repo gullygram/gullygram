@@ -370,22 +370,8 @@ const AppRoutes: React.FC = () => {
                             </ProtectedRoute>
                         }
                     />
-                    <Route
-                        path="/privacy"
-                        element={
-                            <ProtectedRoute>
-                                <Privacy />
-                            </ProtectedRoute>
-                        }
-                    />
-                    <Route
-                        path="/support"
-                        element={
-                            <ProtectedRoute>
-                                <HelpSupport />
-                            </ProtectedRoute>
-                        }
-                    />
+                    <Route path="/privacy" element={<Privacy />} />
+                    <Route path="/support" element={<HelpSupport />} />
                     {/* /messages, /messages/:conversationId, /messages/new/:userId — archived 2026-05-18.
                         Chat surface removed in favor of WhatsApp. Re-add these <Route>s plus the lazy imports
                         at the top of this file to restore. Backend conversation/message endpoints still live. */}

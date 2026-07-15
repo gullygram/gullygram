@@ -52,6 +52,12 @@ public class ProfileController {
         return ResponseEntity.ok(ApiResponse.success("Location updated successfully", null));
     }
 
+    @DeleteMapping("/me")
+    public ResponseEntity<ApiResponse<Void>> deleteAccount() {
+        profileService.deleteAccount(currentUser.getUserId());
+        return ResponseEntity.ok(ApiResponse.success("Account deleted successfully", null));
+    }
+
     @GetMapping("/me/posts")
     public ResponseEntity<ApiResponse<PostsPageResponse>> getMyPosts(
             @RequestParam(defaultValue = "0") int page,
