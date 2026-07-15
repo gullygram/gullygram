@@ -123,6 +123,40 @@ public class ProfileService {
         });
     }
 
+    /**
+     * Permanently deletes the account: scrubs personally-identifiable fields and marks
+     * the user DELETED so no login path (password, OTP, Firebase, Google) can succeed
+     * again. Authored content (posts, huddles) is left in place for other users' feeds
+     * rather than cascading, matching how most social apps handle account deletion.
+     */
+    @Transactional
+    public void deleteAccount(UUID userId) {
+        User user = userRepository.findById(userId)
+            .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+
+        UserProfile profile = userProfileRepository.findById(userId)
+            .orElseThrow(() -> new ResourceNotFoundException("Profile not found"));
+
+        user.setEmail(null);
+        user.setPhone(null);
+        user.setPasswordHash(null);
+        user.setStatus(User.UserStatus.DELETED);
+        userRepository.save(user);
+
+        profile.setAlias("deleted_" + userId.toString().substring(0, 8));
+        profile.setRealName(null);
+        profile.setBio(null);
+        profile.setAvatarUrlAlias(null);
+        profile.setAvatarUrlReal(null);
+        profile.setDob(null);
+        profile.setHomeLat(null);
+        profile.setHomeLon(null);
+        profile.setHomeGeohash(null);
+        profile.setLastSeenLat(null);
+        profile.setLastSeenLon(null);
+        userProfileRepository.save(profile);
+    }
+
     private final UserRepository userRepository;
     private final UserProfileRepository userProfileRepository;
     private final RelationshipRepository relationshipRepository;

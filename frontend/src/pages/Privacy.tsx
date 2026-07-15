@@ -80,7 +80,17 @@ export const Privacy: React.FC = () => {
                             <h3 className="text-lg font-bold text-yellow-500">4. Policy for Google Play</h3>
                         </div>
                         <p className="text-xs leading-relaxed text-yellow-500/80">
-                            By using GullyGram, you consent to our use of background location if enabled, used strictly for real-time local discovery. You can revoke this permission at any time via Android System Settings. If you have questions about your data, or wish to delete your account, contact: privacy@gullygram.com
+                            By using GullyGram, you consent to our use of background location if enabled, used strictly for real-time local discovery. You can revoke this permission at any time via Android System Settings. If you have questions about your data, contact: privacy@gullygram.com
+                        </p>
+                    </section>
+
+                    <section style={sectionStyle}>
+                        <div className="flex items-center gap-3 mb-4">
+                            <Lock size={22} style={{ color: '#3B82F6' }} />
+                            <h3 className="text-lg font-bold">5. Account Deletion</h3>
+                        </div>
+                        <p className="text-sm leading-relaxed theme-text-sec">
+                            You can permanently delete your account and personal data at any time from within the app: go to <strong>Settings → Delete Account</strong>. This removes your login, profile, and personal information immediately and cannot be undone. If you'd rather not use the app to do this, email privacy@gullygram.com and we'll delete it for you.
                         </p>
                     </section>
 

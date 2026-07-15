@@ -205,6 +205,8 @@ public class AuthService {
             throw new UnauthorizedException("Invalid credentials");
         }
 
+        assertLoginAllowed(user);
+
         UserProfile profile = userProfileRepository.findById(user.getId())
             .orElseThrow(() -> new BadRequestException("Profile not found"));
 
@@ -217,6 +219,16 @@ public class AuthService {
             .profileComplete(StringUtils.hasText(profile.getRealName()))
             .emailVerified(user.getEmailVerified() != null && user.getEmailVerified())
             .build();
+    }
+
+    /** Blocks sign-in for accounts that have been deleted or suspended, across every login path. */
+    private void assertLoginAllowed(User user) {
+        if (user.getStatus() == User.UserStatus.DELETED) {
+            throw new UnauthorizedException("This account has been deleted");
+        }
+        if (user.getStatus() == User.UserStatus.SUSPENDED) {
+            throw new UnauthorizedException("This account has been suspended");
+        }
     }
 
     /**
@@ -240,6 +252,8 @@ public class AuthService {
 
         User user = userRepository.findById(request.getUserId())
             .orElseThrow(() -> new UnauthorizedException("User not found"));
+
+        assertLoginAllowed(user);
 
         UserProfile profile = userProfileRepository.findById(user.getId())
             .orElseThrow(() -> new BadRequestException("Profile not found"));
@@ -271,6 +285,8 @@ public class AuthService {
 
             User user = userRepository.findByPhone(phone)
                 .orElseThrow(() -> new UnauthorizedException("No account linked to this phone number. Please sign up first."));
+
+            assertLoginAllowed(user);
 
             UserProfile profile = userProfileRepository.findById(user.getId())
                 .orElseThrow(() -> new BadRequestException("Profile not found"));
@@ -381,6 +397,7 @@ public class AuthService {
         var existing = userRepository.findByEmail(email);
         if (existing.isPresent()) {
             User user = existing.get();
+            assertLoginAllowed(user);
             UserProfile profile = userProfileRepository.findById(user.getId())
                 .orElseThrow(() -> new BadRequestException("Profile not found"));
             return AuthResponse.builder()
@@ -484,6 +501,10 @@ public class AuthService {
         otpVerificationRepository.save(otp);
 
         User user = userRepository.findByPhone(request.getPhone()).orElse(null);
+
+        if (user != null) {
+            assertLoginAllowed(user);
+        }
 
         if (user == null) {
             if (userProfileRepository.existsByAlias(request.getAlias())) {
