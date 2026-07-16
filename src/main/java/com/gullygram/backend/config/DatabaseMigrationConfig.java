@@ -52,6 +52,18 @@ public class DatabaseMigrationConfig {
         return flyway -> {
             JdbcTemplate jdbc = new JdbcTemplate(dataSource);
 
+            // 0. The backfill below claims V1..V24 are already applied. That is only true of
+            //    the prod database, whose schema pre-dates Flyway. On an empty database the
+            //    claim is a lie: the tables were never created, so Flyway skips straight to
+            //    V25, which then fails on the missing `huddle` table. Detect a real
+            //    pre-Flyway database by looking for a table V1 creates, rather than assuming.
+            if (!tableExists(jdbc, "users") && !tableExists(jdbc, "flyway_schema_history")) {
+                log.info("Empty database detected — running the full V1..V{} migration set",
+                        LEGACY_MIGRATIONS.get(LEGACY_MIGRATIONS.size() - 1)[0]);
+                flyway.migrate();
+                return;
+            }
+
             // 1. On a database that pre-dates Flyway, flyway_schema_history does not exist.
             //    baseline() creates it so the legacy-history backfill below has a table to
             //    write to, and so migrate() never tries to re-run the pre-existing schema.
@@ -79,6 +91,21 @@ public class DatabaseMigrationConfig {
             // 4. Apply everything from V25 onward.
             flyway.migrate();
         };
+    }
+
+    /** True if {@code name} exists in the connection's current schema. */
+    private boolean tableExists(JdbcTemplate jdbc, String name) {
+        try {
+            return Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM information_schema.tables " +
+                "WHERE table_schema = current_schema() AND table_name = ?)",
+                Boolean.class, name));
+        } catch (Exception e) {
+            // Treat an unreadable catalog as "not empty" so we fall through to the
+            // legacy path — the conservative choice for the existing prod database.
+            log.warn("Could not check for table {}: {}", name, e.getMessage());
+            return true;
+        }
     }
 
     private void ensureLegacyHistoryEntries(JdbcTemplate jdbc) {
