@@ -1,0 +1,24 @@
+# Backend build context. Keep this tight — everything here is uploaded to the
+# Docker daemon on every build, and Render builds from this same context.
+.git
+.github
+.idea
+target
+frontend
+uploads
+tests
+postman
+
+# Docs / scratch — none of it is needed to build the jar
+docs
+scripts
+*.md
+!README.md
+*.postman_collection.json
+*.csv
+*.sh
+
+# Secrets must never be baked into an image layer
+.env
+.env.*
+*.env
