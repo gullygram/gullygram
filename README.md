@@ -90,7 +90,7 @@ npm run dev
 ## 📱 Mobile Deployment (Android)
 
 GullyGram uses **Capacitor** to wrap the React web app into a native Android APK.
-See [ANDROID_DEPLOYMENT_GUIDE.md](ANDROID_DEPLOYMENT_GUIDE.md) for full instructions.
+See [ANDROID_DEPLOYMENT_GUIDE.md](docs/deployment/ANDROID_DEPLOYMENT_GUIDE.md) for full instructions.
 
 ```bash
 cd frontend
@@ -103,19 +103,21 @@ npx cap open android
 
 ## 📚 Documentation & Artifacts
 
-- **API Collection**: [Week 5 Postman JSON](WEEK5_POSTMAN_COLLECTION.json)
-- **Competitive Analysis**: [Why GullyGram Wins](COMPETITIVE_ANALYSIS.md)
-- **Viral Strategy**: [Growth Roadmap](VIRAL_GROWTH_STRATEGY.md)
-- **Implementation Details**: [WEEK5_IMPLEMENTATION.md](WEEK5_IMPLEMENTATION.md)
+All docs live under [`docs/`](docs/) — architecture, strategy, planning, implementation, testing, deployment, and reports.
+
+- **API Collection**: [Week 5 Postman JSON](postman/WEEK5_POSTMAN_COLLECTION.json)
+- **Competitive Analysis**: [Why GullyGram Wins](docs/strategy/COMPETITIVE_ANALYSIS.md)
+- **Viral Strategy**: [Growth Roadmap](docs/strategy/VIRAL_GROWTH_STRATEGY.md)
+- **Implementation Details**: [WEEK5_IMPLEMENTATION.md](docs/implementation/WEEK5_IMPLEMENTATION.md)
 
 ---
 
 ## 🧪 Testing
 
 ### Backend Verification
-Run the automated script to test Auth, Posts, and Marketplace limits:
+Run the automated script to test Auth, Posts, and Marketplace limits (scripts expect the repo root as the working directory):
 ```bash
-./verify_week5_backend.sh
+./scripts/verify_week5_backend.sh
 ```
 
 ### Frontend Testing
