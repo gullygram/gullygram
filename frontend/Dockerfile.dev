@@ -1,0 +1,17 @@
+# Vite dev server for local Docker. The production frontend is built and hosted
+# by Vercel, so this image is intentionally dev-only — there is no nginx stage.
+FROM node:22-alpine
+
+WORKDIR /app
+
+# Install deps in their own layer so editing source doesn't reinstall the tree.
+COPY package.json package-lock.json ./
+RUN npm ci
+
+COPY . .
+
+EXPOSE 3000
+
+# --host binds 0.0.0.0; Vite defaults to localhost, which is unreachable from
+# outside the container even with the port published.
+CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0"]
