@@ -4,7 +4,6 @@
 .github
 .idea
 target
-frontend
 uploads
 tests
 postman
