@@ -45,7 +45,8 @@ GullyGram is a next-generation social platform focusing on **Hyperlocal Utility*
 - **Security**: Spring Security + JWT.
 - **Build**: Maven.
 
-### Frontend (React 18)
+### Frontend (React 18) — separate repo
+Lives in [gullygram/gullygram-frontend](https://github.com/gullygram/gullygram-frontend).
 - **Language**: TypeScript.
 - **Build**: Vite.
 - **Styling**: TailwindCSS.
@@ -78,11 +79,14 @@ docker-compose up -d
 ```
 
 ### 3. Run Frontend
+The frontend is a separate repository:
+[gullygram/gullygram-frontend](https://github.com/gullygram/gullygram-frontend).
+Clone it alongside this one and start it there — it proxies to the backend on
+`:8080`:
 ```bash
-cd frontend
-npm install
-npm run dev
-# App accesible at http://localhost:3000
+git clone git@github.com:gullygram/gullygram-frontend.git
+cd gullygram-frontend && npm install && npm run dev
+# App accessible at http://localhost:3000
 ```
 
 ---
@@ -90,10 +94,13 @@ npm run dev
 ## 📱 Mobile Deployment (Android)
 
 GullyGram uses **Capacitor** to wrap the React web app into a native Android APK.
-See [ANDROID_DEPLOYMENT_GUIDE.md](ANDROID_DEPLOYMENT_GUIDE.md) for full instructions.
+The mobile build lives in the
+[gullygram-frontend](https://github.com/gullygram/gullygram-frontend) repo; see
+[ANDROID_DEPLOYMENT_GUIDE.md](docs/deployment/ANDROID_DEPLOYMENT_GUIDE.md) for
+full instructions.
 
 ```bash
-cd frontend
+# in the gullygram-frontend repo
 npm run build
 npx cap sync
 npx cap open android
@@ -103,24 +110,26 @@ npx cap open android
 
 ## 📚 Documentation & Artifacts
 
-- **API Collection**: [Week 5 Postman JSON](WEEK5_POSTMAN_COLLECTION.json)
-- **Competitive Analysis**: [Why GullyGram Wins](COMPETITIVE_ANALYSIS.md)
-- **Viral Strategy**: [Growth Roadmap](VIRAL_GROWTH_STRATEGY.md)
-- **Implementation Details**: [WEEK5_IMPLEMENTATION.md](WEEK5_IMPLEMENTATION.md)
+All docs live under [`docs/`](docs/) — architecture, strategy, planning, implementation, testing, deployment, and reports.
+
+- **API Collection**: [Week 5 Postman JSON](postman/WEEK5_POSTMAN_COLLECTION.json)
+- **Competitive Analysis**: [Why GullyGram Wins](docs/strategy/COMPETITIVE_ANALYSIS.md)
+- **Viral Strategy**: [Growth Roadmap](docs/strategy/VIRAL_GROWTH_STRATEGY.md)
+- **Implementation Details**: [WEEK5_IMPLEMENTATION.md](docs/implementation/WEEK5_IMPLEMENTATION.md)
 
 ---
 
 ## 🧪 Testing
 
 ### Backend Verification
-Run the automated script to test Auth, Posts, and Marketplace limits:
+Run the automated script to test Auth, Posts, and Marketplace limits (scripts expect the repo root as the working directory):
 ```bash
-./verify_week5_backend.sh
+./scripts/verify_week5_backend.sh
 ```
 
 ### Frontend Testing
-- **Events**: Verify radius slider at `/events`.
-- **Signup**: Verify "Company" toggle at `/signup`.
+Frontend tests live in the
+[gullygram-frontend](https://github.com/gullygram/gullygram-frontend) repo.
 
 ---
 

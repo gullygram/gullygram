@@ -104,6 +104,9 @@ $RECYCLE.BIN/
 # Application specific
 application-local.yml
 application-local.properties
+
+# Runtime user uploads — not source
+uploads/
 *.env
 .env.local
 .env.*.local
