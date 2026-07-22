@@ -231,7 +231,7 @@ public class AuthService {
 
     /** True when the email is on the configured platform-admin list. */
     private boolean isAdminEmail(String email) {
-        if (!StringUtils.hasText(email)) {
+        if (!StringUtils.hasText(email) || !StringUtils.hasText(adminEmails)) {
             return false;
         }
         for (String admin : adminEmails.split(",")) {
