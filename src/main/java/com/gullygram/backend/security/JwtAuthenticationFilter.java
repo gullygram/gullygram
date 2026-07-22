@@ -12,8 +12,10 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
 
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+
 import java.io.IOException;
-import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 @Component
@@ -34,8 +36,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 UUID userId = jwtUtil.getUserIdFromToken(jwt);
 
                 if (userRepository.existsById(userId)) {
+                    var role = jwtUtil.getRoleFromToken(jwt);
                     UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
-                        userId, null, new ArrayList<>()
+                        userId, null,
+                        List.of(new SimpleGrantedAuthority("ROLE_" + role.name()))
                     );
                     authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
 

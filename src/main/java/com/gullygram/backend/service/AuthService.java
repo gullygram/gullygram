@@ -118,7 +118,7 @@ public class AuthService {
             }
         }
 
-        String token = jwtUtil.generateToken(user.getId());
+        String token = jwtUtil.generateToken(user.getId(), user.getRole());
 
         return AuthResponse.builder()
             .accessToken(token)
@@ -210,7 +210,7 @@ public class AuthService {
         UserProfile profile = userProfileRepository.findById(user.getId())
             .orElseThrow(() -> new BadRequestException("Profile not found"));
 
-        String token = jwtUtil.generateToken(user.getId());
+        String token = jwtUtil.generateToken(user.getId(), user.getRole());
 
         return AuthResponse.builder()
             .accessToken(token)
@@ -258,7 +258,7 @@ public class AuthService {
         UserProfile profile = userProfileRepository.findById(user.getId())
             .orElseThrow(() -> new BadRequestException("Profile not found"));
 
-        String token = jwtUtil.generateToken(user.getId());
+        String token = jwtUtil.generateToken(user.getId(), user.getRole());
 
         return AuthResponse.builder()
             .accessToken(token)
@@ -291,7 +291,7 @@ public class AuthService {
             UserProfile profile = userProfileRepository.findById(user.getId())
                 .orElseThrow(() -> new BadRequestException("Profile not found"));
 
-            String token = jwtUtil.generateToken(user.getId());
+            String token = jwtUtil.generateToken(user.getId(), user.getRole());
 
             return AuthResponse.builder()
                 .accessToken(token)
@@ -360,7 +360,7 @@ public class AuthService {
 
         userProfileRepository.save(profile);
 
-        String token = jwtUtil.generateToken(user.getId());
+        String token = jwtUtil.generateToken(user.getId(), user.getRole());
 
         return AuthResponse.builder()
             .accessToken(token)
@@ -401,7 +401,7 @@ public class AuthService {
             UserProfile profile = userProfileRepository.findById(user.getId())
                 .orElseThrow(() -> new BadRequestException("Profile not found"));
             return AuthResponse.builder()
-                .accessToken(jwtUtil.generateToken(user.getId()))
+                .accessToken(jwtUtil.generateToken(user.getId(), user.getRole()))
                 .userId(user.getId())
                 .alias(profile.getAlias())
                 .profileComplete(StringUtils.hasText(profile.getRealName()))
@@ -431,7 +431,7 @@ public class AuthService {
         userProfileRepository.save(profile);
 
         return AuthResponse.builder()
-            .accessToken(jwtUtil.generateToken(user.getId()))
+            .accessToken(jwtUtil.generateToken(user.getId(), user.getRole()))
             .userId(user.getId())
             .alias(profile.getAlias())
             .profileComplete(StringUtils.hasText(profile.getRealName()))
@@ -532,7 +532,7 @@ public class AuthService {
         UserProfile profile = userProfileRepository.findById(user.getId())
             .orElseThrow(() -> new BadRequestException("Profile not found"));
 
-        String token = jwtUtil.generateToken(user.getId());
+        String token = jwtUtil.generateToken(user.getId(), user.getRole());
 
         return AuthResponse.builder()
             .accessToken(token)
