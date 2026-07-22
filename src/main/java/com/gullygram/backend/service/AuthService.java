@@ -498,7 +498,8 @@ public class AuthService {
     }
 
     /** Build an alias matching {@code ^[a-zA-Z0-9_]+$} (3-50 chars), unique vs existing profiles. */
-    private String generateUniqueAlias(String seed) {
+    /** Package-private: also used by CoachAdminService when provisioning coach accounts. */
+    String generateUniqueAlias(String seed) {
         String base = (seed == null ? "" : seed.toLowerCase().replaceAll("[^a-z0-9_]", ""));
         if (base.length() < 3) base = base + "user";
         if (base.length() > 40) base = base.substring(0, 40);

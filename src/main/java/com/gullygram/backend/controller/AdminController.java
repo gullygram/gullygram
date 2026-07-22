@@ -25,7 +25,18 @@ import java.util.UUID;
 public class AdminController {
 
     private final AdminService adminService;
+    private final com.gullygram.backend.service.SocietyAdminService societyAdminService;
+    private final com.gullygram.backend.service.CoachAdminService coachAdminService;
     private final CurrentUser currentUser;
+
+    /** Dashboard stat cards: active society + coach counts. */
+    @GetMapping("/overview")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> overview() {
+        return ResponseEntity.ok(ApiResponse.success(Map.of(
+            "totalSocieties", societyAdminService.countActive(),
+            "totalCoaches", coachAdminService.countAll()
+        )));
+    }
 
     @GetMapping("/users")
     public ResponseEntity<ApiResponse<Page<AdminUserResponse>>> listUsers(
