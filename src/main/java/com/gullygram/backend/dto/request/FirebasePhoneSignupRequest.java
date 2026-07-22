@@ -19,4 +19,7 @@ public class FirebasePhoneSignupRequest {
     @NotBlank(message = "Real name is required")
     @Size(min = 2, max = 100, message = "Real name must be between 2 and 100 characters")
     private String realName;
+
+    // Global role chosen at signup: "USER" (default) or "COACH". ADMIN rejected.
+    private String role;
 }
