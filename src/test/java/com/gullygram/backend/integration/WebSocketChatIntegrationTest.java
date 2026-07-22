@@ -103,8 +103,8 @@ public class WebSocketChatIntegrationTest {
 
     @Test
     public void testSendAndReceiveMessage() throws Exception {
-        String tokenA = jwtUtil.generateToken(userA.getId());
-        String tokenB = jwtUtil.generateToken(userB.getId());
+        String tokenA = jwtUtil.generateToken(userA.getId(), userA.getRole());
+        String tokenB = jwtUtil.generateToken(userB.getId(), userB.getRole());
 
         BlockingQueue<MessageResponse> blockingQueue = new LinkedBlockingDeque<>();
 
