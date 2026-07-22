@@ -30,4 +30,7 @@ public class SignupRequest {
     // Company Registration Fields
     private String accountType; // "INDIVIDUAL" or "COMPANY"
     private String marketingCategory;
+
+    // Global role chosen at signup: "USER" (default) or "COACH". ADMIN rejected.
+    private String role;
 }

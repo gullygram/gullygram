@@ -52,6 +52,10 @@ public class AuthService {
     @Value("${app.email.reset-expiry-minutes:15}")
     private int resetExpiryMinutes;
 
+    // Comma-separated emails that are always platform admins (admins never self-signup).
+    @Value("${app.admin-emails:gullygram@gmail.com}")
+    private String adminEmails;
+
     @Transactional
     public AuthResponse signup(SignupRequest request) {
         String email = StringUtils.hasText(request.getEmail()) ? request.getEmail().trim().toLowerCase() : null;
@@ -93,6 +97,7 @@ public class AuthService {
                 ? User.AccountType.COMPANY
                 : User.AccountType.INDIVIDUAL
             )
+            .role(resolveSignupRole(request.getRole(), email))
             .marketingCategory(request.getMarketingCategory())
             .emailVerified(email == null)
             .emailVerificationToken(verificationToken)
@@ -123,6 +128,7 @@ public class AuthService {
         return AuthResponse.builder()
             .accessToken(token)
             .userId(user.getId())
+            .role(user.getRole().name())
             .alias(profile.getAlias())
             .profileComplete(StringUtils.hasText(profile.getRealName()))
             .emailVerified(user.getEmailVerified())
@@ -206,6 +212,7 @@ public class AuthService {
         }
 
         assertLoginAllowed(user);
+        applyAdminEmailPromotion(user);
 
         UserProfile profile = userProfileRepository.findById(user.getId())
             .orElseThrow(() -> new BadRequestException("Profile not found"));
@@ -215,10 +222,49 @@ public class AuthService {
         return AuthResponse.builder()
             .accessToken(token)
             .userId(user.getId())
+            .role(user.getRole().name())
             .alias(profile.getAlias())
             .profileComplete(StringUtils.hasText(profile.getRealName()))
             .emailVerified(user.getEmailVerified() != null && user.getEmailVerified())
             .build();
+    }
+
+    /** True when the email is on the configured platform-admin list. */
+    private boolean isAdminEmail(String email) {
+        if (!StringUtils.hasText(email)) {
+            return false;
+        }
+        for (String admin : adminEmails.split(",")) {
+            if (admin.trim().equalsIgnoreCase(email.trim())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Signup may request USER or COACH; anything else (incl. ADMIN) is rejected.
+     * Exception: accounts created with a configured admin email are always ADMIN.
+     */
+    private User.Role resolveSignupRole(String requested, String email) {
+        if (isAdminEmail(email)) {
+            return User.Role.ADMIN;
+        }
+        if (!StringUtils.hasText(requested)) {
+            return User.Role.USER;
+        }
+        String normalized = requested.trim().toUpperCase();
+        if ("USER".equals(normalized)) return User.Role.USER;
+        if ("COACH".equals(normalized)) return User.Role.COACH;
+        throw new BadRequestException("Invalid role: only USER or COACH can sign up");
+    }
+
+    /** Auto-promote admin-email accounts on login — the rule may postdate the account. */
+    private void applyAdminEmailPromotion(User user) {
+        if (user.getRole() != User.Role.ADMIN && isAdminEmail(user.getEmail())) {
+            user.setRole(User.Role.ADMIN);
+            userRepository.save(user);
+        }
     }
 
     /** Blocks sign-in for accounts that have been deleted or suspended, across every login path. */
@@ -254,6 +300,7 @@ public class AuthService {
             .orElseThrow(() -> new UnauthorizedException("User not found"));
 
         assertLoginAllowed(user);
+        applyAdminEmailPromotion(user);
 
         UserProfile profile = userProfileRepository.findById(user.getId())
             .orElseThrow(() -> new BadRequestException("Profile not found"));
@@ -263,6 +310,7 @@ public class AuthService {
         return AuthResponse.builder()
             .accessToken(token)
             .userId(user.getId())
+            .role(user.getRole().name())
             .alias(profile.getAlias())
             .profileComplete(StringUtils.hasText(profile.getRealName()))
             .emailVerified(user.getEmailVerified() != null && user.getEmailVerified())
@@ -296,6 +344,7 @@ public class AuthService {
             return AuthResponse.builder()
                 .accessToken(token)
                 .userId(user.getId())
+                .role(user.getRole().name())
                 .alias(profile.getAlias())
                 .profileComplete(StringUtils.hasText(profile.getRealName()))
                 .emailVerified(user.getEmailVerified() != null && user.getEmailVerified())
@@ -346,6 +395,7 @@ public class AuthService {
             .status(User.UserStatus.ACTIVE)
             .karmaScore(100)
             .accountType(User.AccountType.INDIVIDUAL)
+            .role(resolveSignupRole(request.getRole(), null))
             .emailVerified(true)
             .build();
 
@@ -365,6 +415,7 @@ public class AuthService {
         return AuthResponse.builder()
             .accessToken(token)
             .userId(user.getId())
+            .role(user.getRole().name())
             .alias(profile.getAlias())
             .profileComplete(StringUtils.hasText(profile.getRealName()))
             .emailVerified(true)
@@ -398,11 +449,13 @@ public class AuthService {
         if (existing.isPresent()) {
             User user = existing.get();
             assertLoginAllowed(user);
+            applyAdminEmailPromotion(user);
             UserProfile profile = userProfileRepository.findById(user.getId())
                 .orElseThrow(() -> new BadRequestException("Profile not found"));
             return AuthResponse.builder()
                 .accessToken(jwtUtil.generateToken(user.getId(), user.getRole()))
                 .userId(user.getId())
+                .role(user.getRole().name())
                 .alias(profile.getAlias())
                 .profileComplete(StringUtils.hasText(profile.getRealName()))
                 .emailVerified(true)
@@ -417,6 +470,7 @@ public class AuthService {
             .status(User.UserStatus.ACTIVE)
             .karmaScore(100)
             .accountType(User.AccountType.INDIVIDUAL)
+            .role(resolveSignupRole(request.getRole(), email))
             .emailVerified(true)
             .build();
         user = userRepository.save(user);
@@ -433,6 +487,7 @@ public class AuthService {
         return AuthResponse.builder()
             .accessToken(jwtUtil.generateToken(user.getId(), user.getRole()))
             .userId(user.getId())
+            .role(user.getRole().name())
             .alias(profile.getAlias())
             .profileComplete(StringUtils.hasText(profile.getRealName()))
             .emailVerified(true)
@@ -537,6 +592,7 @@ public class AuthService {
         return AuthResponse.builder()
             .accessToken(token)
             .userId(user.getId())
+            .role(user.getRole().name())
             .alias(profile.getAlias())
             .profileComplete(StringUtils.hasText(profile.getRealName()))
             .emailVerified(user.getEmailVerified() != null && user.getEmailVerified())
