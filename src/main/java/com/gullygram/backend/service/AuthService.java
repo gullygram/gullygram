@@ -77,9 +77,11 @@ public class AuthService {
             throw new BadRequestException("Phone already registered");
         }
 
-        if (userProfileRepository.existsByAlias(request.getAlias())) {
-            throw new BadRequestException("Alias already taken");
-        }
+        // Alias is never asked at signup — always auto-generated from the email
+        // (or real name for phone-only signups). Users can rename it later.
+        String alias = generateUniqueAlias(email != null
+            ? email.substring(0, email.indexOf('@'))
+            : request.getRealName());
 
         String verificationToken = email != null ? UUID.randomUUID().toString() : null;
         LocalDateTime verificationExpiresAt = email != null
@@ -108,7 +110,7 @@ public class AuthService {
 
         UserProfile profile = UserProfile.builder()
             .user(user)
-            .alias(request.getAlias())
+            .alias(alias)
             .realName(request.getRealName())
             .defaultRadiusKm(10)
             .build();
@@ -243,20 +245,20 @@ public class AuthService {
     }
 
     /**
-     * Signup may request USER or COACH; anything else (incl. ADMIN) is rejected.
-     * Exception: accounts created with a configured admin email are always ADMIN.
+     * Public signup is USER-only: coach accounts are provisioned by admins (see
+     * AdminController role management) and shared with the coach, and ADMIN is
+     * never self-signup. Exception: accounts created with a configured admin
+     * email are always ADMIN. Re-add COACH here if self-serve coach signup
+     * returns.
      */
     private User.Role resolveSignupRole(String requested, String email) {
         if (isAdminEmail(email)) {
             return User.Role.ADMIN;
         }
-        if (!StringUtils.hasText(requested)) {
+        if (!StringUtils.hasText(requested) || "USER".equalsIgnoreCase(requested.trim())) {
             return User.Role.USER;
         }
-        String normalized = requested.trim().toUpperCase();
-        if ("USER".equals(normalized)) return User.Role.USER;
-        if ("COACH".equals(normalized)) return User.Role.COACH;
-        throw new BadRequestException("Invalid role: only USER or COACH can sign up");
+        throw new BadRequestException("Only USER signup is available");
     }
 
     /** Auto-promote admin-email accounts on login — the rule may postdate the account. */
