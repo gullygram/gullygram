@@ -8,11 +8,13 @@ import lombok.Data;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Admin create/update payload for a coach. Create provisions the COACH login
  * account (email + password chosen by the admin, shared with the coach).
  * On update, email is ignored and password is optional (set to reset it).
+ * Sports are tagged from the assigned societies' sports (societySportIds).
  */
 @Data
 public class CoachRequest {
@@ -33,32 +35,23 @@ public class CoachRequest {
 
     private Integer experienceYears;
 
+    // Societies this coach is assigned to. Replaces the set on update.
+    private List<UUID> societyIds = new ArrayList<>();
+
+    // Society sports this coach coaches (tagged). Replaces the set on update.
+    private List<UUID> societySportIds = new ArrayList<>();
+
+    // Coach-level certification/achievement documents. Replaces the list on update.
     @Valid
-    private List<SportEntry> sports = new ArrayList<>();
-
-    // Societies this coach is assigned to (admin-managed). Replaces the set on update.
-    private List<java.util.UUID> societyIds = new ArrayList<>();
-
-    @Data
-    public static class SportEntry {
-        @NotBlank(message = "Sport name is required")
-        @Size(max = 60)
-        private String sportName;
-
-        // Number of classes/batches the coach runs for this sport.
-        private Integer classCount;
-
-        @Valid
-        private List<DocumentEntry> documents = new ArrayList<>();
-    }
+    private List<DocumentEntry> documents = new ArrayList<>();
 
     @Data
     public static class DocumentEntry {
         @Size(max = 120)
-        private String documentName;
+        private String name;
 
         @NotBlank(message = "Document URL is required")
         @Size(max = 500)
-        private String documentUrl; // URL returned by /api/media/upload
+        private String url; // URL returned by /api/media/upload
     }
 }

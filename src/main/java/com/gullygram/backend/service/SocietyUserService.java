@@ -47,48 +47,42 @@ public class SocietyUserService {
     public List<SocietyCoachResponse> getCoaches(UUID societyId) {
         findSociety(societyId); // 404 if missing/deleted
         return coachSocietyRepository.findCoachesBySocietyId(societyId).stream()
-            .map(SocietyCoachResponse::from)
+            .map(c -> SocietyCoachResponse.from(c, societyId))
             .toList();
     }
 
     /**
-     * Sports supported in a society = distinct sport names across its assigned
-     * coaches, each with a coach count and the caller's per-sport state.
+     * Sports offered by a society (society-owned: name + logo + class count),
+     * each with its coach count (coaches tagged to it) and the caller's state.
      */
     @Transactional(readOnly = true)
     public List<SocietySportResponse> getSports(UUID societyId, UUID userId) {
-        findSociety(societyId);
+        Society society = findSociety(societyId);
 
-        // Per sport: coach count (distinct coaches) and class count (sum of each
-        // coach's classes for that sport).
-        Map<String, Integer> coachCountBySport = new LinkedHashMap<>();
-        Map<String, Integer> classCountBySport = new LinkedHashMap<>();
+        // Count coaches tagged to each society sport.
+        Map<UUID, Integer> coachCountBySportId = new HashMap<>();
         for (CoachProfile coach : coachSocietyRepository.findCoachesBySocietyId(societyId)) {
-            Set<String> seen = new HashSet<>();
-            for (CoachSport sport : coach.getSports()) {
-                String name = sport.getSportName();
-                if (seen.add(name)) {
-                    coachCountBySport.merge(name, 1, Integer::sum);
+            for (SocietySport tagged : coach.getTaggedSports()) {
+                if (tagged.getSociety() != null && societyId.equals(tagged.getSociety().getId())) {
+                    coachCountBySportId.merge(tagged.getId(), 1, Integer::sum);
                 }
-                classCountBySport.merge(name,
-                    sport.getClassCount() != null ? sport.getClassCount() : 0, Integer::sum);
             }
         }
 
-        // The caller's requests in this society, to derive per-sport state.
         List<EnrollmentRequest> myRequests =
             enrollmentRequestRepository.findByUserIdAndSocietyId(userId, societyId);
 
-        List<SocietySportResponse> result = new ArrayList<>();
-        coachCountBySport.forEach((sportName, count) ->
-            result.add(SocietySportResponse.builder()
-                .sportName(sportName)
-                .coachCount(count)
-                .classCount(classCountBySport.getOrDefault(sportName, 0))
-                .userState(userState(myRequests, sportName))
-                .build()));
-        result.sort(Comparator.comparing(SocietySportResponse::getSportName));
-        return result;
+        return society.getSports().stream()
+            .map(sport -> SocietySportResponse.builder()
+                .id(sport.getId())
+                .sportName(sport.getName())
+                .logoUrl(sport.getLogoUrl())
+                .coachCount(coachCountBySportId.getOrDefault(sport.getId(), 0))
+                .classCount(sport.getClassCount() != null ? sport.getClassCount() : 0)
+                .userState(userState(myRequests, sport.getName()))
+                .build())
+            .sorted(Comparator.comparing(SocietySportResponse::getSportName))
+            .toList();
     }
 
     /** ENROLLED if any enroll request; else DEMO_REQUESTED if a pending demo; else NONE. */
@@ -116,10 +110,9 @@ public class SocietyUserService {
         Society society = findSociety(societyId);
         String sportName = payload.getSportName().trim();
 
-        // Sport must actually be supported here.
-        boolean supported = coachSocietyRepository.findCoachesBySocietyId(societyId).stream()
-            .flatMap(c -> c.getSports().stream())
-            .anyMatch(s -> s.getSportName().equals(sportName));
+        // Sport must be one the society offers.
+        boolean supported = society.getSports().stream()
+            .anyMatch(s -> s.getName().equals(sportName));
         if (!supported) {
             throw new BadRequestException("This sport is not offered in this society");
         }
@@ -173,12 +166,18 @@ public class SocietyUserService {
             .build());
 
         // Return the updated per-sport state so the UI can refresh buttons.
+        SocietySport sport = society.getSports().stream()
+            .filter(s -> s.getName().equals(sportName)).findFirst().orElse(null);
         int coachCount = (int) coachSocietyRepository.findCoachesBySocietyId(societyId).stream()
-            .filter(c -> c.getSports().stream().anyMatch(s -> s.getSportName().equals(sportName)))
+            .filter(c -> c.getTaggedSports().stream().anyMatch(s -> s.getName().equals(sportName)
+                && s.getSociety() != null && societyId.equals(s.getSociety().getId())))
             .count();
         return SocietySportResponse.builder()
+            .id(sport != null ? sport.getId() : null)
             .sportName(sportName)
+            .logoUrl(sport != null ? sport.getLogoUrl() : null)
             .coachCount(coachCount)
+            .classCount(sport != null && sport.getClassCount() != null ? sport.getClassCount() : 0)
             .userState(userState(
                 enrollmentRequestRepository.findByUserIdAndSocietyId(userId, societyId), sportName))
             .build();
