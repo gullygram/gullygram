@@ -34,6 +34,10 @@ public class CoachSport {
     @Column(name = "sport_name", nullable = false, length = 60)
     private String sportName;
 
+    @Column(name = "class_count", nullable = false)
+    @Builder.Default
+    private Integer classCount = 0;
+
     @OneToMany(mappedBy = "coachSport", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     @Builder.Default
     private List<CoachSportDocument> documents = new ArrayList<>();

@@ -40,6 +40,12 @@ public class CoachProfile {
     @Column(nullable = false, length = 100)
     private String name;
 
+    @Column(name = "photo_url", length = 500)
+    private String photoUrl;
+
+    @Column(name = "experience_years")
+    private Integer experienceYears;
+
     @OneToMany(mappedBy = "coachProfile", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     @Builder.Default
     private List<CoachSport> sports = new ArrayList<>();

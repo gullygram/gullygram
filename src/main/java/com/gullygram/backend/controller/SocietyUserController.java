@@ -44,6 +44,13 @@ public class SocietyUserController {
             societyUserService.getSports(id, currentUser.getUserId())));
     }
 
+    @GetMapping("/{id}/stats")
+    public ResponseEntity<ApiResponse<java.util.Map<String, Object>>> stats(@PathVariable UUID id) {
+        return ResponseEntity.ok(ApiResponse.success(java.util.Map.of(
+            "activePlayers", societyUserService.activePlayers(currentUser.getUserId(), id)
+        )));
+    }
+
     @GetMapping("/{id}/activity")
     public ResponseEntity<ApiResponse<Page<SocietyActivityResponse>>> activity(
             @PathVariable UUID id,
