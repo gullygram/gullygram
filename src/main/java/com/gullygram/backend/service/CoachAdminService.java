@@ -9,7 +9,9 @@ import com.gullygram.backend.entity.User;
 import com.gullygram.backend.entity.UserProfile;
 import com.gullygram.backend.exception.BadRequestException;
 import com.gullygram.backend.exception.ResourceNotFoundException;
+import com.gullygram.backend.entity.Society;
 import com.gullygram.backend.repository.CoachProfileRepository;
+import com.gullygram.backend.repository.SocietyRepository;
 import com.gullygram.backend.repository.UserProfileRepository;
 import com.gullygram.backend.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -35,6 +37,7 @@ public class CoachAdminService {
     private final CoachProfileRepository coachProfileRepository;
     private final UserRepository userRepository;
     private final UserProfileRepository userProfileRepository;
+    private final SocietyRepository societyRepository;
     private final PasswordEncoder passwordEncoder;
     private final AuthService authService;
 
@@ -93,6 +96,7 @@ public class CoachAdminService {
             .createdBy(adminId)
             .build();
         applySports(profile, request);
+        applySocieties(profile, request);
 
         return CoachResponse.from(coachProfileRepository.save(profile), user);
     }
@@ -118,6 +122,7 @@ public class CoachAdminService {
         // Replace the sports list wholesale — the request carries the full state.
         profile.getSports().clear();
         applySports(profile, request);
+        applySocieties(profile, request);
 
         return CoachResponse.from(coachProfileRepository.save(profile), user);
     }
@@ -158,6 +163,17 @@ public class CoachAdminService {
                     .build());
             }
             profile.getSports().add(sport);
+        }
+    }
+
+    /** Replace the coach's society assignments from the request's societyIds. */
+    private void applySocieties(CoachProfile profile, CoachRequest request) {
+        profile.getSocieties().clear();
+        if (request.getSocietyIds() == null) return;
+        for (UUID societyId : request.getSocietyIds()) {
+            Society society = societyRepository.findByIdAndDeletedFalse(societyId)
+                .orElseThrow(() -> new BadRequestException("Society not found: " + societyId));
+            profile.getSocieties().add(society);
         }
     }
 
