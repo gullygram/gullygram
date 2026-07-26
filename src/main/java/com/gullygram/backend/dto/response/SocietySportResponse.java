@@ -12,7 +12,9 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class SocietySportResponse {
 
+    private java.util.UUID id;
     private String sportName;
+    private String logoUrl;
     private int coachCount;
     private int classCount;
     private String userState; // NONE | DEMO_REQUESTED | ENROLLED

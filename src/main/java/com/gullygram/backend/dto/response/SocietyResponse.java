@@ -7,6 +7,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 
 @Data
@@ -19,7 +20,19 @@ public class SocietyResponse {
     private String name;
     private String fullAddress;
     private String bannerUrl;
+    private List<SportInfo> sports;
     private LocalDateTime createdAt;
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class SportInfo {
+        private UUID id;
+        private String name;
+        private String logoUrl;
+        private Integer classCount;
+    }
 
     public static SocietyResponse from(Society society) {
         return SocietyResponse.builder()
@@ -27,6 +40,14 @@ public class SocietyResponse {
             .name(society.getName())
             .fullAddress(society.getFullAddress())
             .bannerUrl(society.getBannerUrl())
+            .sports(society.getSports().stream()
+                .map(s -> SportInfo.builder()
+                    .id(s.getId())
+                    .name(s.getName())
+                    .logoUrl(s.getLogoUrl())
+                    .classCount(s.getClassCount())
+                    .build())
+                .toList())
             .createdAt(society.getCreatedAt())
             .build();
     }

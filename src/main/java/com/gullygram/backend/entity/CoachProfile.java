@@ -25,8 +25,8 @@ import java.util.UUID;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@ToString(exclude = {"user", "sports", "societies"})
-@EqualsAndHashCode(exclude = {"user", "sports", "societies"})
+@ToString(exclude = {"user", "taggedSports", "societies", "documents"})
+@EqualsAndHashCode(exclude = {"user", "taggedSports", "societies", "documents"})
 public class CoachProfile {
 
     @Id
@@ -46,10 +46,6 @@ public class CoachProfile {
     @Column(name = "experience_years")
     private Integer experienceYears;
 
-    @OneToMany(mappedBy = "coachProfile", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
-    @Builder.Default
-    private List<CoachSport> sports = new ArrayList<>();
-
     /** Societies this coach is assigned to (admin-managed). */
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(
@@ -59,6 +55,21 @@ public class CoachProfile {
     )
     @Builder.Default
     private java.util.Set<Society> societies = new java.util.HashSet<>();
+
+    /** Society sports this coach is tagged to coach. */
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(
+        name = "coach_society_sports",
+        joinColumns = @JoinColumn(name = "coach_profile_id"),
+        inverseJoinColumns = @JoinColumn(name = "society_sport_id")
+    )
+    @Builder.Default
+    private java.util.Set<SocietySport> taggedSports = new java.util.HashSet<>();
+
+    /** Certification/achievement documents (coach level). */
+    @OneToMany(mappedBy = "coachProfile", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    @Builder.Default
+    private List<CoachDocument> documents = new ArrayList<>();
 
     @Column(name = "created_by")
     private UUID createdBy;
