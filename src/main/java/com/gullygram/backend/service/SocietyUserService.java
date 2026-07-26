@@ -59,8 +59,10 @@ public class SocietyUserService {
     public List<SocietySportResponse> getSports(UUID societyId, UUID userId) {
         findSociety(societyId);
 
-        // Count coaches per sport name.
+        // Per sport: coach count (distinct coaches) and class count (sum of each
+        // coach's classes for that sport).
         Map<String, Integer> coachCountBySport = new LinkedHashMap<>();
+        Map<String, Integer> classCountBySport = new LinkedHashMap<>();
         for (CoachProfile coach : coachSocietyRepository.findCoachesBySocietyId(societyId)) {
             Set<String> seen = new HashSet<>();
             for (CoachSport sport : coach.getSports()) {
@@ -68,6 +70,8 @@ public class SocietyUserService {
                 if (seen.add(name)) {
                     coachCountBySport.merge(name, 1, Integer::sum);
                 }
+                classCountBySport.merge(name,
+                    sport.getClassCount() != null ? sport.getClassCount() : 0, Integer::sum);
             }
         }
 
@@ -80,6 +84,7 @@ public class SocietyUserService {
             result.add(SocietySportResponse.builder()
                 .sportName(sportName)
                 .coachCount(count)
+                .classCount(classCountBySport.getOrDefault(sportName, 0))
                 .userState(userState(myRequests, sportName))
                 .build()));
         result.sort(Comparator.comparing(SocietySportResponse::getSportName));
@@ -177,6 +182,22 @@ public class SocietyUserService {
             .userState(userState(
                 enrollmentRequestRepository.findByUserIdAndSocietyId(userId, societyId), sportName))
             .build();
+    }
+
+    /**
+     * The caller's "active players" in this society = distinct member names
+     * across their ENROLL requests (across all sports).
+     */
+    @Transactional(readOnly = true)
+    public int activePlayers(UUID userId, UUID societyId) {
+        findSociety(societyId);
+        Set<String> players = new HashSet<>();
+        for (EnrollmentRequest r : enrollmentRequestRepository.findByUserIdAndSocietyId(userId, societyId)) {
+            if (r.getType() == EnrollmentRequest.Type.ENROLL) {
+                r.getMembers().forEach(m -> players.add(m.getName().toLowerCase()));
+            }
+        }
+        return players.size();
     }
 
     private Society findSociety(UUID societyId) {

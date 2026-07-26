@@ -14,5 +14,6 @@ public class SocietySportResponse {
 
     private String sportName;
     private int coachCount;
+    private int classCount;
     private String userState; // NONE | DEMO_REQUESTED | ENROLLED
 }

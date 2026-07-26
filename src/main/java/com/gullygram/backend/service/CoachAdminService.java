@@ -93,6 +93,8 @@ public class CoachAdminService {
         CoachProfile profile = CoachProfile.builder()
             .user(user)
             .name(request.getName().trim())
+            .photoUrl(request.getPhotoUrl())
+            .experienceYears(request.getExperienceYears())
             .createdBy(adminId)
             .build();
         applySports(profile, request);
@@ -107,6 +109,8 @@ public class CoachAdminService {
         User user = profile.getUser();
 
         profile.setName(request.getName().trim());
+        profile.setPhotoUrl(request.getPhotoUrl());
+        profile.setExperienceYears(request.getExperienceYears());
         // Keep the login account's display name in sync.
         userProfileRepository.findById(user.getId()).ifPresent(up -> {
             up.setRealName(request.getName().trim());
@@ -154,6 +158,7 @@ public class CoachAdminService {
             CoachSport sport = CoachSport.builder()
                 .coachProfile(profile)
                 .sportName(entry.getSportName().trim())
+                .classCount(entry.getClassCount() != null ? entry.getClassCount() : 0)
                 .build();
             for (CoachRequest.DocumentEntry doc : entry.getDocuments()) {
                 sport.getDocuments().add(CoachSportDocument.builder()

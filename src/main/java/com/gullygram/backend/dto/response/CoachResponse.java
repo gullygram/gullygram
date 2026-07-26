@@ -21,6 +21,8 @@ public class CoachResponse {
     private UUID userId;     // login account id
     private String name;
     private String email;
+    private String photoUrl;
+    private Integer experienceYears;
     private String status;   // ACTIVE | SUSPENDED (login account status)
     private List<SportInfo> sports;
     private List<SocietyRef> societies;
@@ -42,6 +44,7 @@ public class CoachResponse {
     public static class SportInfo {
         private UUID id;
         private String sportName;
+        private Integer classCount;
         private List<DocumentInfo> documents;
     }
 
@@ -61,6 +64,8 @@ public class CoachResponse {
             .userId(user.getId())
             .name(profile.getName())
             .email(user.getEmail())
+            .photoUrl(profile.getPhotoUrl())
+            .experienceYears(profile.getExperienceYears())
             .status(user.getStatus().name())
             .createdAt(profile.getCreatedAt())
             .societies(profile.getSocieties().stream()
@@ -70,6 +75,7 @@ public class CoachResponse {
                 .map(s -> SportInfo.builder()
                     .id(s.getId())
                     .sportName(s.getSportName())
+                    .classCount(s.getClassCount())
                     .documents(s.getDocuments().stream()
                         .map(d -> DocumentInfo.builder()
                             .id(d.getId())

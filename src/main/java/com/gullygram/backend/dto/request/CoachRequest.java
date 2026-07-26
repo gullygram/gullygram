@@ -27,6 +27,12 @@ public class CoachRequest {
     @Size(min = 6, message = "Password must be at least 6 characters")
     private String password; // required on create, optional on update (reset)
 
+    // Display details (admin-entered) shown on the society home.
+    @Size(max = 500)
+    private String photoUrl;
+
+    private Integer experienceYears;
+
     @Valid
     private List<SportEntry> sports = new ArrayList<>();
 
@@ -38,6 +44,9 @@ public class CoachRequest {
         @NotBlank(message = "Sport name is required")
         @Size(max = 60)
         private String sportName;
+
+        // Number of classes/batches the coach runs for this sport.
+        private Integer classCount;
 
         @Valid
         private List<DocumentEntry> documents = new ArrayList<>();
