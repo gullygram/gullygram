@@ -85,7 +85,7 @@ class AuthServicePhoneSignupTest {
                 if (u.getId() == null) u.setId(UUID.randomUUID());
                 return u;
             });
-            when(jwtUtil.generateToken(any())).thenReturn("jwt-token");
+            when(jwtUtil.generateToken(any(), any())).thenReturn("jwt-token");
 
             AuthResponse response = authService.signupWithFirebaseToken(request);
 

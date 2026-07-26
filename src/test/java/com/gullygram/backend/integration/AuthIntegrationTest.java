@@ -53,7 +53,6 @@ public class AuthIntegrationTest {
         SignupRequest req = new SignupRequest();
         req.setEmail("user_" + suffix + "@test.com");
         req.setPassword("Password123");
-        req.setAlias("TestUser_" + suffix);
         req.setRealName("Test User " + suffix);
         return req;
     }
@@ -102,16 +101,6 @@ public class AuthIntegrationTest {
     public void testSignup_ShortPassword_ShouldFail() throws Exception {
         SignupRequest req = validSignup("short");
         req.setPassword("12345");
-        mockMvc.perform(post("/api/auth/signup")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(req)))
-                .andExpect(status().isBadRequest());
-    }
-
-    @Test
-    public void testSignup_EmptyAlias_ShouldFail() throws Exception {
-        SignupRequest req = validSignup("noalias");
-        req.setAlias("");
         mockMvc.perform(post("/api/auth/signup")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(req)))

@@ -77,7 +77,6 @@ public class LCOSFlowIntegrationTest {
         request.setPhone(phone);
         request.setPassword("password123");
         request.setRealName(alias + " Real");
-        request.setAlias(alias);
         request.setAccountType("INDIVIDUAL");
         
         // This creates both User and UserProfile

@@ -58,6 +58,12 @@ public class User {
     @Builder.Default
     private AccountType accountType = AccountType.INDIVIDUAL;
 
+    /** Global authorization role — orthogonal to accountType and AcademyStaff.StaffRole. */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    @Builder.Default
+    private Role role = Role.USER;
+
     /** Set on a managed child (no credentials) → points to the parent who manages them. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "managed_by_user_id")
@@ -116,5 +122,9 @@ public class User {
 
     public enum AccountType {
         INDIVIDUAL, COMPANY
+    }
+
+    public enum Role {
+        USER, COACH, ADMIN
     }
 }
