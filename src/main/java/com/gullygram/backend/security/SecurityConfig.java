@@ -5,6 +5,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -23,6 +24,7 @@ import java.util.stream.Collectors;
 
 @Configuration
 @EnableWebSecurity
+@EnableMethodSecurity
 @RequiredArgsConstructor
 public class SecurityConfig {
 
@@ -46,6 +48,10 @@ public class SecurityConfig {
                 .requestMatchers("/api/health").permitAll()
                 .requestMatchers("/uploads/**").permitAll()
                 .requestMatchers("/api/admin/seed/**").permitAll()
+                // Role-gated areas (spec: role-based auth). Seed endpoints above
+                // must stay permitAll and ordered BEFORE this admin matcher.
+                .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                .requestMatchers("/api/coach/**").hasAnyRole("COACH", "ADMIN")
                 .requestMatchers("/api/growth/**").permitAll()
                 .requestMatchers("/ws/**").permitAll()
                 // OG-preview SSR + anonymous share-click beacon (PR 4a/4c).

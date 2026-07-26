@@ -40,6 +40,7 @@ public class ProfileService {
     private ProfileResponse buildProfileResponse(User user, UserProfile profile) {
         return ProfileResponse.builder()
             .userId(user.getId())
+            .role(user.getRole().name())
             .email(user.getEmail())
             .phone(user.getPhone())
             .alias(profile.getAlias())

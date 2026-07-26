@@ -1,0 +1,189 @@
+package com.gullygram.backend.service;
+
+import com.gullygram.backend.dto.request.CoachRequest;
+import com.gullygram.backend.dto.response.CoachResponse;
+import com.gullygram.backend.entity.CoachProfile;
+import com.gullygram.backend.entity.CoachSport;
+import com.gullygram.backend.entity.CoachSportDocument;
+import com.gullygram.backend.entity.User;
+import com.gullygram.backend.entity.UserProfile;
+import com.gullygram.backend.exception.BadRequestException;
+import com.gullygram.backend.exception.ResourceNotFoundException;
+import com.gullygram.backend.entity.Society;
+import com.gullygram.backend.repository.CoachProfileRepository;
+import com.gullygram.backend.repository.SocietyRepository;
+import com.gullygram.backend.repository.UserProfileRepository;
+import com.gullygram.backend.repository.UserRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+
+import java.util.UUID;
+
+/**
+ * Admin CRUD for coaches. Create provisions a full COACH login account
+ * (User + UserProfile) plus the coach profile with sports and documents.
+ * Delete deactivates the login (soft) — data is kept for future sections.
+ */
+@Service
+@RequiredArgsConstructor
+public class CoachAdminService {
+
+    private final CoachProfileRepository coachProfileRepository;
+    private final UserRepository userRepository;
+    private final UserProfileRepository userProfileRepository;
+    private final SocietyRepository societyRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final AuthService authService;
+
+    @Transactional(readOnly = true)
+    public Page<CoachResponse> list(String search, int page, int size) {
+        var pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
+        Page<CoachProfile> profiles = StringUtils.hasText(search)
+            ? coachProfileRepository.findByNameContainingIgnoreCase(search.trim(), pageable)
+            : coachProfileRepository.findAll(pageable);
+        return profiles.map(p -> CoachResponse.from(p, p.getUser()));
+    }
+
+    @Transactional(readOnly = true)
+    public CoachResponse get(UUID id) {
+        CoachProfile profile = find(id);
+        return CoachResponse.from(profile, profile.getUser());
+    }
+
+    @Transactional
+    public CoachResponse create(UUID adminId, CoachRequest request) {
+        String email = StringUtils.hasText(request.getEmail())
+            ? request.getEmail().trim().toLowerCase() : null;
+        if (email == null) {
+            throw new BadRequestException("Email is required");
+        }
+        if (!StringUtils.hasText(request.getPassword())) {
+            throw new BadRequestException("Password is required");
+        }
+        if (userRepository.existsByEmail(email)) {
+            throw new BadRequestException("Email already registered");
+        }
+
+        // Login account — admin shares these credentials with the coach.
+        User user = User.builder()
+            .email(email)
+            .passwordHash(passwordEncoder.encode(request.getPassword()))
+            .status(User.UserStatus.ACTIVE)
+            .karmaScore(100)
+            .accountType(User.AccountType.INDIVIDUAL)
+            .role(User.Role.COACH)
+            .emailVerified(true)
+            .build();
+        user = userRepository.save(user);
+
+        UserProfile userProfile = UserProfile.builder()
+            .user(user)
+            .alias(authService.generateUniqueAlias(email.substring(0, email.indexOf('@'))))
+            .realName(request.getName().trim())
+            .defaultRadiusKm(10)
+            .build();
+        userProfileRepository.save(userProfile);
+
+        CoachProfile profile = CoachProfile.builder()
+            .user(user)
+            .name(request.getName().trim())
+            .photoUrl(request.getPhotoUrl())
+            .experienceYears(request.getExperienceYears())
+            .createdBy(adminId)
+            .build();
+        applySports(profile, request);
+        applySocieties(profile, request);
+
+        return CoachResponse.from(coachProfileRepository.save(profile), user);
+    }
+
+    @Transactional
+    public CoachResponse update(UUID id, CoachRequest request) {
+        CoachProfile profile = find(id);
+        User user = profile.getUser();
+
+        profile.setName(request.getName().trim());
+        profile.setPhotoUrl(request.getPhotoUrl());
+        profile.setExperienceYears(request.getExperienceYears());
+        // Keep the login account's display name in sync.
+        userProfileRepository.findById(user.getId()).ifPresent(up -> {
+            up.setRealName(request.getName().trim());
+            userProfileRepository.save(up);
+        });
+
+        // Optional password reset.
+        if (StringUtils.hasText(request.getPassword())) {
+            user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
+            userRepository.save(user);
+        }
+
+        // Replace the sports list wholesale — the request carries the full state.
+        profile.getSports().clear();
+        applySports(profile, request);
+        applySocieties(profile, request);
+
+        return CoachResponse.from(coachProfileRepository.save(profile), user);
+    }
+
+    /** Deactivate: suspends the login account; the coach data stays. */
+    @Transactional
+    public void deactivate(UUID id) {
+        User user = find(id).getUser();
+        user.setStatus(User.UserStatus.SUSPENDED);
+        userRepository.save(user);
+    }
+
+    /** Reactivate a previously deactivated coach. */
+    @Transactional
+    public CoachResponse activate(UUID id) {
+        CoachProfile profile = find(id);
+        User user = profile.getUser();
+        user.setStatus(User.UserStatus.ACTIVE);
+        userRepository.save(user);
+        return CoachResponse.from(profile, user);
+    }
+
+    public long countAll() {
+        return coachProfileRepository.count();
+    }
+
+    private void applySports(CoachProfile profile, CoachRequest request) {
+        for (CoachRequest.SportEntry entry : request.getSports()) {
+            CoachSport sport = CoachSport.builder()
+                .coachProfile(profile)
+                .sportName(entry.getSportName().trim())
+                .classCount(entry.getClassCount() != null ? entry.getClassCount() : 0)
+                .build();
+            for (CoachRequest.DocumentEntry doc : entry.getDocuments()) {
+                sport.getDocuments().add(CoachSportDocument.builder()
+                    .coachSport(sport)
+                    .documentName(doc.getDocumentName())
+                    .documentUrl(doc.getDocumentUrl())
+                    .build());
+            }
+            profile.getSports().add(sport);
+        }
+    }
+
+    /** Replace the coach's society assignments from the request's societyIds. */
+    private void applySocieties(CoachProfile profile, CoachRequest request) {
+        profile.getSocieties().clear();
+        if (request.getSocietyIds() == null) return;
+        for (UUID societyId : request.getSocietyIds()) {
+            Society society = societyRepository.findByIdAndDeletedFalse(societyId)
+                .orElseThrow(() -> new BadRequestException("Society not found: " + societyId));
+            profile.getSocieties().add(society);
+        }
+    }
+
+    private CoachProfile find(UUID id) {
+        return coachProfileRepository.findById(id)
+            .orElseThrow(() -> new ResourceNotFoundException("Coach not found"));
+    }
+}

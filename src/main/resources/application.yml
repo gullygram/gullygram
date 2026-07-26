@@ -34,6 +34,11 @@ app:
   otp:
     expiration-minutes: 5
     length: 6
+  # Member age → category thresholds (change freely; computed live, not stored).
+  # age < child-min-age → INFANT; child..adult-1 → CHILD; >= adult-min-age → ADULT.
+  age-bands:
+    child-min-age: ${AGE_CHILD_MIN:10}
+    adult-min-age: ${AGE_ADULT_MIN:18}
   share:
     # Base URL the OG SSR controller redirects shared links into.
     # Override via SHARE_WEB_BASE_URL in staging/prod.

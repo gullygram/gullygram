@@ -88,8 +88,8 @@ public class KarmaIntegrationTest {
                 .karmaScore(100)
                 .build());
 
-        hostToken = jwtUtil.generateToken(hostUser.getId());
-        participantToken = jwtUtil.generateToken(participantUser.getId());
+        hostToken = jwtUtil.generateToken(hostUser.getId(), hostUser.getRole());
+        participantToken = jwtUtil.generateToken(participantUser.getId(), participantUser.getRole());
 
         // 2. Create Huddle (Host is creator -> automatically joined)
         CreateHuddleRequest createRequest = new CreateHuddleRequest();
