@@ -14,6 +14,8 @@ public interface SocietyRepository extends JpaRepository<Society, UUID> {
 
     Page<Society> findByDeletedFalse(Pageable pageable);
 
+    java.util.List<Society> findByDeletedFalseOrderByNameAsc();
+
     Page<Society> findByDeletedFalseAndNameContainingIgnoreCase(String name, Pageable pageable);
 
     Optional<Society> findByIdAndDeletedFalse(UUID id);

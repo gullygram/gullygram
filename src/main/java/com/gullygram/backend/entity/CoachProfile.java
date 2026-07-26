@@ -25,8 +25,8 @@ import java.util.UUID;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@ToString(exclude = {"user", "sports"})
-@EqualsAndHashCode(exclude = {"user", "sports"})
+@ToString(exclude = {"user", "sports", "societies"})
+@EqualsAndHashCode(exclude = {"user", "sports", "societies"})
 public class CoachProfile {
 
     @Id
@@ -43,6 +43,16 @@ public class CoachProfile {
     @OneToMany(mappedBy = "coachProfile", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     @Builder.Default
     private List<CoachSport> sports = new ArrayList<>();
+
+    /** Societies this coach is assigned to (admin-managed). */
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(
+        name = "coach_societies",
+        joinColumns = @JoinColumn(name = "coach_profile_id"),
+        inverseJoinColumns = @JoinColumn(name = "society_id")
+    )
+    @Builder.Default
+    private java.util.Set<Society> societies = new java.util.HashSet<>();
 
     @Column(name = "created_by")
     private UUID createdBy;

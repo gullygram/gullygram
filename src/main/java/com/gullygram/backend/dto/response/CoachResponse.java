@@ -23,7 +23,17 @@ public class CoachResponse {
     private String email;
     private String status;   // ACTIVE | SUSPENDED (login account status)
     private List<SportInfo> sports;
+    private List<SocietyRef> societies;
     private LocalDateTime createdAt;
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class SocietyRef {
+        private UUID id;
+        private String name;
+    }
 
     @Data
     @Builder
@@ -53,6 +63,9 @@ public class CoachResponse {
             .email(user.getEmail())
             .status(user.getStatus().name())
             .createdAt(profile.getCreatedAt())
+            .societies(profile.getSocieties().stream()
+                .map(s -> SocietyRef.builder().id(s.getId()).name(s.getName()).build())
+                .toList())
             .sports(profile.getSports().stream()
                 .map(s -> SportInfo.builder()
                     .id(s.getId())

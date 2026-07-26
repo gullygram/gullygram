@@ -30,6 +30,9 @@ public class CoachRequest {
     @Valid
     private List<SportEntry> sports = new ArrayList<>();
 
+    // Societies this coach is assigned to (admin-managed). Replaces the set on update.
+    private List<java.util.UUID> societyIds = new ArrayList<>();
+
     @Data
     public static class SportEntry {
         @NotBlank(message = "Sport name is required")
