@@ -7,7 +7,6 @@ import com.gullygram.backend.entity.HuddleParticipant;
 import com.gullygram.backend.entity.StudentSkill;
 import com.gullygram.backend.entity.StudentSkillProfile;
 import com.gullygram.backend.entity.User;
-import com.gullygram.backend.entity.UserProfile;
 import com.gullygram.backend.repository.CircleMemberRepository;
 import com.gullygram.backend.repository.CircleRepository;
 import com.gullygram.backend.entity.Huddle;
@@ -15,7 +14,6 @@ import com.gullygram.backend.repository.GuardianInviteRepository;
 import com.gullygram.backend.repository.HuddleParticipantRepository;
 import com.gullygram.backend.repository.HuddleRepository;
 import com.gullygram.backend.repository.StudentSkillProfileRepository;
-import com.gullygram.backend.repository.UserProfileRepository;
 import com.gullygram.backend.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -23,7 +21,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -40,11 +37,8 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class GuardianService {
 
-    private static final SecureRandom RND = new SecureRandom();
-    private static final String CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no ambiguous chars
-
+    private final ManagedAccountService managedAccountService;
     private final UserRepository userRepository;
-    private final UserProfileRepository userProfileRepository;
     private final CircleRepository circleRepository;
     private final CircleMemberRepository circleMemberRepository;
     private final GuardianInviteRepository guardianInviteRepository;
@@ -62,19 +56,8 @@ public class GuardianService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Child name is required");
         }
 
-        User child = userRepository.save(User.builder()
-                .status(User.UserStatus.ACTIVE)
-                .karmaScore(100)
-                .accountType(User.AccountType.INDIVIDUAL)
-                .emailVerified(true) // no email to verify
-                .build());
-
-        userProfileRepository.save(UserProfile.builder()
-                .user(child)
-                .alias(generateUniqueAlias("kid"))
-                .realName(realName.trim())
-                .defaultRadiusKm(10)
-                .build());
+        // No guardian yet — the code below is how a parent claims them.
+        User child = managedAccountService.createManagedAccount(realName, null);
 
         circleMemberRepository.save(CircleMember.builder()
                 .circle(circle)
@@ -85,13 +68,7 @@ public class GuardianService {
                         : CircleMember.SubscriptionStatus.FREE)
                 .build());
 
-        GuardianInvite invite = guardianInviteRepository.save(GuardianInvite.builder()
-                .childUser(child)
-                .code(generateUniqueCode())
-                .contact(contact)
-                .createdBy(coach)
-                .status(GuardianInvite.Status.PENDING)
-                .build());
+        GuardianInvite invite = managedAccountService.createInvite(child, contact, coach);
 
         return new AddChildResult(child.getId(), realName.trim(), invite.getCode());
     }
@@ -268,24 +245,6 @@ public class GuardianService {
     private Huddle nextSession(UUID circleId, LocalDateTime after) {
         List<Huddle> upcoming = huddleRepository.findUpcomingForCircle(circleId, after);
         return upcoming.isEmpty() ? null : upcoming.get(0);
-    }
-
-    private String generateUniqueAlias(String seed) {
-        String candidate;
-        do {
-            candidate = seed + (RND.nextInt(900000) + 100000);
-        } while (userProfileRepository.existsByAlias(candidate));
-        return candidate;
-    }
-
-    private String generateUniqueCode() {
-        String code;
-        do {
-            StringBuilder sb = new StringBuilder(6);
-            for (int i = 0; i < 6; i++) sb.append(CODE_ALPHABET.charAt(RND.nextInt(CODE_ALPHABET.length())));
-            code = sb.toString();
-        } while (guardianInviteRepository.findByCode(code).isPresent());
-        return code;
     }
 
     // ── response records ──

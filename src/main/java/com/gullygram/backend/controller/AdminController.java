@@ -34,7 +34,8 @@ public class AdminController {
     public ResponseEntity<ApiResponse<Map<String, Object>>> overview() {
         return ResponseEntity.ok(ApiResponse.success(Map.of(
             "totalSocieties", societyAdminService.countActive(),
-            "totalCoaches", coachAdminService.countAll()
+            "totalCoaches", coachAdminService.countAll(),
+            "pendingRequests", societyAdminService.countPendingRequests()
         )));
     }
 

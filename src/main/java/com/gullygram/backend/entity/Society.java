@@ -21,11 +21,18 @@ import java.util.UUID;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
+@lombok.ToString(exclude = "sports")
+@lombok.EqualsAndHashCode(exclude = "sports")
 public class Society {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
+
+    /** Sports this society offers (name + logo + class count). */
+    @jakarta.persistence.OneToMany(mappedBy = "society", cascade = jakarta.persistence.CascadeType.ALL, orphanRemoval = true, fetch = jakarta.persistence.FetchType.LAZY)
+    @Builder.Default
+    private java.util.List<SocietySport> sports = new java.util.ArrayList<>();
 
     @Column(nullable = false, unique = true, length = 120)
     private String name;
