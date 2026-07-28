@@ -23,6 +23,9 @@ public class SocietyResponse {
     private List<SportInfo> sports;
     private LocalDateTime createdAt;
 
+    /** Enrollment requests awaiting a decision. Null on user-facing reads. */
+    private Long pendingRequestCount;
+
     @Data
     @Builder
     @NoArgsConstructor
@@ -35,7 +38,12 @@ public class SocietyResponse {
     }
 
     public static SocietyResponse from(Society society) {
+        return from(society, null);
+    }
+
+    public static SocietyResponse from(Society society, Long pendingRequestCount) {
         return SocietyResponse.builder()
+            .pendingRequestCount(pendingRequestCount)
             .id(society.getId())
             .name(society.getName())
             .fullAddress(society.getFullAddress())

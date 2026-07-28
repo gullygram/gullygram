@@ -37,4 +37,13 @@ public class EnrollmentRequestMember {
 
     @Column(nullable = false, length = 10)
     private String category;
+
+    /**
+     * Which family member this snapshot came from. The snapshot stays the
+     * source of truth for what was requested; this is only used at approval
+     * time to resolve the person's identity via
+     * {@link FamilyMember#getManagedUserId()}. Null for admin-added members.
+     */
+    @Column(name = "family_member_id")
+    private UUID familyMemberId;
 }
