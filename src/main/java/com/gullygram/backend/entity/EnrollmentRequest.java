@@ -55,6 +55,16 @@ public class EnrollmentRequest {
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
+    @Column(name = "decided_at")
+    private LocalDateTime decidedAt;
+
+    @Column(name = "decided_by")
+    private UUID decidedBy;
+
+    /** Reject reason, shown to the requester. Required on reject, null on approve. */
+    @Column(name = "decision_note", length = 300)
+    private String decisionNote;
+
     public enum Type {
         DEMO, ENROLL
     }

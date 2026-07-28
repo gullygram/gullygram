@@ -2,10 +2,14 @@ package com.gullygram.backend.service;
 
 import com.gullygram.backend.dto.request.SocietyRequest;
 import com.gullygram.backend.dto.response.SocietyResponse;
+import com.gullygram.backend.entity.EnrollmentRequest;
 import com.gullygram.backend.entity.Society;
+import com.gullygram.backend.entity.SocietyMember;
 import com.gullygram.backend.entity.SocietySport;
 import com.gullygram.backend.exception.BadRequestException;
 import com.gullygram.backend.exception.ResourceNotFoundException;
+import com.gullygram.backend.repository.EnrollmentRequestRepository;
+import com.gullygram.backend.repository.SocietyMemberRepository;
 import com.gullygram.backend.repository.SocietyRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -27,6 +31,8 @@ import java.util.UUID;
 public class SocietyAdminService {
 
     private final SocietyRepository societyRepository;
+    private final SocietyMemberRepository societyMemberRepository;
+    private final EnrollmentRequestRepository enrollmentRequestRepository;
 
     @Transactional(readOnly = true)
     public Page<SocietyResponse> list(String search, int page, int size) {
@@ -34,12 +40,32 @@ public class SocietyAdminService {
         Page<Society> societies = StringUtils.hasText(search)
             ? societyRepository.findByDeletedFalseAndNameContainingIgnoreCase(search.trim(), pageable)
             : societyRepository.findByDeletedFalse(pageable);
-        return societies.map(SocietyResponse::from);
+        // One grouped count for the whole page — the badge is what makes a
+        // waiting queue discoverable at all.
+        Map<UUID, Long> pending = pendingCounts();
+        return societies.map(s -> SocietyResponse.from(s, pending.getOrDefault(s.getId(), 0L)));
     }
 
     @Transactional(readOnly = true)
     public SocietyResponse get(UUID id) {
-        return SocietyResponse.from(find(id));
+        Society society = find(id);
+        return SocietyResponse.from(society, enrollmentRequestRepository
+            .countBySocietyIdAndStatus(id, EnrollmentRequest.Status.PENDING));
+    }
+
+    /** Pending request count per society, for list badges. */
+    private Map<UUID, Long> pendingCounts() {
+        Map<UUID, Long> counts = new HashMap<>();
+        for (Object[] row : enrollmentRequestRepository
+                .countByStatusGroupedBySociety(EnrollmentRequest.Status.PENDING)) {
+            counts.put((UUID) row[0], (Long) row[1]);
+        }
+        return counts;
+    }
+
+    /** Total pending requests across all societies — the dashboard tile. */
+    public long countPendingRequests() {
+        return pendingCounts().values().stream().mapToLong(Long::longValue).sum();
     }
 
     @Transactional
@@ -100,7 +126,17 @@ public class SocietyAdminService {
                     .build());
             }
         }
-        // Remove sports the request dropped (orphanRemoval + cascade on the join).
+        // Removal is destructive: orphanRemoval cascades the society_sports row
+        // away, taking its roster with it. Refuse while anyone is still on it.
+        for (SocietySport s : society.getSports()) {
+            if (s.getId() == null || keep.contains(s.getId())) continue;
+            if (societyMemberRepository.existsBySocietySportIdAndStatusNot(
+                    s.getId(), SocietyMember.Status.INACTIVE)) {
+                throw new BadRequestException(
+                    "Cannot remove " + s.getName() + " — it still has members. "
+                        + "Mark them inactive first.");
+            }
+        }
         society.getSports().removeIf(s -> s.getId() != null && !keep.contains(s.getId()));
     }
 
