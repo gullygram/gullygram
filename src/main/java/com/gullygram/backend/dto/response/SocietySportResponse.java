@@ -12,8 +12,20 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class SocietySportResponse {
 
+    private java.util.UUID id;
     private String sportName;
+    private String logoUrl;
     private int coachCount;
     private int classCount;
-    private String userState; // NONE | DEMO_REQUESTED | ENROLLED
+
+    /**
+     * NONE | DEMO_REQUESTED | ENROLL_REQUESTED | TRIAL | ENROLLED | REJECTED
+     *
+     * <p>Derived from the roster first and pending requests second, so a request
+     * awaiting a decision no longer reads as enrolled.
+     */
+    private String userState;
+
+    /** Why the last request was declined. Set only when userState is REJECTED. */
+    private String decisionNote;
 }

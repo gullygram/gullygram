@@ -26,6 +26,21 @@ public class GlobalExceptionHandler {
             .body(ApiResponse.error(ex.getMessage()));
     }
 
+    /**
+     * 409 that carries data: the matching people, so the caller can offer to
+     * reuse one instead of creating a duplicate.
+     */
+    @ExceptionHandler(DuplicateSocietyMemberException.class)
+    public ResponseEntity<ApiResponse<java.util.List<DuplicateSocietyMemberException.Candidate>>>
+            handleDuplicateSocietyMember(DuplicateSocietyMemberException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+            .body(ApiResponse.<java.util.List<DuplicateSocietyMemberException.Candidate>>builder()
+                .success(false)
+                .message(ex.getMessage())
+                .data(ex.getCandidates())
+                .build());
+    }
+
     @ExceptionHandler(UnauthorizedException.class)
     public ResponseEntity<ApiResponse<Void>> handleUnauthorizedException(UnauthorizedException ex) {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)

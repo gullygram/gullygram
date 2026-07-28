@@ -2,9 +2,9 @@ package com.gullygram.backend.service;
 
 import com.gullygram.backend.dto.request.CoachRequest;
 import com.gullygram.backend.dto.response.CoachResponse;
+import com.gullygram.backend.entity.CoachDocument;
 import com.gullygram.backend.entity.CoachProfile;
-import com.gullygram.backend.entity.CoachSport;
-import com.gullygram.backend.entity.CoachSportDocument;
+import com.gullygram.backend.entity.SocietySport;
 import com.gullygram.backend.entity.User;
 import com.gullygram.backend.entity.UserProfile;
 import com.gullygram.backend.exception.BadRequestException;
@@ -12,6 +12,7 @@ import com.gullygram.backend.exception.ResourceNotFoundException;
 import com.gullygram.backend.entity.Society;
 import com.gullygram.backend.repository.CoachProfileRepository;
 import com.gullygram.backend.repository.SocietyRepository;
+import com.gullygram.backend.repository.SocietySportRepository;
 import com.gullygram.backend.repository.UserProfileRepository;
 import com.gullygram.backend.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -38,6 +39,7 @@ public class CoachAdminService {
     private final UserRepository userRepository;
     private final UserProfileRepository userProfileRepository;
     private final SocietyRepository societyRepository;
+    private final SocietySportRepository societySportRepository;
     private final PasswordEncoder passwordEncoder;
     private final AuthService authService;
 
@@ -97,8 +99,9 @@ public class CoachAdminService {
             .experienceYears(request.getExperienceYears())
             .createdBy(adminId)
             .build();
-        applySports(profile, request);
         applySocieties(profile, request);
+        applyTaggedSports(profile, request);
+        applyDocuments(profile, request);
 
         return CoachResponse.from(coachProfileRepository.save(profile), user);
     }
@@ -123,10 +126,11 @@ public class CoachAdminService {
             userRepository.save(user);
         }
 
-        // Replace the sports list wholesale — the request carries the full state.
-        profile.getSports().clear();
-        applySports(profile, request);
+        // Replace assignments, sport tags, and documents wholesale.
         applySocieties(profile, request);
+        applyTaggedSports(profile, request);
+        profile.getDocuments().clear();
+        applyDocuments(profile, request);
 
         return CoachResponse.from(coachProfileRepository.save(profile), user);
     }
@@ -153,24 +157,6 @@ public class CoachAdminService {
         return coachProfileRepository.count();
     }
 
-    private void applySports(CoachProfile profile, CoachRequest request) {
-        for (CoachRequest.SportEntry entry : request.getSports()) {
-            CoachSport sport = CoachSport.builder()
-                .coachProfile(profile)
-                .sportName(entry.getSportName().trim())
-                .classCount(entry.getClassCount() != null ? entry.getClassCount() : 0)
-                .build();
-            for (CoachRequest.DocumentEntry doc : entry.getDocuments()) {
-                sport.getDocuments().add(CoachSportDocument.builder()
-                    .coachSport(sport)
-                    .documentName(doc.getDocumentName())
-                    .documentUrl(doc.getDocumentUrl())
-                    .build());
-            }
-            profile.getSports().add(sport);
-        }
-    }
-
     /** Replace the coach's society assignments from the request's societyIds. */
     private void applySocieties(CoachProfile profile, CoachRequest request) {
         profile.getSocieties().clear();
@@ -179,6 +165,34 @@ public class CoachAdminService {
             Society society = societyRepository.findByIdAndDeletedFalse(societyId)
                 .orElseThrow(() -> new BadRequestException("Society not found: " + societyId));
             profile.getSocieties().add(society);
+        }
+    }
+
+    /** Replace the coach's tagged society sports from the request's societySportIds. */
+    private void applyTaggedSports(CoachProfile profile, CoachRequest request) {
+        profile.getTaggedSports().clear();
+        if (request.getSocietySportIds() == null) return;
+        for (UUID sportId : request.getSocietySportIds()) {
+            SocietySport sport = societySportRepository.findById(sportId)
+                .orElseThrow(() -> new BadRequestException("Sport not found: " + sportId));
+            // A coach can only tag sports of societies they're assigned to.
+            if (sport.getSociety() == null || profile.getSocieties().stream()
+                    .noneMatch(s -> s.getId().equals(sport.getSociety().getId()))) {
+                throw new BadRequestException("Coach must be assigned to the sport's society first");
+            }
+            profile.getTaggedSports().add(sport);
+        }
+    }
+
+    /** Replace the coach's certification documents from the request. */
+    private void applyDocuments(CoachProfile profile, CoachRequest request) {
+        if (request.getDocuments() == null) return;
+        for (CoachRequest.DocumentEntry doc : request.getDocuments()) {
+            profile.getDocuments().add(CoachDocument.builder()
+                .coachProfile(profile)
+                .name(doc.getName())
+                .url(doc.getUrl())
+                .build());
         }
     }
 

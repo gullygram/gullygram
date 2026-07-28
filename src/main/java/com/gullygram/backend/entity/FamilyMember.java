@@ -32,6 +32,14 @@ public class FamilyMember {
     @Column(nullable = false)
     private Integer age;
 
+    /**
+     * The credential-less account created for this member the first time they
+     * were approved onto a society roster. Reused by every later approval so
+     * one person never ends up as two accounts with split history.
+     */
+    @Column(name = "managed_user_id")
+    private UUID managedUserId;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;

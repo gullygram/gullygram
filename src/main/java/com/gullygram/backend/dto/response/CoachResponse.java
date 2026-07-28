@@ -24,8 +24,9 @@ public class CoachResponse {
     private String photoUrl;
     private Integer experienceYears;
     private String status;   // ACTIVE | SUSPENDED (login account status)
-    private List<SportInfo> sports;
     private List<SocietyRef> societies;
+    private List<TaggedSport> sports;      // society sports this coach is tagged to
+    private List<DocumentInfo> documents;  // coach-level certifications
     private LocalDateTime createdAt;
 
     @Data
@@ -41,11 +42,12 @@ public class CoachResponse {
     @Builder
     @NoArgsConstructor
     @AllArgsConstructor
-    public static class SportInfo {
-        private UUID id;
-        private String sportName;
-        private Integer classCount;
-        private List<DocumentInfo> documents;
+    public static class TaggedSport {
+        private UUID id;          // society sport id
+        private String name;
+        private String logoUrl;
+        private UUID societyId;
+        private String societyName;
     }
 
     @Data
@@ -54,8 +56,8 @@ public class CoachResponse {
     @AllArgsConstructor
     public static class DocumentInfo {
         private UUID id;
-        private String documentName;
-        private String documentUrl;
+        private String name;
+        private String url;
     }
 
     public static CoachResponse from(CoachProfile profile, User user) {
@@ -67,24 +69,26 @@ public class CoachResponse {
             .photoUrl(profile.getPhotoUrl())
             .experienceYears(profile.getExperienceYears())
             .status(user.getStatus().name())
-            .createdAt(profile.getCreatedAt())
             .societies(profile.getSocieties().stream()
                 .map(s -> SocietyRef.builder().id(s.getId()).name(s.getName()).build())
                 .toList())
-            .sports(profile.getSports().stream()
-                .map(s -> SportInfo.builder()
+            .sports(profile.getTaggedSports().stream()
+                .map(s -> TaggedSport.builder()
                     .id(s.getId())
-                    .sportName(s.getSportName())
-                    .classCount(s.getClassCount())
-                    .documents(s.getDocuments().stream()
-                        .map(d -> DocumentInfo.builder()
-                            .id(d.getId())
-                            .documentName(d.getDocumentName())
-                            .documentUrl(d.getDocumentUrl())
-                            .build())
-                        .toList())
+                    .name(s.getName())
+                    .logoUrl(s.getLogoUrl())
+                    .societyId(s.getSociety() != null ? s.getSociety().getId() : null)
+                    .societyName(s.getSociety() != null ? s.getSociety().getName() : null)
                     .build())
                 .toList())
+            .documents(profile.getDocuments().stream()
+                .map(d -> DocumentInfo.builder()
+                    .id(d.getId())
+                    .name(d.getName())
+                    .url(d.getUrl())
+                    .build())
+                .toList())
+            .createdAt(profile.getCreatedAt())
             .build();
     }
 }
