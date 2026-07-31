@@ -21,11 +21,23 @@ import java.util.UUID;
 public class FamilyController {
 
     private final FamilyService familyService;
+    private final com.gullygram.backend.service.ChildProgressService childProgressService;
     private final CurrentUser currentUser;
 
     @GetMapping
     public ResponseEntity<ApiResponse<List<FamilyMemberResponse>>> list() {
         return ResponseEntity.ok(ApiResponse.success(familyService.list(currentUser.getUserId())));
+    }
+
+    /**
+     * A family member's attendance, level and badges across every society sport
+     * they're on — what the parent sees on tapping their child.
+     */
+    @GetMapping("/{id}/progress")
+    public ResponseEntity<ApiResponse<com.gullygram.backend.service.ChildProgressService.ChildProgress>> progress(
+            @PathVariable UUID id) {
+        return ResponseEntity.ok(ApiResponse.success(
+            childProgressService.forFamilyMember(currentUser.getUserId(), id)));
     }
 
     @PostMapping

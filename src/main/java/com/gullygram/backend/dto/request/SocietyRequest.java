@@ -41,5 +41,12 @@ public class SocietyRequest {
         private String logoUrl;
 
         private Integer classCount;
+
+        /**
+         * The progression ladder for this sport, in order. Null leaves an existing
+         * ladder untouched; an empty list clears it. Stored as names, so renaming
+         * a rung never silently relabels the children already on it.
+         */
+        private java.util.List<String> stages;
     }
 }

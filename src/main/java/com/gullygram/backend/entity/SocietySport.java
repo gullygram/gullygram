@@ -17,8 +17,8 @@ import java.util.UUID;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@ToString(exclude = "society")
-@EqualsAndHashCode(exclude = "society")
+@ToString(exclude = {"society", "stages"})
+@EqualsAndHashCode(exclude = {"society", "stages"})
 public class SocietySport {
 
     @Id
@@ -38,4 +38,15 @@ public class SocietySport {
     @Column(name = "class_count", nullable = false)
     @Builder.Default
     private Integer classCount = 0;
+
+    /**
+     * The progression ladder for this sport, ordered by position. Empty means no
+     * ladder — coaches can still mark attendance, they just have nothing to
+     * promote through.
+     */
+    @OneToMany(mappedBy = "societySport", cascade = CascadeType.ALL, orphanRemoval = true,
+        fetch = FetchType.LAZY)
+    @jakarta.persistence.OrderBy("position ASC")
+    @Builder.Default
+    private java.util.List<SocietySportStage> stages = new java.util.ArrayList<>();
 }

@@ -35,6 +35,8 @@ public class SocietyResponse {
         private String name;
         private String logoUrl;
         private Integer classCount;
+        /** Progression ladder in order. Empty means no progression configured. */
+        private List<String> stages;
     }
 
     public static SocietyResponse from(Society society) {
@@ -54,6 +56,11 @@ public class SocietyResponse {
                     .name(s.getName())
                     .logoUrl(s.getLogoUrl())
                     .classCount(s.getClassCount())
+                    .stages(s.getStages().stream()
+                        .sorted(java.util.Comparator.comparing(
+                            com.gullygram.backend.entity.SocietySportStage::getPosition))
+                        .map(com.gullygram.backend.entity.SocietySportStage::getName)
+                        .toList())
                     .build())
                 .toList())
             .createdAt(society.getCreatedAt())
