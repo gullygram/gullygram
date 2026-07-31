@@ -23,7 +23,20 @@ public class AdminUserResponse {
     private String status;
     private LocalDateTime createdAt;
 
+    /** Real name, so login-less children aren't anonymous rows in the list. */
+    private String realName;
+
+    /** True for a credential-less child profile — no email, phone or password. */
+    private boolean managedAccount;
+
+    /** Guardian's name when one is linked; null means nobody is watching yet. */
+    private String guardianName;
+
     public static AdminUserResponse from(User user, String alias) {
+        return from(user, alias, null, null);
+    }
+
+    public static AdminUserResponse from(User user, String alias, String realName, String guardianName) {
         return AdminUserResponse.builder()
             .userId(user.getId())
             .email(user.getEmail())
@@ -32,6 +45,9 @@ public class AdminUserResponse {
             .role(user.getRole().name())
             .status(user.getStatus().name())
             .createdAt(user.getCreatedAt())
+            .realName(realName)
+            .managedAccount(user.isManagedKid())
+            .guardianName(guardianName)
             .build();
     }
 }
