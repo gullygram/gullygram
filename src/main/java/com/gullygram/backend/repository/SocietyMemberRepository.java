@@ -60,4 +60,13 @@ public interface SocietyMemberRepository extends JpaRepository<SocietyMember, UU
     default List<SocietyMember> findForUserAndManaged(UUID societyId, UUID userId) {
         return findForUserAndManagedExcluding(societyId, userId, SocietyMember.Status.INACTIVE);
     }
+
+    /** Every roster row for one person, across societies — the child progress view. */
+    @Query("""
+        SELECT m FROM SocietyMember m
+        JOIN FETCH m.societySport s
+        JOIN FETCH s.society
+        WHERE m.user.id = :userId
+        """)
+    List<SocietyMember> findByUserId(@Param("userId") UUID userId);
 }

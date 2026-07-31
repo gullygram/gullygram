@@ -24,12 +24,28 @@ public class AdminService {
     private final UserRepository userRepository;
     private final UserProfileRepository userProfileRepository;
 
+    /**
+     * @param managed {@code true} shows only login-less children, {@code false}
+     *                only real accounts, null both. The roster fills this list
+     *                with credential-less child profiles, so without a way to
+     *                separate them the screen gets less usable as the product
+     *                succeeds.
+     */
     @Transactional(readOnly = true)
-    public Page<AdminUserResponse> listUsers(String role, int page, int size) {
+    public Page<AdminUserResponse> listUsers(String role, Boolean managed, int page, int size) {
         var pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
-        Page<User> users = StringUtils.hasText(role)
-            ? userRepository.findByRole(parseRole(role), pageable)
-            : userRepository.findAll(pageable);
+        boolean byRole = StringUtils.hasText(role);
+
+        Page<User> users;
+        if (byRole && managed != null) {
+            users = userRepository.findByRoleAndManaged(parseRole(role), managed, pageable);
+        } else if (byRole) {
+            users = userRepository.findByRole(parseRole(role), pageable);
+        } else if (managed != null) {
+            users = userRepository.findByManaged(managed, pageable);
+        } else {
+            users = userRepository.findAll(pageable);
+        }
         return users.map(this::toResponse);
     }
 
@@ -73,9 +89,13 @@ public class AdminService {
     }
 
     private AdminUserResponse toResponse(User user) {
-        String alias = userProfileRepository.findById(user.getId())
-            .map(UserProfile::getAlias)
-            .orElse(null);
-        return AdminUserResponse.from(user, alias);
+        UserProfile profile = userProfileRepository.findById(user.getId()).orElse(null);
+        User guardian = user.getManagedBy();
+        String guardianName = guardian != null && guardian.getProfile() != null
+            ? guardian.getProfile().getRealName() : null;
+        return AdminUserResponse.from(user,
+            profile != null ? profile.getAlias() : null,
+            profile != null ? profile.getRealName() : null,
+            guardianName);
     }
 }

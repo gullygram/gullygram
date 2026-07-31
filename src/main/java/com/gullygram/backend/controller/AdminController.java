@@ -27,6 +27,7 @@ public class AdminController {
     private final AdminService adminService;
     private final com.gullygram.backend.service.SocietyAdminService societyAdminService;
     private final com.gullygram.backend.service.CoachAdminService coachAdminService;
+    private final com.gullygram.backend.service.AdminMemberLookupService memberLookupService;
     private final CurrentUser currentUser;
 
     /** Dashboard stat cards: active society + coach counts. */
@@ -39,12 +40,25 @@ public class AdminController {
         )));
     }
 
+    /**
+     * @param managed true for login-less child profiles only, false for real
+     *                accounts only, omitted for both.
+     */
     @GetMapping("/users")
     public ResponseEntity<ApiResponse<Page<AdminUserResponse>>> listUsers(
             @RequestParam(required = false) String role,
+            @RequestParam(required = false) Boolean managed,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return ResponseEntity.ok(ApiResponse.success(adminService.listUsers(role, page, size)));
+        return ResponseEntity.ok(ApiResponse.success(
+            adminService.listUsers(role, managed, page, size)));
+    }
+
+    /** Everything about one person across society sports — balances, attendance, level. */
+    @GetMapping("/users/{id}/society-progress")
+    public ResponseEntity<ApiResponse<com.gullygram.backend.service.AdminMemberLookupService.PersonView>>
+            societyProgress(@PathVariable UUID id) {
+        return ResponseEntity.ok(ApiResponse.success(memberLookupService.forUser(id)));
     }
 
     @PatchMapping("/users/{id}/role")
