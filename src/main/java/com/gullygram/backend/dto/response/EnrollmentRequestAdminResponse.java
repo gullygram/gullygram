@@ -28,6 +28,8 @@ public class EnrollmentRequestAdminResponse {
     private LocalDateTime createdAt;
     private LocalDateTime decidedAt;
     private String decisionNote;
+    /** Non-null when the request cannot be approved (e.g. the sport was removed). */
+    private String blockReason;
 
     @Data
     @Builder
@@ -44,6 +46,12 @@ public class EnrollmentRequestAdminResponse {
     public static EnrollmentRequestAdminResponse from(
             EnrollmentRequest request, String requesterName, String requesterPhone,
             java.util.function.IntFunction<String> categoryFor) {
+        return from(request, requesterName, requesterPhone, categoryFor, null);
+    }
+
+    public static EnrollmentRequestAdminResponse from(
+            EnrollmentRequest request, String requesterName, String requesterPhone,
+            java.util.function.IntFunction<String> categoryFor, String blockReason) {
         return EnrollmentRequestAdminResponse.builder()
             .id(request.getId())
             .requesterId(request.getUserId())
@@ -63,6 +71,7 @@ public class EnrollmentRequestAdminResponse {
             .createdAt(request.getCreatedAt())
             .decidedAt(request.getDecidedAt())
             .decisionNote(request.getDecisionNote())
+            .blockReason(blockReason)
             .build();
     }
 }
