@@ -13,6 +13,6 @@ import java.util.UUID;
 @Repository
 public interface CoachSocietyRepository extends JpaRepository<CoachProfile, UUID> {
 
-    @Query("select c from CoachProfile c join c.societies s where s.id = :societyId")
+    @Query("select c from CoachProfile c join c.societies s where s.id = :societyId and c.user.status = 'ACTIVE'")
     List<CoachProfile> findCoachesBySocietyId(@Param("societyId") UUID societyId);
 }
