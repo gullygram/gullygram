@@ -3,11 +3,7 @@ package com.gullygram.backend.service;
 import com.gullygram.backend.dto.request.CreateHuddleRequest;
 import com.gullygram.backend.dto.response.AuthorView;
 import com.gullygram.backend.dto.response.HuddleResponse;
-import com.gullygram.backend.entity.Circle;
-import com.gullygram.backend.entity.Huddle;
-import com.gullygram.backend.entity.HuddleParticipant;
-import com.gullygram.backend.entity.User;
-import com.gullygram.backend.entity.UserProfile;
+import com.gullygram.backend.entity.*;
 import com.gullygram.backend.repository.CircleMemberRepository;
 import com.gullygram.backend.repository.CircleRepository;
 import com.gullygram.backend.repository.HuddleParticipantRepository;
@@ -258,7 +254,15 @@ class HuddleServiceFeatureTest {
         void circleHuddleResponse_containsCircleFields() {
             stubCommonCreatePath();
             when(circleRepository.findById(circleId)).thenReturn(Optional.of(circle));
-            // Creator is a circle member (auto-join during createHuddle requires this)
+            // FIXED: Mock findByCircleIdAndUserId with OWNER role, not just membership
+            // Service checks for operator role (OWNER or ADMIN) when creating circle huddles
+            CircleMember creatorMembership = CircleMember.builder()
+                    .user(creator)
+                    .circle(circle)
+                    .role(CircleMember.CircleRole.OWNER)
+                    .build();
+            when(circleMemberRepository.findByCircleIdAndUserId(circleId, creatorId))
+                    .thenReturn(Optional.of(creatorMembership));
             when(circleMemberRepository.existsByCircleIdAndUserId(circleId, creatorId)).thenReturn(true);
 
             CreateHuddleRequest req = baseRequest();
@@ -304,6 +308,14 @@ class HuddleServiceFeatureTest {
         void circleEventHuddle_circleFieldsAreSet() {
             stubCommonCreatePath();
             when(circleRepository.findById(circleId)).thenReturn(Optional.of(circle));
+            // FIXED: Mock findByCircleIdAndUserId with OWNER role for authorization check
+            CircleMember creatorMembership = CircleMember.builder()
+                    .user(creator)
+                    .circle(circle)
+                    .role(CircleMember.CircleRole.OWNER)
+                    .build();
+            when(circleMemberRepository.findByCircleIdAndUserId(circleId, creatorId))
+                    .thenReturn(Optional.of(creatorMembership));
             when(circleMemberRepository.existsByCircleIdAndUserId(circleId, creatorId)).thenReturn(true);
 
             CreateHuddleRequest req = baseRequest();

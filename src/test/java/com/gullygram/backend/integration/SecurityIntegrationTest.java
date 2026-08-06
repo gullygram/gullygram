@@ -112,6 +112,7 @@ public class SecurityIntegrationTest {
         SignupRequest req = new SignupRequest();
         req.setEmail("public@test.com");
         req.setPassword("Password123");
+        req.setRealName("Public User");
 
         mockMvc.perform(post("/api/auth/signup")
                 .contentType(MediaType.APPLICATION_JSON)
