@@ -51,6 +51,11 @@ public class SocietyUserController {
         )));
     }
 
+    @GetMapping("/{id}/active-players")
+    public ResponseEntity<ApiResponse<List<ActivePlayerResponse>>> activePlayersDetail(@PathVariable UUID id) {
+        return ResponseEntity.ok(ApiResponse.success(societyUserService.activePlayersDetail(currentUser.getUserId(), id)));
+    }
+
     @GetMapping("/{id}/activity")
     public ResponseEntity<ApiResponse<Page<SocietyActivityResponse>>> activity(
             @PathVariable UUID id,
