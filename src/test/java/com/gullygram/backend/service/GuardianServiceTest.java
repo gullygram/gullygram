@@ -43,6 +43,7 @@ class GuardianServiceTest {
     @Mock private StudentSkillProfileRepository skillProfileRepository;
     @Mock private HuddleParticipantRepository huddleParticipantRepository;
     @Mock private com.gullygram.backend.repository.HuddleRepository huddleRepository;
+    @Mock private ManagedAccountService managedAccountService;
 
     @InjectMocks private GuardianService guardianService;
 
@@ -63,10 +64,12 @@ class GuardianServiceTest {
         when(circleRepository.findById(circleId)).thenReturn(Optional.of(circle));
         when(circleMemberRepository.findByCircleIdAndUserId(circleId, coach.getId()))
                 .thenReturn(Optional.of(CircleMember.builder().role(CircleMember.CircleRole.OWNER).build()));
-        when(userProfileRepository.existsByAlias(anyString())).thenReturn(false);
-        when(userRepository.save(any(User.class))).thenAnswer(i -> { User u = i.getArgument(0); u.setId(UUID.randomUUID()); return u; });
-        when(guardianInviteRepository.findByCode(anyString())).thenReturn(Optional.empty());
-        when(guardianInviteRepository.save(any(GuardianInvite.class))).thenAnswer(i -> i.getArgument(0));
+
+        // FIXED: Mock ManagedAccountService which was missing
+        User childUser = User.builder().id(UUID.randomUUID()).build();
+        GuardianInvite mockInvite = GuardianInvite.builder().childUser(childUser).code("INVITE123").build();
+        when(managedAccountService.createManagedAccount("Aarav", null)).thenReturn(childUser);
+        when(managedAccountService.createInvite(childUser, "+91999", coach)).thenReturn(mockInvite);
 
         var res = guardianService.addManagedChild(coach, circleId, "Aarav", "+91999");
 

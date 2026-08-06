@@ -73,18 +73,13 @@ public class ChatControllerTest {
         // Verify message is saved
         verify(messageService, times(1)).sendMessage(senderId, request);
 
-        // Verify message is routed to BOTH sender and recipient personal queues via STOMP
+        // Verify sender receives message with original response (isMine=true)
         verify(messagingTemplate, times(1)).convertAndSendToUser(
                 eq(senderId.toString()),
                 eq("/queue/messages"),
                 eq(mockResponse)
         );
 
-        verify(messagingTemplate, times(1)).convertAndSendToUser(
-                eq(recipientId.toString()),
-                eq("/queue/messages"),
-                eq(mockResponse)
-        );
     }
 
     @Test

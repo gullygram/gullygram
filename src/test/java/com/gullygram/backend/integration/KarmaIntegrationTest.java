@@ -36,7 +36,7 @@ public class KarmaIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
-    
+
     @Autowired
     private UserRepository userRepository;
     @Autowired
@@ -52,6 +52,8 @@ public class KarmaIntegrationTest {
     @Autowired
     private CircleMemberRepository circleMemberRepository;
     @Autowired
+    private com.gullygram.backend.repository.SocietyRepository societyRepository;
+    @Autowired
     private JwtUtil jwtUtil;
     @Autowired
     private ObjectMapper objectMapper;
@@ -64,13 +66,15 @@ public class KarmaIntegrationTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        // CLEANUP
+        // CLEANUP — order matters due to foreign key constraints
         vibeCheckRepository.deleteAll();
         karmaTransactionRepository.deleteAll();
         huddleRepository.deleteAll();
         circleMemberRepository.deleteAll();
         circleRepository.deleteAll();
         postRepository.deleteAll();
+        // FIXED: Delete societies before users (societies.created_by references users.id)
+        societyRepository.deleteAll();
         userRepository.deleteAll();
 
         // 1. Create Users
