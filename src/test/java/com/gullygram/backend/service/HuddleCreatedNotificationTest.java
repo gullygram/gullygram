@@ -99,6 +99,15 @@ class HuddleCreatedNotificationTest {
 
         if (circleIdToUse != null) {
             when(circleRepository.findById(circleIdToUse)).thenReturn(Optional.of(circle));
+            // FIXED: Mock findByCircleIdAndUserId with OWNER role, not just existsByCircleIdAndUserId
+            // The service checks for operator role (OWNER or ADMIN), not just membership
+            CircleMember creatorMembership = CircleMember.builder()
+                    .user(creator)
+                    .circle(circle)
+                    .role(CircleMember.CircleRole.OWNER)
+                    .build();
+            when(circleMemberRepository.findByCircleIdAndUserId(circleIdToUse, creatorId))
+                    .thenReturn(Optional.of(creatorMembership));
             when(circleMemberRepository.existsByCircleIdAndUserId(circleIdToUse, creatorId))
                     .thenReturn(true);
         }
