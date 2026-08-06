@@ -64,6 +64,15 @@ public class SocietyUserController {
         return ResponseEntity.ok(ApiResponse.success(societyUserService.getActivity(id, page, size)));
     }
 
+    @GetMapping("/{id}/my-activity")
+    public ResponseEntity<ApiResponse<Page<SocietyActivityResponse>>> myActivity(
+            @PathVariable UUID id,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        return ResponseEntity.ok(ApiResponse.success(
+            societyUserService.getMyActivity(currentUser.getUserId(), id, page, size)));
+    }
+
     @PostMapping("/{id}/requests")
     public ResponseEntity<ApiResponse<SocietySportResponse>> request(
             @PathVariable UUID id, @Valid @RequestBody EnrollmentRequestPayload payload) {

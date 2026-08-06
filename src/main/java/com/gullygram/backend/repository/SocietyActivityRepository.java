@@ -14,4 +14,6 @@ public interface SocietyActivityRepository extends JpaRepository<SocietyActivity
     Page<SocietyActivity> findBySocietyIdOrderByCreatedAtDesc(UUID societyId, Pageable pageable);
 
     Page<SocietyActivity> findByUserIdOrderByCreatedAtDesc(UUID userId, Pageable pageable);
+
+    Page<SocietyActivity> findBySocietyIdAndUserIdOrderByCreatedAtDesc(UUID societyId, UUID userId, Pageable pageable);
 }

@@ -151,6 +151,15 @@ public class SocietyUserService {
             .map(SocietyActivityResponse::from);
     }
 
+    /** User's personal activities in a society (Recent Activity card). */
+    @Transactional(readOnly = true)
+    public Page<SocietyActivityResponse> getMyActivity(UUID userId, UUID societyId, int page, int size) {
+        findSociety(societyId);
+        return societyActivityRepository
+            .findBySocietyIdAndUserIdOrderByCreatedAtDesc(societyId, userId, PageRequest.of(page, size))
+            .map(SocietyActivityResponse::from);
+    }
+
     @Transactional
     public SocietySportResponse createRequest(UUID userId, UUID societyId, EnrollmentRequestPayload payload) {
         Society society = findSociety(societyId);
