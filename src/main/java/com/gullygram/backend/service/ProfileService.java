@@ -3,15 +3,19 @@ package com.gullygram.backend.service;
 import com.gullygram.backend.dto.request.UpdateProfileRequest;
 import com.gullygram.backend.dto.response.InterestResponse;
 import com.gullygram.backend.dto.response.ProfileResponse;
+import com.gullygram.backend.dto.response.SocietyActivityResponse;
 import com.gullygram.backend.entity.User;
 import com.gullygram.backend.entity.UserProfile;
 import com.gullygram.backend.exception.BadRequestException;
 import com.gullygram.backend.exception.ResourceNotFoundException;
 import com.gullygram.backend.repository.PostRepository;
 import com.gullygram.backend.repository.RelationshipRepository;
+import com.gullygram.backend.repository.SocietyActivityRepository;
 import com.gullygram.backend.repository.UserProfileRepository;
 import com.gullygram.backend.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -158,7 +162,16 @@ public class ProfileService {
         userProfileRepository.save(profile);
     }
 
+    @Transactional(readOnly = true)
+    public Page<SocietyActivityResponse> getPersonalActivities(UUID userId, int page, int size) {
+        return societyActivityRepository.findByUserIdOrderByCreatedAtDesc(
+            userId,
+            PageRequest.of(page, size)
+        ).map(SocietyActivityResponse::from);
+    }
+
     private final UserRepository userRepository;
     private final UserProfileRepository userProfileRepository;
     private final RelationshipRepository relationshipRepository;
+    private final SocietyActivityRepository societyActivityRepository;
 }

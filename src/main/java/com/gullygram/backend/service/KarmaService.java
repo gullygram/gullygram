@@ -54,13 +54,9 @@ public class KarmaService {
                 .orElse(100);
     }
     
-    // TODO: Add pagination for history
+    @Transactional(readOnly = true)
     public java.util.List<KarmaTransaction> getKarmaHistory(UUID userId) {
-        return karmaTransactionRepository.findAll().stream()
-                .filter(kt -> kt.getUser().getId().equals(userId))
-                .sorted((a, b) -> b.getCreatedAt().compareTo(a.getCreatedAt()))
-                .collect(java.util.stream.Collectors.toList());
-        // Note: In real app, use repository method findAllByUserIdOrderByCreatedAtDesc
+        return karmaTransactionRepository.findAllByUserIdOrderByCreatedAtDesc(userId);
     }
 
     @Transactional

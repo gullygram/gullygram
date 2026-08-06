@@ -3,8 +3,13 @@ package com.gullygram.backend.service;
 import com.gullygram.backend.dto.FeedItemDto;
 import com.gullygram.backend.dto.ProofStatsDto;
 import com.gullygram.backend.dto.response.CircleResponse;
+import com.gullygram.backend.dto.response.CoachFeedDto;
 import com.gullygram.backend.dto.response.FeedResponse;
 import com.gullygram.backend.dto.response.HuddleResponse;
+import com.gullygram.backend.entity.CoachProfile;
+import com.gullygram.backend.entity.Society;
+import com.gullygram.backend.repository.CoachProfileRepository;
+import com.gullygram.backend.repository.SocietyRepository;
 import com.gullygram.backend.repository.UserProfileRepository;
 import com.gullygram.backend.exception.BadRequestException;
 import com.gullygram.backend.util.GeoUtil;
@@ -31,6 +36,8 @@ public class FeedService {
     private final HuddleService huddleService;
     private final CircleService circleService;
     private final UserProfileRepository userProfileRepository;
+    private final CoachProfileRepository coachProfileRepository;
+    private final SocietyRepository societyRepository;
 
     @Transactional(readOnly = true)
     public FeedResponse getFeed(UUID userId, Double lat, Double lon, Integer radiusKm, 
@@ -52,11 +59,14 @@ public class FeedService {
 
         // --- LAYER 1: LIVE HUDDLES (The "War Room") ---
         List<HuddleResponse> huddles = huddleService.getNearbyHuddles(userId, lat, lon, radiusKm);
-        
+
         // --- LAYER 2: RECURRING CONTINUITY ---
         List<CircleResponse> circles = circleService.findRecurringNearby(lat, lon, Double.valueOf(radiusKm));
 
-        // --- LAYER 3: PROOF OF LIFE (Fallback) ---
+        // --- LAYER 3: COACHES IN NEARBY SOCIETIES ---
+        List<CoachFeedDto> coaches = getNearbyCoaches(lat, lon, radiusKm);
+
+        // --- LAYER 4: PROOF OF LIFE (Fallback) ---
         ProofStatsDto proofStats = huddleService.getRecentStats(lat, lon, radiusKm);
 
         // --- MERGE & RANK ---
@@ -83,6 +93,21 @@ public class FeedService {
                     .type(FeedItemDto.FeedItemType.CIRCLE_recurr)
                     .score(score)
                     .payload(c)
+                    .build());
+        }
+
+        // Add Coaches (Discovery Score)
+        for (CoachFeedDto coach : coaches) {
+            double score = 25.0; // Base score for coaches
+            // Boost if coach teaches sports matching interests
+            if (userInterests.stream().anyMatch(i -> coach.getSports().stream()
+                    .anyMatch(sport -> sport.toLowerCase().contains(i)))) {
+                score += 35.0;
+            }
+            items.add(FeedItemDto.builder()
+                    .type(FeedItemDto.FeedItemType.COACH)
+                    .score(score)
+                    .payload(coach)
                     .build());
         }
 
@@ -155,5 +180,34 @@ public class FeedService {
         }
 
         return score;
+    }
+
+    private List<CoachFeedDto> getNearbyCoaches(Double userLat, Double userLon, Integer radiusKm) {
+        // Get all coaches with their societies
+        List<CoachProfile> allCoaches = coachProfileRepository.findAll();
+        List<CoachFeedDto> result = new ArrayList<>();
+        Set<String> seenCoaches = new HashSet<>(); // Track unique coach-society pairs
+
+        for (CoachProfile coach : allCoaches) {
+            // Get societies this coach is assigned to
+            for (Society society : coach.getSocieties()) {
+                String key = coach.getId() + "-" + society.getId();
+                if (seenCoaches.contains(key)) continue;
+                seenCoaches.add(key);
+
+                // Get sports taught by this coach in this specific society
+                List<String> sports = coach.getTaggedSports().stream()
+                    .filter(s -> s.getSociety() != null && society.getId().equals(s.getSociety().getId()))
+                    .map(s -> s.getName())
+                    .distinct()
+                    .collect(Collectors.toList());
+
+                // Include coach even if no sports assigned yet
+                double estimatedDistance = radiusKm; // Within search radius
+                result.add(CoachFeedDto.from(coach, society, sports, estimatedDistance));
+            }
+        }
+
+        return result;
     }
 }

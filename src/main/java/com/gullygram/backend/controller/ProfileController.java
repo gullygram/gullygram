@@ -6,6 +6,7 @@ import com.gullygram.backend.dto.response.ApiResponse;
 import com.gullygram.backend.dto.response.PostResponse;
 import com.gullygram.backend.dto.response.PostsPageResponse;
 import com.gullygram.backend.dto.response.ProfileResponse;
+import com.gullygram.backend.dto.response.SocietyActivityResponse;
 import com.gullygram.backend.security.CurrentUser;
 import com.gullygram.backend.service.LocationService;
 import com.gullygram.backend.service.PostService;
@@ -63,12 +64,12 @@ public class ProfileController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
         Page<PostResponse> postsPage = postService.getPostsByUser(
-            currentUser.getUserId(), 
-            currentUser.getUserId(), 
-            page, 
+            currentUser.getUserId(),
+            currentUser.getUserId(),
+            page,
             size
         );
-        
+
         // Convert Spring Page to frontend-friendly response
         PostsPageResponse response = PostsPageResponse.builder()
             .content(postsPage.getContent())
@@ -79,7 +80,16 @@ public class ProfileController {
             .hasNext(postsPage.hasNext())
             .hasPrevious(postsPage.hasPrevious())
             .build();
-        
+
         return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @GetMapping("/me/activities")
+    public ResponseEntity<ApiResponse<Page<SocietyActivityResponse>>> getMyActivities(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        return ResponseEntity.ok(ApiResponse.success(
+            profileService.getPersonalActivities(currentUser.getUserId(), page, size)
+        ));
     }
 }
