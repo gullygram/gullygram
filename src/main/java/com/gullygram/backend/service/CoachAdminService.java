@@ -1,7 +1,9 @@
 package com.gullygram.backend.service;
 
 import com.gullygram.backend.dto.request.CoachRequest;
+import com.gullygram.backend.dto.request.CoachSportAssignmentRequest;
 import com.gullygram.backend.dto.response.CoachResponse;
+import com.gullygram.backend.dto.response.CoachAssignmentResponse;
 import com.gullygram.backend.entity.CoachDocument;
 import com.gullygram.backend.entity.CoachProfile;
 import com.gullygram.backend.entity.SocietySport;
@@ -24,7 +26,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Admin CRUD for coaches. Create provisions a full COACH login account
@@ -199,5 +203,105 @@ public class CoachAdminService {
     private CoachProfile find(UUID id) {
         return coachProfileRepository.findById(id)
             .orElseThrow(() -> new ResourceNotFoundException("Coach not found"));
+    }
+
+    /**
+     * Get all coaches assigned to a society with their sport assignments.
+     */
+    @Transactional(readOnly = true)
+    public List<CoachAssignmentResponse> getCoachAssignmentsBySociety(UUID societyId) {
+        Society society = societyRepository.findByIdAndDeletedFalse(societyId)
+            .orElseThrow(() -> new ResourceNotFoundException("Society not found"));
+
+        // Get all coaches that are assigned to this society
+        return coachProfileRepository.findAll().stream()
+            .filter(coach -> coach.getSocieties().contains(society))
+            .map(coach -> {
+                List<CoachAssignmentResponse.SportAssignment> sports = coach.getTaggedSports().stream()
+                    .filter(s -> s.getSociety() != null && society.getId().equals(s.getSociety().getId()))
+                    .map(s -> CoachAssignmentResponse.SportAssignment.builder()
+                        .sportId(s.getId())
+                        .sportName(s.getName())
+                        .classCount(s.getClassCount())
+                        .build())
+                    .collect(Collectors.toList());
+
+                return CoachAssignmentResponse.builder()
+                    .coachId(coach.getId())
+                    .coachName(coach.getName())
+                    .societyId(society.getId())
+                    .societyName(society.getName())
+                    .assignedSports(sports)
+                    .build();
+            })
+            .collect(Collectors.toList());
+    }
+
+    /**
+     * Assign sports to a coach in a specific society.
+     */
+    @Transactional
+    public CoachAssignmentResponse assignSportsToCoach(CoachSportAssignmentRequest request) {
+        CoachProfile coach = find(request.getCoachId());
+        Society society = societyRepository.findByIdAndDeletedFalse(request.getSocietyId())
+            .orElseThrow(() -> new ResourceNotFoundException("Society not found"));
+
+        // Verify coach is assigned to this society
+        if (!coach.getSocieties().contains(society)) {
+            throw new BadRequestException("Coach is not assigned to this society");
+        }
+
+        // Clear existing sport assignments for this coach in this society
+        coach.getTaggedSports().removeIf(s ->
+            s.getSociety() != null && society.getId().equals(s.getSociety().getId())
+        );
+
+        // Add new sport assignments
+        for (UUID sportId : request.getSportIds()) {
+            SocietySport sport = societySportRepository.findById(sportId)
+                .orElseThrow(() -> new BadRequestException("Sport not found: " + sportId));
+
+            if (sport.getSociety() == null || !society.getId().equals(sport.getSociety().getId())) {
+                throw new BadRequestException("Sport does not belong to this society");
+            }
+
+            coach.getTaggedSports().add(sport);
+        }
+
+        coachProfileRepository.save(coach);
+
+        // Return the updated assignments
+        List<CoachAssignmentResponse.SportAssignment> sports = coach.getTaggedSports().stream()
+            .filter(s -> s.getSociety() != null && society.getId().equals(s.getSociety().getId()))
+            .map(s -> CoachAssignmentResponse.SportAssignment.builder()
+                .sportId(s.getId())
+                .sportName(s.getName())
+                .classCount(s.getClassCount())
+                .build())
+            .collect(Collectors.toList());
+
+        return CoachAssignmentResponse.builder()
+            .coachId(coach.getId())
+            .coachName(coach.getName())
+            .societyId(society.getId())
+            .societyName(society.getName())
+            .assignedSports(sports)
+            .build();
+    }
+
+    /**
+     * Remove all sport assignments for a coach in a specific society.
+     */
+    @Transactional
+    public void removeSportAssignments(UUID coachId, UUID societyId) {
+        CoachProfile coach = find(coachId);
+        Society society = societyRepository.findByIdAndDeletedFalse(societyId)
+            .orElseThrow(() -> new ResourceNotFoundException("Society not found"));
+
+        coach.getTaggedSports().removeIf(s ->
+            s.getSociety() != null && society.getId().equals(s.getSociety().getId())
+        );
+
+        coachProfileRepository.save(coach);
     }
 }

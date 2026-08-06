@@ -15,6 +15,7 @@ public class FeedItemDto {
     public enum FeedItemType {
         HUDDLE,
         CIRCLE_recurr,
-        PROOF_OF_LIFE
+        PROOF_OF_LIFE,
+        COACH
     }
 }

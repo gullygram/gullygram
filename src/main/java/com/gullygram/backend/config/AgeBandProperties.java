@@ -8,20 +8,21 @@ import org.springframework.stereotype.Component;
  * Config-driven age category thresholds (they change frequently). Category is
  * computed live from age, never stored — editing these reflects everywhere.
  *
- *   age < childMinAge          → INFANT
- *   childMinAge..adultMinAge-1 → CHILD
- *   age >= adultMinAge         → ADULT
+ *   age <= infantMaxAge             → INFANT
+ *   infantMaxAge < age < adultMinAge → CHILD
+ *   age >= adultMinAge              → ADULT
  */
 @Component
 @ConfigurationProperties(prefix = "app.age-bands")
 @Data
 public class AgeBandProperties {
 
-    private int childMinAge = 10;
+    private int infantMaxAge = 2;
+    private int childMinAge = 3;
     private int adultMinAge = 18;
 
     public String categoryFor(int age) {
-        if (age < childMinAge) return "INFANT";
+        if (age <= infantMaxAge) return "INFANT";
         if (age < adultMinAge) return "CHILD";
         return "ADULT";
     }

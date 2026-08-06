@@ -12,4 +12,6 @@ import java.util.UUID;
 public interface SocietyActivityRepository extends JpaRepository<SocietyActivity, UUID> {
 
     Page<SocietyActivity> findBySocietyIdOrderByCreatedAtDesc(UUID societyId, Pageable pageable);
+
+    Page<SocietyActivity> findByUserIdOrderByCreatedAtDesc(UUID userId, Pageable pageable);
 }
