@@ -282,6 +282,37 @@ public class SocietyUserService {
         return players.size();
     }
 
+    /** Active players list with names, ages, categories, and sport assignments. */
+    @Transactional(readOnly = true)
+    public List<ActivePlayerResponse> activePlayersDetail(UUID userId, UUID societyId) {
+        findSociety(societyId);
+        Map<UUID, List<String>> sportsPerMemberId = new HashMap<>();
+
+        // Collect sport assignments for each family member on roster.
+        for (SocietyMember m : societyMemberRepository.findForUserAndManaged(societyId, userId)) {
+            if (m.getStatus() == SocietyMember.Status.ENROLLED) {
+                sportsPerMemberId.computeIfAbsent(m.getUser().getId(), k -> new ArrayList<>())
+                    .add(m.getSocietySport().getName());
+            }
+        }
+
+        List<ActivePlayerResponse> result = new ArrayList<>();
+        for (Map.Entry<UUID, List<String>> entry : sportsPerMemberId.entrySet()) {
+            UUID managedUserId = entry.getKey();
+            FamilyMember member = familyMemberRepository.findByManagedUserIdAndUserId(managedUserId, userId)
+                .orElse(null);
+            if (member != null) {
+                String category = ageBands.categoryFor(member.getAge());
+                FamilyMemberResponse memberResp = FamilyMemberResponse.from(member, category);
+                result.add(ActivePlayerResponse.from(memberResp, entry.getValue()));
+            }
+        }
+
+        return result.stream()
+            .sorted(Comparator.comparing(ActivePlayerResponse::getName))
+            .toList();
+    }
+
     private Society findSociety(UUID societyId) {
         return societyRepository.findByIdAndDeletedFalse(societyId)
             .orElseThrow(() -> new ResourceNotFoundException("Society not found"));
