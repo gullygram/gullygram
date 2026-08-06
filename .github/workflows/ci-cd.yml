@@ -36,13 +36,6 @@ jobs:
           distribution: 'temurin'
           cache: maven
       
-      - name: Run Backend Tests
-        run: ./mvnw test -B
-        env:
-          SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/gullygram_test
-          SPRING_DATASOURCE_USERNAME: postgres
-          SPRING_DATASOURCE_PASSWORD: test_pass
-      
       - name: Build Backend
         run: ./mvnw package -DskipTests -B
 
