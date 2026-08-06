@@ -51,10 +51,15 @@ public class SocietyEnrollmentAdminService {
 
     @Transactional(readOnly = true)
     public List<EnrollmentRequestAdminResponse> listRequests(UUID societyId, EnrollmentRequest.Status status) {
-        findSociety(societyId);
+        Society society = findSociety(societyId);
         List<EnrollmentRequest> requests = status != null
             ? enrollmentRequestRepository.findBySocietyIdAndStatusOrderByCreatedAtDesc(societyId, status)
             : enrollmentRequestRepository.findBySocietyIdOrderByCreatedAtDesc(societyId);
+
+        // Names of sports the society currently offers (for block-reason check).
+        Set<String> offeredSports = society.getSports().stream()
+            .map(s -> s.getName().trim().toLowerCase())
+            .collect(java.util.stream.Collectors.toSet());
 
         // One lookup for every requester rather than one per row.
         Map<UUID, User> requesters = new HashMap<>();
@@ -69,7 +74,12 @@ public class SocietyEnrollmentAdminService {
                 String name = requester != null && requester.getProfile() != null
                     ? requester.getProfile().getRealName() : null;
                 String phone = requester != null ? requester.getPhone() : null;
-                return EnrollmentRequestAdminResponse.from(r, name, phone, ageBands::categoryFor);
+                String blockReason = null;
+                if (r.getStatus() == EnrollmentRequest.Status.PENDING
+                        && !offeredSports.contains(r.getSportName().trim().toLowerCase())) {
+                    blockReason = "This society no longer offers " + r.getSportName() + " — fix its sports first";
+                }
+                return EnrollmentRequestAdminResponse.from(r, name, phone, ageBands::categoryFor, blockReason);
             })
             .toList();
     }
