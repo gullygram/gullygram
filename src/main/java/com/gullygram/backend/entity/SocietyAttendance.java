@@ -4,7 +4,9 @@ import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
+import lombok.ToString;
 import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.LocalDate;
@@ -27,6 +29,8 @@ import java.util.UUID;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
+@ToString(exclude = {"societySport", "user", "session"})
+@EqualsAndHashCode(exclude = {"societySport", "user", "session"})
 public class SocietyAttendance {
 
     @Id
@@ -62,6 +66,14 @@ public class SocietyAttendance {
 
     @Column(name = "voided_by")
     private UUID voidedBy;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "session_id")
+    private SocietyClassSession session;
+
+    @Column(name = "status", nullable = false, length = 20)
+    @Builder.Default
+    private String status = "PRESENT";
 
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)

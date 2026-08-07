@@ -1,10 +1,6 @@
 package com.gullygram.backend.entity;
 
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
@@ -25,10 +21,6 @@ import java.util.UUID;
     @UniqueConstraint(name = "uq_society_members_sport_user",
         columnNames = {"society_sport_id", "user_id"})
 })
-@Data
-@Builder
-@NoArgsConstructor
-@AllArgsConstructor
 public class SocietyMember {
 
     @Id
@@ -54,7 +46,6 @@ public class SocietyMember {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 12)
-    @Builder.Default
     private Status status = Status.ENROLLED;
 
     @Enumerated(EnumType.STRING)
@@ -76,6 +67,83 @@ public class SocietyMember {
     @UpdateTimestamp
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
+
+    public SocietyMember() {}
+
+    public SocietyMember(UUID id, SocietySport societySport, User user, Integer age, Status status, Source source, UUID enrollmentRequestId, UUID addedBy, LocalDateTime joinedAt, LocalDateTime updatedAt) {
+        this.id = id;
+        this.societySport = societySport;
+        this.user = user;
+        this.age = age;
+        this.status = status;
+        this.source = source;
+        this.enrollmentRequestId = enrollmentRequestId;
+        this.addedBy = addedBy;
+        this.joinedAt = joinedAt;
+        this.updatedAt = updatedAt;
+    }
+
+    public UUID getId() { return id; }
+    public void setId(UUID id) { this.id = id; }
+
+    public SocietySport getSocietySport() { return societySport; }
+    public void setSocietySport(SocietySport societySport) { this.societySport = societySport; }
+
+    public User getUser() { return user; }
+    public void setUser(User user) { this.user = user; }
+
+    public Integer getAge() { return age; }
+    public void setAge(Integer age) { this.age = age; }
+
+    public Status getStatus() { return status; }
+    public void setStatus(Status status) { this.status = status; }
+
+    public Source getSource() { return source; }
+    public void setSource(Source source) { this.source = source; }
+
+    public UUID getEnrollmentRequestId() { return enrollmentRequestId; }
+    public void setEnrollmentRequestId(UUID enrollmentRequestId) { this.enrollmentRequestId = enrollmentRequestId; }
+
+    public UUID getAddedBy() { return addedBy; }
+    public void setAddedBy(UUID addedBy) { this.addedBy = addedBy; }
+
+    public LocalDateTime getJoinedAt() { return joinedAt; }
+    public void setJoinedAt(LocalDateTime joinedAt) { this.joinedAt = joinedAt; }
+
+    public LocalDateTime getUpdatedAt() { return updatedAt; }
+    public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
+
+    public static SocietyMemberBuilder builder() {
+        return new SocietyMemberBuilder();
+    }
+
+    public static class SocietyMemberBuilder {
+        private UUID id;
+        private SocietySport societySport;
+        private User user;
+        private Integer age;
+        private Status status = Status.ENROLLED;
+        private Source source;
+        private UUID enrollmentRequestId;
+        private UUID addedBy;
+        private LocalDateTime joinedAt;
+        private LocalDateTime updatedAt;
+
+        public SocietyMemberBuilder id(UUID id) { this.id = id; return this; }
+        public SocietyMemberBuilder societySport(SocietySport societySport) { this.societySport = societySport; return this; }
+        public SocietyMemberBuilder user(User user) { this.user = user; return this; }
+        public SocietyMemberBuilder age(Integer age) { this.age = age; return this; }
+        public SocietyMemberBuilder status(Status status) { this.status = status; return this; }
+        public SocietyMemberBuilder source(Source source) { this.source = source; return this; }
+        public SocietyMemberBuilder enrollmentRequestId(UUID enrollmentRequestId) { this.enrollmentRequestId = enrollmentRequestId; return this; }
+        public SocietyMemberBuilder addedBy(UUID addedBy) { this.addedBy = addedBy; return this; }
+        public SocietyMemberBuilder joinedAt(LocalDateTime joinedAt) { this.joinedAt = joinedAt; return this; }
+        public SocietyMemberBuilder updatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; return this; }
+
+        public SocietyMember build() {
+            return new SocietyMember(id, societySport, user, age, status, source, enrollmentRequestId, addedBy, joinedAt, updatedAt);
+        }
+    }
 
     public enum Status {
         /** Approved for a demo — on the roster so trial turnout is trackable. */

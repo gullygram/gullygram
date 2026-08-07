@@ -1,7 +1,9 @@
 package com.gullygram.backend.dto.response;
 
+import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -46,8 +48,6 @@ public class LeaderboardResponse {
     @Deprecated
     private List<Row> streak;
 
-    @Data
-    @Builder
     public static class Row {
         private int rank;
         private UUID userId;
@@ -65,6 +65,72 @@ public class LeaderboardResponse {
 
         /** Set on streak lane; null elsewhere. */
         private Integer streakDays;
+
+        public Row() {}
+
+        public Row(int rank, UUID userId, String alias, String avatarUrl, BigDecimal totalDistanceKm,
+                   Integer bestPaceSecondsPerKm, Integer huddlesAttended, Integer streakDays) {
+            this.rank = rank;
+            this.userId = userId;
+            this.alias = alias;
+            this.avatarUrl = avatarUrl;
+            this.totalDistanceKm = totalDistanceKm;
+            this.bestPaceSecondsPerKm = bestPaceSecondsPerKm;
+            this.huddlesAttended = huddlesAttended;
+            this.streakDays = streakDays;
+        }
+
+        public int getRank() { return rank; }
+        public void setRank(int rank) { this.rank = rank; }
+
+        public UUID getUserId() { return userId; }
+        public void setUserId(UUID userId) { this.userId = userId; }
+
+        public String getAlias() { return alias; }
+        public void setAlias(String alias) { this.alias = alias; }
+
+        public String getAvatarUrl() { return avatarUrl; }
+        public void setAvatarUrl(String avatarUrl) { this.avatarUrl = avatarUrl; }
+
+        public BigDecimal getTotalDistanceKm() { return totalDistanceKm; }
+        public void setTotalDistanceKm(BigDecimal totalDistanceKm) { this.totalDistanceKm = totalDistanceKm; }
+
+        public Integer getBestPaceSecondsPerKm() { return bestPaceSecondsPerKm; }
+        public void setBestPaceSecondsPerKm(Integer bestPaceSecondsPerKm) { this.bestPaceSecondsPerKm = bestPaceSecondsPerKm; }
+
+        public Integer getHuddlesAttended() { return huddlesAttended; }
+        public void setHuddlesAttended(Integer huddlesAttended) { this.huddlesAttended = huddlesAttended; }
+
+        public Integer getStreakDays() { return streakDays; }
+        public void setStreakDays(Integer streakDays) { this.streakDays = streakDays; }
+
+        public static RowBuilder builder() {
+            return new RowBuilder();
+        }
+
+        public static class RowBuilder {
+            private int rank;
+            private UUID userId;
+            private String alias;
+            private String avatarUrl;
+            private BigDecimal totalDistanceKm;
+            private Integer bestPaceSecondsPerKm;
+            private Integer huddlesAttended;
+            private Integer streakDays;
+
+            public RowBuilder rank(int rank) { this.rank = rank; return this; }
+            public RowBuilder userId(UUID userId) { this.userId = userId; return this; }
+            public RowBuilder alias(String alias) { this.alias = alias; return this; }
+            public RowBuilder avatarUrl(String avatarUrl) { this.avatarUrl = avatarUrl; return this; }
+            public RowBuilder totalDistanceKm(BigDecimal totalDistanceKm) { this.totalDistanceKm = totalDistanceKm; return this; }
+            public RowBuilder bestPaceSecondsPerKm(Integer bestPaceSecondsPerKm) { this.bestPaceSecondsPerKm = bestPaceSecondsPerKm; return this; }
+            public RowBuilder huddlesAttended(Integer huddlesAttended) { this.huddlesAttended = huddlesAttended; return this; }
+            public RowBuilder streakDays(Integer streakDays) { this.streakDays = streakDays; return this; }
+
+            public Row build() {
+                return new Row(rank, userId, alias, avatarUrl, totalDistanceKm, bestPaceSecondsPerKm, huddlesAttended, streakDays);
+            }
+        }
     }
 
     /**

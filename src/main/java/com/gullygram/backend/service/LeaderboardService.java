@@ -157,7 +157,9 @@ public class LeaderboardService {
         int rank = 1;
         for (Map.Entry<UUID, BigDecimal> e : sorted) {
             User u = userById.get(e.getKey());
-            rows.add(baseRow(rank++, u).totalDistanceKm(e.getValue()).build());
+            LeaderboardResponse.Row row = baseRow(rank++, u);
+            row.setTotalDistanceKm(e.getValue());
+            rows.add(row);
         }
         return rows;
     }
@@ -173,7 +175,9 @@ public class LeaderboardService {
         int rank = 1;
         for (Map.Entry<UUID, Integer> e : sorted) {
             User u = userById.get(e.getKey());
-            rows.add(baseRow(rank++, u).bestPaceSecondsPerKm(e.getValue()).build());
+            LeaderboardResponse.Row row = baseRow(rank++, u);
+            row.setBestPaceSecondsPerKm(e.getValue());
+            rows.add(row);
         }
         return rows;
     }
@@ -189,7 +193,9 @@ public class LeaderboardService {
         int rank = 1;
         for (Map.Entry<UUID, Integer> e : sorted) {
             User u = userById.get(e.getKey());
-            rows.add(baseRow(rank++, u).huddlesAttended(e.getValue()).build());
+            LeaderboardResponse.Row row = baseRow(rank++, u);
+            row.setHuddlesAttended(e.getValue());
+            rows.add(row);
         }
         return rows;
     }
@@ -205,20 +211,30 @@ public class LeaderboardService {
         List<LeaderboardResponse.Row> rows = new ArrayList<>(ranked.size());
         int rank = 1;
         for (CircleMember m : ranked) {
-            rows.add(baseRow(rank++, m.getUser())
+            rows.add(baseRowBuilder(rank++, m.getUser())
                     .streakDays(m.getUser().getStreakCount())
                     .build());
         }
         return rows;
     }
 
-    private LeaderboardResponse.Row.RowBuilder baseRow(int rank, User u) {
+    private LeaderboardResponse.Row.RowBuilder baseRowBuilder(int rank, User u) {
         UserProfile profile = u.getProfile();
         return LeaderboardResponse.Row.builder()
                 .rank(rank)
                 .userId(u.getId())
                 .alias(profile != null ? profile.getAlias() : null)
                 .avatarUrl(profile != null ? profile.getAvatarUrlAlias() : null);
+    }
+
+    private LeaderboardResponse.Row baseRow(int rank, User u) {
+        UserProfile profile = u.getProfile();
+        LeaderboardResponse.Row row = new LeaderboardResponse.Row();
+        row.setRank(rank);
+        row.setUserId(u.getId());
+        row.setAlias(profile != null ? profile.getAlias() : null);
+        row.setAvatarUrl(profile != null ? profile.getAvatarUrlAlias() : null);
+        return row;
     }
 
     // ---- Crew lane (primary view) ------------------------------------------

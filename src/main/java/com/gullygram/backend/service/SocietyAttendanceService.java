@@ -41,6 +41,8 @@ public class SocietyAttendanceService {
     private final NotificationService notificationService;
     private final SocietyBadgeCalculator badges;
     private final AgeBandProperties ageBands;
+    private final SocietyClassRepository classRepository;
+    private final SocietyClassSessionRepository sessionRepository;
 
     // ── roster for marking ────────────────────────────────────────────────
 
@@ -328,6 +330,94 @@ public class SocietyAttendanceService {
         } catch (Exception e) {
             log.warn("Could not notify admins: {}", e.getMessage());
         }
+    }
+
+    // ── class management ──────────────────────────────────────────────────
+
+    @Transactional
+    public SocietyClass createClass(UUID societyId, UUID sportId, String name, String dayOfWeek,
+            java.time.LocalTime startTime, java.time.LocalTime endTime, Integer maxStudents, UUID coachId) {
+        SocietySport sport = requireSportInSociety(societyId, sportId);
+
+        User coach = null;
+        if (coachId != null) {
+            coach = userRepository.findById(coachId)
+                .orElseThrow(() -> new ResourceNotFoundException("Coach not found"));
+        }
+
+        SocietyClass societyClass = SocietyClass.builder()
+            .society(sport.getSociety())
+            .societySport(sport)
+            .name(name)
+            .dayOfWeek(dayOfWeek)
+            .startTime(startTime)
+            .endTime(endTime)
+            .maxStudents(maxStudents)
+            .coach(coach)
+            .deleted(false)
+            .build();
+
+        return classRepository.save(societyClass);
+    }
+
+    @Transactional
+    public SocietyClass updateClass(UUID societyId, UUID sportId, UUID classId, String name, String dayOfWeek,
+            java.time.LocalTime startTime, java.time.LocalTime endTime, Integer maxStudents, UUID coachId) {
+        requireSportInSociety(societyId, sportId);
+
+        SocietyClass societyClass = classRepository.findByIdAndDeletedFalse(classId)
+            .orElseThrow(() -> new ResourceNotFoundException("Class not found"));
+
+        if (!societyClass.getSocietySport().getId().equals(sportId)) {
+            throw new BadRequestException("Class does not belong to this sport");
+        }
+
+        User coach = null;
+        if (coachId != null) {
+            coach = userRepository.findById(coachId)
+                .orElseThrow(() -> new ResourceNotFoundException("Coach not found"));
+        }
+
+        societyClass.setName(name);
+        societyClass.setDayOfWeek(dayOfWeek);
+        societyClass.setStartTime(startTime);
+        societyClass.setEndTime(endTime);
+        societyClass.setMaxStudents(maxStudents);
+        societyClass.setCoach(coach);
+
+        return classRepository.save(societyClass);
+    }
+
+    @Transactional
+    public void deleteClass(UUID societyId, UUID sportId, UUID classId) {
+        requireSportInSociety(societyId, sportId);
+
+        SocietyClass societyClass = classRepository.findByIdAndDeletedFalse(classId)
+            .orElseThrow(() -> new ResourceNotFoundException("Class not found"));
+
+        if (!societyClass.getSocietySport().getId().equals(sportId)) {
+            throw new BadRequestException("Class does not belong to this sport");
+        }
+
+        societyClass.setDeleted(true);
+        classRepository.save(societyClass);
+    }
+
+    @Transactional(readOnly = true)
+    public List<SocietyClass> getClassesForSport(UUID sportId) {
+        return classRepository.findBySocietySportIdAndDeletedFalse(sportId);
+    }
+
+    @Transactional(readOnly = true)
+    public int getClassEnrollmentCount(UUID classId) {
+        SocietyClass societyClass = classRepository.findById(classId)
+            .orElseThrow(() -> new ResourceNotFoundException("Class not found"));
+
+        return (int) societyMemberRepository.findBySociety(societyClass.getSociety().getId())
+            .stream()
+            .filter(m -> m.getSocietySport().getId().equals(societyClass.getSocietySport().getId())
+                && m.getStatus() != SocietyMember.Status.INACTIVE)
+            .count();
     }
 
     // ── shapes ────────────────────────────────────────────────────────────

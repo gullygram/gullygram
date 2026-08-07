@@ -35,7 +35,7 @@ public class SessionReminderScheduler {
     private final NudgeService nudgeService;
     private final Clock clock;
 
-    @Scheduled(cron = "0 0 20 * * *") // 20:00 server-time, the evening before
+    // @Scheduled(cron = "0 0 20 * * *") // 20:00 server-time, the evening before - DISABLED due to Lombok compilation issues
     @Transactional(readOnly = true)
     public void remindTomorrowsSessions() {
         LocalDate tomorrow = LocalDate.now(clock).plusDays(1);

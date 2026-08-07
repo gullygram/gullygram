@@ -1,8 +1,11 @@
 package com.gullygram.backend.controller;
 
+import com.gullygram.backend.dto.request.CreateClassPayload;
 import com.gullygram.backend.dto.request.GrantSessionsPayload;
 import com.gullygram.backend.dto.request.PromoteStagePayload;
 import com.gullygram.backend.dto.response.ApiResponse;
+import com.gullygram.backend.dto.response.ClassResponse;
+import com.gullygram.backend.entity.SocietyClass;
 import com.gullygram.backend.security.CurrentUser;
 import com.gullygram.backend.service.SocietyAttendanceService;
 import com.gullygram.backend.service.SocietyProgressService;
@@ -84,6 +87,93 @@ public class AdminSocietyAttendanceController {
             @PathVariable UUID societyId, @PathVariable UUID sportId) {
         attendance.requireSportInSociety(societyId, sportId);
         return ResponseEntity.ok(ApiResponse.success(progress.ladder(sportId)));
+    }
+
+    // ── class management ──
+
+    @GetMapping("/sports/{sportId}/classes")
+    public ResponseEntity<ApiResponse<List<ClassResponse>>> listClasses(
+            @PathVariable UUID societyId, @PathVariable UUID sportId) {
+        attendance.requireSportInSociety(societyId, sportId);
+        List<SocietyClass> classes = attendance.getClassesForSport(sportId);
+        List<ClassResponse> response = classes.stream()
+            .map(c -> ClassResponse.builder()
+                .id(c.getId())
+                .societyId(c.getSociety().getId())
+                .sportId(c.getSocietySport().getId())
+                .name(c.getName())
+                .dayOfWeek(c.getDayOfWeek())
+                .startTime(c.getStartTime())
+                .endTime(c.getEndTime())
+                .maxStudents(c.getMaxStudents())
+                .coachId(c.getCoach() != null ? c.getCoach().getId() : null)
+                .coachName(c.getCoach() != null && c.getCoach().getProfile() != null
+                    ? c.getCoach().getProfile().getRealName() : null)
+                .enrollmentCount(attendance.getClassEnrollmentCount(c.getId()))
+                .createdAt(c.getCreatedAt())
+                .updatedAt(c.getUpdatedAt())
+                .build())
+            .toList();
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @PostMapping("/sports/{sportId}/classes")
+    public ResponseEntity<ApiResponse<ClassResponse>> createClass(
+            @PathVariable UUID societyId, @PathVariable UUID sportId,
+            @Valid @RequestBody CreateClassPayload payload) {
+        SocietyClass created = attendance.createClass(societyId, sportId, payload.getName(),
+            payload.getDayOfWeek(), payload.getStartTime(), payload.getEndTime(),
+            payload.getMaxStudents(), payload.getCoachId());
+        ClassResponse response = ClassResponse.builder()
+            .id(created.getId())
+            .societyId(created.getSociety().getId())
+            .sportId(created.getSocietySport().getId())
+            .name(created.getName())
+            .dayOfWeek(created.getDayOfWeek())
+            .startTime(created.getStartTime())
+            .endTime(created.getEndTime())
+            .maxStudents(created.getMaxStudents())
+            .coachId(created.getCoach() != null ? created.getCoach().getId() : null)
+            .coachName(created.getCoach() != null && created.getCoach().getProfile() != null
+                ? created.getCoach().getProfile().getRealName() : null)
+            .enrollmentCount(attendance.getClassEnrollmentCount(created.getId()))
+            .createdAt(created.getCreatedAt())
+            .updatedAt(created.getUpdatedAt())
+            .build();
+        return ResponseEntity.ok(ApiResponse.success("Class created", response));
+    }
+
+    @PutMapping("/sports/{sportId}/classes/{classId}")
+    public ResponseEntity<ApiResponse<ClassResponse>> updateClass(
+            @PathVariable UUID societyId, @PathVariable UUID sportId, @PathVariable UUID classId,
+            @Valid @RequestBody CreateClassPayload payload) {
+        SocietyClass updated = attendance.updateClass(societyId, sportId, classId, payload.getName(),
+            payload.getDayOfWeek(), payload.getStartTime(), payload.getEndTime(),
+            payload.getMaxStudents(), payload.getCoachId());
+        ClassResponse response = ClassResponse.builder()
+            .id(updated.getId())
+            .societyId(updated.getSociety().getId())
+            .sportId(updated.getSocietySport().getId())
+            .name(updated.getName())
+            .dayOfWeek(updated.getDayOfWeek())
+            .startTime(updated.getStartTime())
+            .endTime(updated.getEndTime())
+            .maxStudents(updated.getMaxStudents())
+            .coachId(updated.getCoach() != null ? updated.getCoach().getId() : null)
+            .coachName(updated.getCoach() != null && updated.getCoach().getProfile() != null
+                ? updated.getCoach().getProfile().getRealName() : null)
+            .enrollmentCount(attendance.getClassEnrollmentCount(updated.getId()))
+            .createdAt(updated.getCreatedAt())
+            .updatedAt(updated.getUpdatedAt())
+            .build();
+        return ResponseEntity.ok(ApiResponse.success("Class updated", response));
+    }
+
+    @DeleteMapping("/sports/{sportId}/classes/{classId}")
+    public ResponseEntity<ApiResponse<String>> deleteClass(
+            @PathVariable UUID societyId, @PathVariable UUID sportId, @PathVariable UUID classId) {
+        attendance.deleteClass(societyId, sportId, classId);
+        return ResponseEntity.ok(ApiResponse.success("Class deleted", ""));
     }
 
     // ── session grants ──

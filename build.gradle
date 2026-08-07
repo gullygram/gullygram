@@ -1,0 +1,56 @@
+plugins {
+    id 'java'
+    id 'org.springframework.boot' version '3.3.2'
+    id 'io.spring.dependency-management' version '1.1.5'
+}
+
+group = 'com.gullygram'
+version = '0.0.1-SNAPSHOT'
+sourceCompatibility = '21'
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+    implementation 'org.springframework.boot:spring-boot-starter-security'
+    implementation 'org.springframework.boot:spring-boot-starter-web'
+    implementation 'org.springframework.boot:spring-boot-starter-websocket'
+    implementation 'org.springframework.boot:spring-boot-starter-mail'
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
+
+    implementation 'org.flywaydb:flyway-core'
+    implementation 'org.postgresql:postgresql'
+
+    compileOnly 'org.projectlombok:lombok:1.18.32'
+    annotationProcessor 'org.projectlombok:lombok:1.18.32'
+
+    implementation 'io.jsonwebtoken:jjwt-api:0.12.3'
+    runtimeOnly 'io.jsonwebtoken:jjwt-impl:0.12.3'
+    runtimeOnly 'io.jsonwebtoken:jjwt-jackson:0.12.3'
+
+    implementation 'com.google.firebase:firebase-admin:9.2.0'
+    implementation 'com.cloudinary:cloudinary-http44:1.36.0'
+    implementation 'com.razorpay:razorpay-java:1.4.6'
+
+    runtimeOnly 'com.h2database:h2'
+
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'org.springframework.security:spring-security-test'
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+}
+
+compileJava {
+    options.compilerArgs << '--add-opens=jdk.compiler/com.sun.tools.javac.code=ALL-UNNAMED'
+    options.compilerArgs << '--add-opens=jdk.compiler/com.sun.tools.javac.comp=ALL-UNNAMED'
+    options.compilerArgs << '--add-opens=jdk.compiler/com.sun.tools.javac.util=ALL-UNNAMED'
+    options.fork = true
+}
+
+bootRun {
+    jvmArgs = ['--add-opens=jdk.compiler/com.sun.tools.javac.code=ALL-UNNAMED']
+}
