@@ -80,6 +80,17 @@ public class UserEnrollmentService {
     }
 
     @Transactional(readOnly = true)
+    public List<UserBookingDto> getUpcomingClasses(UUID userId) {
+        // Get all user bookings
+        List<UserBookingDto> allBookings = getUserBookings(userId);
+
+        // Filter for upcoming classes only
+        return allBookings.stream()
+            .filter(booking -> "UPCOMING".equals(booking.getBookingType()))
+            .collect(Collectors.toList());
+    }
+
+    @Transactional(readOnly = true)
     public List<UserBookingDto> getUserBookings(UUID userId) {
         List<UserBookingDto> bookings = new ArrayList<>();
 

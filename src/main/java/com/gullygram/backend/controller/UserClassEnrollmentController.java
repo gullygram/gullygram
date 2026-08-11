@@ -39,4 +39,10 @@ public class UserClassEnrollmentController {
         List<UserBookingDto> bookings = enrollmentService.getUserBookings(currentUser.getUserId());
         return ResponseEntity.ok(ApiResponse.success(bookings));
     }
+
+    @GetMapping("/upcoming-classes")
+    public ResponseEntity<ApiResponse<List<UserBookingDto>>> getUpcomingClasses() {
+        List<UserBookingDto> upcomingClasses = enrollmentService.getUpcomingClasses(currentUser.getUserId());
+        return ResponseEntity.ok(ApiResponse.success(upcomingClasses));
+    }
 }
