@@ -69,4 +69,11 @@ public interface SocietyMemberRepository extends JpaRepository<SocietyMember, UU
         WHERE m.user.id = :userId
         """)
     List<SocietyMember> findByUserId(@Param("userId") UUID userId);
+
+    /** Get all active sports for a user (for auto-enrollment). */
+    @Query("""
+        SELECT sm.societySport FROM SocietyMember sm
+        WHERE sm.user.id = :userId AND sm.status != 'INACTIVE'
+        """)
+    List<com.gullygram.backend.entity.SocietySport> findActiveSportsByUserId(@Param("userId") UUID userId);
 }
