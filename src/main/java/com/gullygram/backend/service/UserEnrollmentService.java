@@ -173,6 +173,6 @@ public class UserEnrollmentService {
     }
 
     private int getClassEnrollmentCount(UUID classId) {
-        return (int) classEnrollmentRepository.countByUserIdAndStatus(classId, ClassEnrollment.Status.ENROLLED);
+        return (int) classEnrollmentRepository.countByClassIdAndStatusNot(classId, ClassEnrollment.Status.CANCELLED);
     }
 }

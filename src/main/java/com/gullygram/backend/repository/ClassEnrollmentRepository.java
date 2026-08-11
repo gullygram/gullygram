@@ -17,20 +17,8 @@ public interface ClassEnrollmentRepository extends JpaRepository<ClassEnrollment
 
     List<ClassEnrollment> findByUserId(UUID userId);
 
-    @Query("SELECT ce FROM ClassEnrollment ce " +
-           "JOIN ce.societyClass sc " +
-           "WHERE ce.user.id = :userId " +
-           "AND sc.societyId = :societyId " +
-           "AND ce.status != 'CANCELLED'")
-    List<ClassEnrollment> findActiveEnrollmentsByUserAndSociety(UUID userId, UUID societyId);
-
-    @Query("SELECT ce FROM ClassEnrollment ce " +
-           "JOIN ce.societyClass sc " +
-           "WHERE ce.user.id = :userId " +
-           "AND CAST(sc.dayOfWeek AS string) IN ('MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY')")
-    List<ClassEnrollment> findUpcomingEnrollments(UUID userId);
-
-    long countByUserIdAndStatus(UUID userId, ClassEnrollment.Status status);
-
+    @Query("SELECT COUNT(ce) FROM ClassEnrollment ce " +
+           "WHERE ce.societyClass.id = :classId " +
+           "AND ce.status != :status")
     long countByClassIdAndStatusNot(UUID classId, ClassEnrollment.Status status);
 }
