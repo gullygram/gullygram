@@ -5,8 +5,8 @@ spring:
       max-request-size: 15MB
   datasource:
     url: jdbc:postgresql://localhost:5432/gullygram
-    username: gullygram_user
-    password: gullygram_pass
+    username: gully_user
+    password: gully_pass
   jpa:
     hibernate:
       ddl-auto: update

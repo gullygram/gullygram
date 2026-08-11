@@ -56,6 +56,7 @@ public class AdminClassController {
             .maxStudents(request.getMaxStudents())
             .societySport(sport)
             .coach(coach)
+            .deleted(false)
             .build();
 
         societyClass = societyClassRepository.save(societyClass);
