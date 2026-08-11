@@ -1,3 +1,11 @@
+# Local backend stack: Postgres+PostGIS + Spring Boot API.
+#   docker compose up --build
+#   API  http://localhost:8080/api/health
+#
+# The frontend is a separate repo (gullygram-frontend) and runs on its own —
+# `npm run dev` or its own compose on :3000. Production backend is Render;
+# the frontend deploys separately (Cloudflare). This file is dev-only.
+
 services:
   postgres:
     image: postgis/postgis:15-3.3
@@ -10,6 +18,45 @@ services:
       - "5432:5432"
     volumes:
       - meta_pgdata:/var/lib/postgresql/data
+    # The API's Flyway migrations run at startup and fail hard if the server
+    # isn't accepting connections yet, so gate startup on a real readiness probe
+    # rather than depends_on's "container started".
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gully_user -d gullygram"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: gully_backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      # Overrides the image's baked-in `prod`. The prod profile expects a
+      # migrated Neon database (flyway baseline-version=24) and would skip
+      # V1..V24 against this fresh volume.
+      SPRING_PROFILES_ACTIVE: default
+      # application.yml hardcodes localhost:5432; relaxed binding lets these env
+      # vars win, pointing at the postgres service instead.
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/gullygram
+      SPRING_DATASOURCE_USERNAME: gully_user
+      SPRING_DATASOURCE_PASSWORD: gully_pass
+      # Email/share links point at the frontend dev server, which you run
+      # separately from the gullygram-frontend repo on :3000.
+      APP_FRONTEND_URL: http://localhost:3000
+      SHARE_WEB_BASE_URL: http://localhost:3000
+    ports:
+      - "8080:8080"
+    volumes:
+      # STORAGE_TYPE defaults to `local`, so uploads land on disk. Named volume
+      # rather than a bind mount: the image runs as non-root `spring`, which
+      # can't write to a host directory owned by your macOS user.
+      - uploads_data:/app/uploads
 
 volumes:
   meta_pgdata:
+  uploads_data:

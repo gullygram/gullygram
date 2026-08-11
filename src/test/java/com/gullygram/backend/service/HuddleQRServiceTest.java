@@ -93,7 +93,8 @@ class HuddleQRServiceTest {
 
             assertNotNull(response.getToken(), "token must not be null");
             assertNotNull(response.getExpiresAt(), "expiresAt must not be null");
-            assertTrue(response.getExpiresAt().isAfter(LocalDateTime.now()), "token should expire in the future");
+            // FIXED: Use UTC time to match the service implementation which uses LocalDateTime.now(java.time.ZoneOffset.UTC)
+            assertTrue(response.getExpiresAt().isAfter(LocalDateTime.now(java.time.ZoneOffset.UTC)), "token should expire in the future");
             assertEquals(5, response.getTotalParticipants());
             verify(huddleRepository).save(huddle);
         }
@@ -123,7 +124,8 @@ class HuddleQRServiceTest {
             QRResponse response = huddleService.generateQR(huddleId, circleOwnerId);
 
             assertNotNull(response.getToken(), "circle owner must receive a QR token");
-            assertTrue(response.getExpiresAt().isAfter(LocalDateTime.now()));
+            // FIXED: Use UTC time to match service implementation
+            assertTrue(response.getExpiresAt().isAfter(LocalDateTime.now(java.time.ZoneOffset.UTC)));
             assertEquals(4, response.getTotalParticipants());
         }
 
@@ -180,7 +182,8 @@ class HuddleQRServiceTest {
         @DisplayName("expired token → new token generated and saved")
         void expiredToken_newTokenGenerated() {
             huddle.setQrToken("oldtoken");
-            huddle.setQrExpiresAt(LocalDateTime.now().minusMinutes(1)); // expired
+            // FIXED: Use UTC time to match service implementation which uses LocalDateTime.now(java.time.ZoneOffset.UTC)
+            huddle.setQrExpiresAt(LocalDateTime.now(java.time.ZoneOffset.UTC).minusMinutes(1)); // expired
 
             when(huddleRepository.findById(huddleId)).thenReturn(Optional.of(huddle));
             when(huddleRepository.save(any())).thenAnswer(i -> i.getArgument(0));
@@ -251,7 +254,8 @@ class HuddleQRServiceTest {
         @Test
         @DisplayName("expired token → 400 BAD_REQUEST with expiry message")
         void expiredToken_throws400() {
-            huddle.setQrExpiresAt(LocalDateTime.now().minusMinutes(1));
+            // FIXED: Use UTC time to match service implementation
+            huddle.setQrExpiresAt(LocalDateTime.now(java.time.ZoneOffset.UTC).minusMinutes(1));
             when(huddleRepository.findById(huddleId)).thenReturn(Optional.of(huddle));
 
             ResponseStatusException ex = assertThrows(ResponseStatusException.class,

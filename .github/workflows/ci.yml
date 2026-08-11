@@ -16,21 +16,3 @@ jobs:
           distribution: 'temurin'
       - name: Build backend
         run: ./mvnw clean compile -q
-
-  frontend:
-    name: Frontend build
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '18'
-      - name: Install dependencies
-        run: cd frontend && npm ci
-      - name: Type check
-        run: cd frontend && npm run type-check
-      - name: Build prod
-        run: cd frontend && npm run build:prod
-        env:
-          VITE_API_URL: https://gullygram-hl38.onrender.com/api
-          VITE_APP_ENV: production

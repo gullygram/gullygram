@@ -45,7 +45,6 @@ public class SecurityIntegrationTest {
         SignupRequest req = new SignupRequest();
         req.setEmail("secuser@test.com");
         req.setPassword("SecurePass123");
-        req.setAlias("SecUser");
         req.setRealName("Security User");
 
         MvcResult result = mockMvc.perform(post("/api/auth/signup")
@@ -113,7 +112,7 @@ public class SecurityIntegrationTest {
         SignupRequest req = new SignupRequest();
         req.setEmail("public@test.com");
         req.setPassword("Password123");
-        req.setAlias("PublicUser");
+        req.setRealName("Public User");
 
         mockMvc.perform(post("/api/auth/signup")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -164,20 +163,6 @@ public class SecurityIntegrationTest {
     }
 
     // ========== XSS IN INPUT ==========
-
-    @Test
-    public void testXssInSignupAlias_ShouldRejectOrSanitize() throws Exception {
-        SignupRequest req = new SignupRequest();
-        req.setEmail("xss@test.com");
-        req.setPassword("Password123");
-        req.setAlias("<script>alert('xss')</script>"); // Contains invalid chars, should be rejected by regex
-        req.setRealName("XSS User");
-
-        mockMvc.perform(post("/api/auth/signup")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(req)))
-                .andExpect(status().isBadRequest()); // Alias validation rejects special chars
-    }
 
     // ========== SQL INJECTION ==========
 

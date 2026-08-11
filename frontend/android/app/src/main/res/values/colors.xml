@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- Solid window background for both the launch screen and the running app.
-         Matches the app's dark base color so the status-bar overlay strip blends
-         in instead of letting any drawable bleed through. -->
-    <color name="windowBg">#0a0a12</color>
-</resources>

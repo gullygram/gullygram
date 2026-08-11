@@ -28,4 +28,11 @@ USER spring:spring
 
 EXPOSE 8080
 
-ENTRYPOINT ["java", "-jar", "-Dspring.profiles.active=prod", "app.jar"]
+# Profile is env-driven rather than a -D JVM arg so the same image serves prod
+# and local Docker. A -D flag outranks the environment, which would pin every
+# container to `prod` — and prod sets flyway.baseline-version=24, silently
+# skipping V1..V24 on a fresh local database.
+# Render sets no SPRING_PROFILES_ACTIVE, so it still resolves to prod.
+ENV SPRING_PROFILES_ACTIVE=prod
+
+ENTRYPOINT ["java", "-jar", "app.jar"]

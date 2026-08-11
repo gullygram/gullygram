@@ -74,7 +74,7 @@ class AuthServiceGoogleSignInTest {
                 if (u.getId() == null) u.setId(UUID.randomUUID());
                 return u;
             });
-            when(jwtUtil.generateToken(any())).thenReturn("jwt");
+            when(jwtUtil.generateToken(any(), any())).thenReturn("jwt");
 
             AuthResponse response = authService.loginOrSignupWithGoogle(request);
 
@@ -106,7 +106,7 @@ class AuthServiceGoogleSignInTest {
             when(userRepository.findByEmail("existing@gmail.com")).thenReturn(Optional.of(existing));
             UserProfile profile = UserProfile.builder().alias("existing").realName("Existing User").build();
             when(userProfileRepository.findById(existingId)).thenReturn(Optional.of(profile));
-            when(jwtUtil.generateToken(existingId)).thenReturn("existing-jwt");
+            when(jwtUtil.generateToken(eq(existingId), any())).thenReturn("existing-jwt");
 
             AuthResponse response = authService.loginOrSignupWithGoogle(request);
 
@@ -132,7 +132,7 @@ class AuthServiceGoogleSignInTest {
                 if (u.getId() == null) u.setId(UUID.randomUUID());
                 return u;
             });
-            when(jwtUtil.generateToken(any())).thenReturn("jwt");
+            when(jwtUtil.generateToken(any(), any())).thenReturn("jwt");
 
             authService.loginOrSignupWithGoogle(request);
 

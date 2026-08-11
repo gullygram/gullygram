@@ -28,4 +28,6 @@ public class AuthResponse {
     // (vs. logged in an existing one), so the frontend can route new users to onboarding.
     @Builder.Default
     private boolean newUser = false;
+    // Global role: USER | COACH | ADMIN
+    private String role;
 }

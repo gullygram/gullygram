@@ -94,7 +94,7 @@ public class MagicContentService {
                 SignupRequest signup = new SignupRequest();
                 signup.setEmail(email);
                 signup.setPassword("password123");
-                signup.setAlias(handle);
+                // Alias is auto-generated from the email at signup.
                 signup.setRealName(name + " from " + zone);
                 signup.setPhone("99" + (10000000 + random.nextInt(90000000))); // Random phone
 

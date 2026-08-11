@@ -36,7 +36,7 @@ public class KarmaIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
-    
+
     @Autowired
     private UserRepository userRepository;
     @Autowired
@@ -52,6 +52,8 @@ public class KarmaIntegrationTest {
     @Autowired
     private CircleMemberRepository circleMemberRepository;
     @Autowired
+    private com.gullygram.backend.repository.SocietyRepository societyRepository;
+    @Autowired
     private JwtUtil jwtUtil;
     @Autowired
     private ObjectMapper objectMapper;
@@ -64,13 +66,15 @@ public class KarmaIntegrationTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        // CLEANUP
+        // CLEANUP — order matters due to foreign key constraints
         vibeCheckRepository.deleteAll();
         karmaTransactionRepository.deleteAll();
         huddleRepository.deleteAll();
         circleMemberRepository.deleteAll();
         circleRepository.deleteAll();
         postRepository.deleteAll();
+        // FIXED: Delete societies before users (societies.created_by references users.id)
+        societyRepository.deleteAll();
         userRepository.deleteAll();
 
         // 1. Create Users
@@ -88,8 +92,8 @@ public class KarmaIntegrationTest {
                 .karmaScore(100)
                 .build());
 
-        hostToken = jwtUtil.generateToken(hostUser.getId());
-        participantToken = jwtUtil.generateToken(participantUser.getId());
+        hostToken = jwtUtil.generateToken(hostUser.getId(), hostUser.getRole());
+        participantToken = jwtUtil.generateToken(participantUser.getId(), participantUser.getRole());
 
         // 2. Create Huddle (Host is creator -> automatically joined)
         CreateHuddleRequest createRequest = new CreateHuddleRequest();

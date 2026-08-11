@@ -52,6 +52,18 @@ public class DatabaseMigrationConfig {
         return flyway -> {
             JdbcTemplate jdbc = new JdbcTemplate(dataSource);
 
+            // 0. The backfill below claims V1..V24 are already applied. That is only true of
+            //    the prod database, whose schema pre-dates Flyway. On an empty database the
+            //    claim is a lie: the tables were never created, so Flyway skips straight to
+            //    V25, which then fails on the missing `huddle` table. Detect a real
+            //    pre-Flyway database by looking for a table V1 creates, rather than assuming.
+            if (!tableExists(jdbc, "users") && !tableExists(jdbc, "flyway_schema_history")) {
+                log.info("Empty database detected — running the full V1..V{} migration set",
+                        LEGACY_MIGRATIONS.get(LEGACY_MIGRATIONS.size() - 1)[0]);
+                flyway.migrate();
+                return;
+            }
+
             // 1. On a database that pre-dates Flyway, flyway_schema_history does not exist.
             //    baseline() creates it so the legacy-history backfill below has a table to
             //    write to, and so migrate() never tries to re-run the pre-existing schema.
@@ -81,6 +93,21 @@ public class DatabaseMigrationConfig {
         };
     }
 
+    /** True if {@code name} exists in the connection's current schema. */
+    private boolean tableExists(JdbcTemplate jdbc, String name) {
+        try {
+            return Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM information_schema.tables " +
+                "WHERE table_schema = current_schema() AND table_name = ?)",
+                Boolean.class, name));
+        } catch (Exception e) {
+            // Treat an unreadable catalog as "not empty" so we fall through to the
+            // legacy path — the conservative choice for the existing prod database.
+            log.warn("Could not check for table {}: {}", name, e.getMessage());
+            return true;
+        }
+    }
+
     private void ensureLegacyHistoryEntries(JdbcTemplate jdbc) {
         for (String[] m : LEGACY_MIGRATIONS) {
             try {
@@ -99,14 +126,31 @@ public class DatabaseMigrationConfig {
         log.info("Legacy Flyway history entries ensured");
     }
 
+    /**
+     * Rewrite the notification type check to match {@link
+     * com.gullygram.backend.entity.Notification.NotificationType} exactly.
+     *
+     * <p>Derived from the enum rather than a hardcoded list on purpose. This runs
+     * on every boot, before {@code migrate()}, so a literal list here silently
+     * overwrites whatever V27/V28/V38/V49 established — and because those
+     * migrations are already recorded as applied, they never re-run to restore
+     * it. That is how every type added after V27 (CHILD_CHECKED_IN,
+     * SKILL_LEVEL_UP, SESSION_REMINDER, HUDDLE_REMINDER_OWNER, MEMBERSHIP) came
+     * to be rejected at insert, with NudgeService swallowing the failures so the
+     * nudges just never arrived.
+     */
     private void fixNotificationTypeConstraint(JdbcTemplate jdbc) {
+        String allowed = java.util.Arrays
+                .stream(com.gullygram.backend.entity.Notification.NotificationType.values())
+                .map(t -> "'" + t.name() + "'")
+                .collect(java.util.stream.Collectors.joining(","));
         try {
             jdbc.execute("ALTER TABLE notification DROP CONSTRAINT IF EXISTS notification_type_check");
             jdbc.execute(
                 "ALTER TABLE notification ADD CONSTRAINT notification_type_check " +
-                "CHECK (type IN ('FRIEND_REQUEST','FRIEND_ACCEPT','POST_LIKE','POST_COMMENT'," +
-                "'NEW_MESSAGE','HUDDLE_NEARBY','HUDDLE_CREATED','HUDDLE_UPDATE','HUDDLE_ENDED'))");
-            log.info("notification_type_check constraint updated");
+                "CHECK (type IN (" + allowed + "))");
+            log.info("notification_type_check constraint updated ({} types)",
+                com.gullygram.backend.entity.Notification.NotificationType.values().length);
         } catch (Exception e) {
             log.warn("Could not update notification_type_check: {}", e.getMessage());
         }
