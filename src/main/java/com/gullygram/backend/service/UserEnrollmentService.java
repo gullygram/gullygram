@@ -1,6 +1,7 @@
 package com.gullygram.backend.service;
 
 import com.gullygram.backend.dto.response.UserBookingDto;
+import com.gullygram.backend.dto.response.UpcomingClassDto;
 import com.gullygram.backend.entity.ClassEnrollment;
 import com.gullygram.backend.entity.SocietyClass;
 import com.gullygram.backend.entity.SocietyMember;
@@ -20,6 +21,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -198,5 +200,60 @@ public class UserEnrollmentService {
 
     private int getClassEnrollmentCount(UUID classId) {
         return (int) classEnrollmentRepository.countByClassIdAndStatusNot(classId, ClassEnrollment.Status.CANCELLED);
+    }
+
+    @Transactional(readOnly = true)
+    public List<UpcomingClassDto> getSportUpcomingClasses(UUID societyId, UUID sportId, int daysAhead) {
+        List<SocietyClass> classes = classRepository.findBySocietySportIdAndDeletedFalse(sportId);
+
+        return classes.stream()
+            .filter(c -> isWithinDaysAhead(c, daysAhead))
+            .map(this::toUpcomingClassDto)
+            .sorted((a, b) -> {
+                int dayOrder = getDayIndex(a.getDayOfWeek()) - getDayIndex(b.getDayOfWeek());
+                if (dayOrder != 0) return dayOrder;
+                return a.getStartTime().compareTo(b.getStartTime());
+            })
+            .collect(Collectors.toList());
+    }
+
+    private boolean isWithinDaysAhead(SocietyClass societyClass, int daysAhead) {
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime endDate = now.plusDays(daysAhead);
+
+        int classDay = getDayIndex(societyClass.getDayOfWeek());
+        int currentDay = now.getDayOfWeek().getValue() % 7;
+
+        if (classDay > currentDay) {
+            return true;
+        }
+        if (classDay < currentDay) {
+            return false;
+        }
+
+        // Same day - check if after current time
+        return societyClass.getStartTime().isAfter(now.toLocalTime());
+    }
+
+    private UpcomingClassDto toUpcomingClassDto(SocietyClass societyClass) {
+        List<String> coachNames = Collections.emptyList();
+        if (societyClass.getCoach() != null) {
+            if (societyClass.getCoach().getProfile() != null && societyClass.getCoach().getProfile().getRealName() != null) {
+                coachNames = Collections.singletonList(societyClass.getCoach().getProfile().getRealName());
+            } else if (societyClass.getCoach().getEmail() != null) {
+                coachNames = Collections.singletonList(societyClass.getCoach().getEmail());
+            }
+        }
+
+        return UpcomingClassDto.builder()
+            .classId(societyClass.getId())
+            .className(societyClass.getName())
+            .dayOfWeek(societyClass.getDayOfWeek())
+            .startTime(societyClass.getStartTime())
+            .endTime(societyClass.getEndTime())
+            .coachNames(coachNames)
+            .enrollmentCount(getClassEnrollmentCount(societyClass.getId()))
+            .maxStudents(societyClass.getMaxStudents())
+            .build();
     }
 }
