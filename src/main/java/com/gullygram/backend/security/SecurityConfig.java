@@ -48,6 +48,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/health").permitAll()
                 .requestMatchers("/uploads/**").permitAll()
                 .requestMatchers("/api/admin/seed/**").permitAll()
+                .requestMatchers("/api/test-token/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/societies").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/classes").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/coaches").permitAll()
