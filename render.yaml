@@ -1,13 +1,55 @@
+# Render Blueprint - Infrastructure as Code
+# This file defines your entire infrastructure for Render
+
 services:
+  # Backend API Service (Staging)
   - type: web
-    name: gullygram-backend
-    env: java
-    plan: standard
-    buildCommand: mvn clean package -DskipTests
-    startCommand: java -jar target/backend-0.0.1-SNAPSHOT.jar
+    name: gullygram-api-staging
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
     envVars:
-      - key: JAVA_VERSION
-        value: "17"
-      - key: PORT
-        value: "8080"
-    healthCheckPath: /api/user/classes/my-bookings
+      - key: DATABASE_URL
+        fromDatabase:
+          name: gullygram-db
+          property: connectionString
+      - key: DATABASE_USERNAME
+        fromDatabase:
+          name: gullygram-db
+          property: user
+      - key: DATABASE_PASSWORD
+        fromDatabase:
+          name: gullygram-db
+          property: password
+      - key: JWT_SECRET
+        generateValue: true
+      # India-only. Forces JVM TZ to IST so HuddleReminderScheduler's hour-of-day
+      # comparisons (early-morning fallback at < 8 AM, evening fallback at >= 8 PM)
+      # match user-local time rather than UTC.
+      - key: TZ
+        value: Asia/Kolkata
+      - key: APP_FRONTEND_URL
+        value: https://gullygram.net
+      - key: SHARE_WEB_BASE_URL
+        value: https://gullygram.net
+      - key: FRONTEND_URL
+        value: https://gullygram.pages.dev,https://gullygram.net,https://www.gullygram.net
+      - key: STORAGE_TYPE
+        value: cloudinary
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+    healthCheckPath: /api/health
+
+databases:
+  - name: gullygram-db
+    plan: free
+    databaseName: gullygram
+    user: gullygram_user

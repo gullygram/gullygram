@@ -1,0 +1,61 @@
+# Production configuration for Render/Cloud deployment
+spring:
+  datasource:
+    url: ${SPRING_DATASOURCE_URL}
+    username: ${SPRING_DATASOURCE_USERNAME:}
+    password: ${SPRING_DATASOURCE_PASSWORD:}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 5
+      # minimum-idle: 0 lets the pool drain to zero connections when idle, so
+      # Neon's compute can scale to zero after 5 min of inactivity. Cold start
+      # adds ~500ms-1s on the first request after sleep — acceptable at our scale.
+      minimum-idle: 0
+      idle-timeout: 120000      # close idle connections after 2 min
+      max-lifetime: 240000      # recycle connections every 4 min
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: false
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    # The prod DB pre-dates Flyway and already contains the V1..V24 schema.
+    # Baseline at 24 so a fresh-to-Flyway DB records V1..V24 as applied and only runs V25+.
+    baseline-version: 24
+    out-of-order: true
+
+server:
+  port: ${PORT:8080}
+
+# CORS configuration for frontend
+cors:
+  # Exact origins — always includes all production domains
+  allowed-origins: https://gullygram.net,https://www.gullygram.net,https://gullygram.pages.dev,https://gullygram.vercel.app,http://localhost:5173,http://localhost,https://localhost,capacitor://localhost
+  # Wildcard patterns — covers Cloudflare Pages preview deployments and custom subdomains
+  allowed-origin-patterns: https://*.gullygram.pages.dev,https://*.gullygram.vercel.app,https://*.gullygram.net
+
+app:
+  jwt:
+    secret: ${JWT_SECRET}
+    expiration-ms: 2592000000  # 30 days — keeps users signed in for a month
+    refresh-expiration-ms: 604800000  # 7 days
+  otp:
+    expiration-minutes: 5
+    length: 6
+
+# Logging
+logging:
+  level:
+    root: INFO
+    com.gullygram: INFO
+    org.hibernate.SQL: WARN
+
+razorpay:
+  key-id: ${RAZORPAY_KEY_ID}
+  key-secret: ${RAZORPAY_KEY_SECRET}
+  currency: INR
