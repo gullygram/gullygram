@@ -48,6 +48,9 @@ public class SecurityConfig {
                 .requestMatchers("/api/health").permitAll()
                 .requestMatchers("/uploads/**").permitAll()
                 .requestMatchers("/api/admin/seed/**").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/societies").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/classes").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/coaches").permitAll()
                 // Role-gated areas (spec: role-based auth). Seed endpoints above
                 // must stay permitAll and ordered BEFORE this admin matcher.
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
