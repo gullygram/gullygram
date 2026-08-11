@@ -1,0 +1,30 @@
+# Build artifacts
+target/
+*.jar
+*.war
+*.zip
+
+# IDE
+.idea/
+*.iml
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Environment
+.env
+.env.local
+*.log
+
+# Dependencies
+node_modules/
+package-lock.json
+yarn.lock
+
+# Maven
+.m2/
+pom.properties
