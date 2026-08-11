@@ -63,6 +63,15 @@ public class AdminClassController {
     }
 
     private ClassResponse toClassResponse(SocietyClass societyClass) {
+        String coachName = null;
+        if (societyClass.getCoach() != null) {
+            if (societyClass.getCoach().getProfile() != null) {
+                coachName = societyClass.getCoach().getProfile().getRealName();
+            } else {
+                coachName = societyClass.getCoach().getEmail();
+            }
+        }
+
         return ClassResponse.builder()
             .id(societyClass.getId())
             .name(societyClass.getName())
@@ -71,7 +80,7 @@ public class AdminClassController {
             .endTime(societyClass.getEndTime())
             .maxStudents(societyClass.getMaxStudents())
             .coachId(societyClass.getCoach() != null ? societyClass.getCoach().getId() : null)
-            .coachName(societyClass.getCoach() != null ? societyClass.getCoach().getName() : null)
+            .coachName(coachName)
             .coachEmail(societyClass.getCoach() != null ? societyClass.getCoach().getEmail() : null)
             .build();
     }
