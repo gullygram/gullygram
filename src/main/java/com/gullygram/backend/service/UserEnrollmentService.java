@@ -1,0 +1,178 @@
+package com.gullygram.backend.service;
+
+import com.gullygram.backend.dto.response.UserBookingDto;
+import com.gullygram.backend.entity.ClassEnrollment;
+import com.gullygram.backend.entity.SocietyClass;
+import com.gullygram.backend.entity.SocietyMember;
+import com.gullygram.backend.entity.User;
+import com.gullygram.backend.exception.ResourceNotFoundException;
+import com.gullygram.backend.repository.ClassEnrollmentRepository;
+import com.gullygram.backend.repository.SocietyClassRepository;
+import com.gullygram.backend.repository.SocietyMemberRepository;
+import com.gullygram.backend.repository.UserRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+@Slf4j
+public class UserEnrollmentService {
+
+    private final ClassEnrollmentRepository classEnrollmentRepository;
+    private final SocietyClassRepository classRepository;
+    private final SocietyMemberRepository memberRepository;
+    private final UserRepository userRepository;
+
+    @Transactional
+    public ClassEnrollment enrollInClass(UUID userId, UUID classId) {
+        User user = userRepository.findById(userId)
+            .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+
+        SocietyClass societyClass = classRepository.findById(classId)
+            .orElseThrow(() -> new ResourceNotFoundException("Class not found"));
+
+        // Check if user is enrolled in the sport
+        Optional<SocietyMember> member = memberRepository.findBySocietySportIdAndUserId(
+            societyClass.getSocietySport().getId(), userId);
+        if (member.isEmpty()) {
+            throw new ResourceNotFoundException("User is not enrolled in this sport");
+        }
+
+        // Check if already enrolled
+        Optional<ClassEnrollment> existing = classEnrollmentRepository
+            .findByUserIdAndSocietyClassId(userId, classId);
+        if (existing.isPresent()) {
+            return existing.get();
+        }
+
+        ClassEnrollment enrollment = ClassEnrollment.builder()
+            .user(user)
+            .societyClass(societyClass)
+            .status(ClassEnrollment.Status.ENROLLED)
+            .build();
+
+        return classEnrollmentRepository.save(enrollment);
+    }
+
+    @Transactional
+    public void cancelEnrollment(UUID userId, UUID enrollmentId) {
+        ClassEnrollment enrollment = classEnrollmentRepository.findById(enrollmentId)
+            .orElseThrow(() -> new ResourceNotFoundException("Enrollment not found"));
+
+        if (!enrollment.getUser().getId().equals(userId)) {
+            throw new ResourceNotFoundException("Unauthorized");
+        }
+
+        enrollment.setStatus(ClassEnrollment.Status.CANCELLED);
+        classEnrollmentRepository.save(enrollment);
+    }
+
+    @Transactional(readOnly = true)
+    public List<UserBookingDto> getUserBookings(UUID userId) {
+        List<ClassEnrollment> enrollments = classEnrollmentRepository.findByUserId(userId);
+
+        List<UserBookingDto> bookings = new ArrayList<>();
+        for (ClassEnrollment enrollment : enrollments) {
+            if (enrollment.getStatus() == ClassEnrollment.Status.CANCELLED) {
+                continue;
+            }
+
+            SocietyClass societyClass = enrollment.getSocietyClass();
+            String bookingType = getBookingType(societyClass);
+
+            UserBookingDto booking = UserBookingDto.builder()
+                .enrollmentId(enrollment.getId())
+                .classId(societyClass.getId())
+                .className(societyClass.getName())
+                .sportName(societyClass.getSocietySport().getName())
+                .dayOfWeek(societyClass.getDayOfWeek())
+                .startTime(societyClass.getStartTime())
+                .endTime(societyClass.getEndTime())
+                .coachName(societyClass.getCoach() != null && societyClass.getCoach().getProfile() != null
+                    ? societyClass.getCoach().getProfile().getRealName() : "Unassigned")
+                .status(enrollment.getStatus().toString())
+                .bookingType(bookingType)
+                .enrollmentCount(getClassEnrollmentCount(societyClass.getId()))
+                .maxStudents(societyClass.getMaxStudents())
+                .enrolledAt(enrollment.getEnrolledAt().toString())
+                .build();
+
+            bookings.add(booking);
+        }
+
+        return bookings.stream()
+            .sorted((a, b) -> {
+                // Sort by booking type: IN_PROGRESS -> UPCOMING -> PAST
+                int typeOrder = getTypeOrder(a.getBookingType()) - getTypeOrder(b.getBookingType());
+                if (typeOrder != 0) return typeOrder;
+                return a.getStartTime().compareTo(b.getStartTime());
+            })
+            .collect(Collectors.toList());
+    }
+
+    private String getBookingType(SocietyClass societyClass) {
+        LocalDateTime now = LocalDateTime.now();
+        LocalTime currentTime = now.toLocalTime();
+        String currentDay = now.getDayOfWeek().toString();
+
+        // Check if class is in progress (same day, within time range)
+        if (currentDay.equals(societyClass.getDayOfWeek())) {
+            if (currentTime.isAfter(societyClass.getStartTime()) &&
+                currentTime.isBefore(societyClass.getEndTime())) {
+                return "IN_PROGRESS";
+            }
+            // Check if class is past (same day, after end time)
+            if (currentTime.isAfter(societyClass.getEndTime())) {
+                return "PAST";
+            }
+        }
+
+        // Check if class day is past
+        int classDay = getDayIndex(societyClass.getDayOfWeek());
+        int currentDayIndex = now.getDayOfWeek().getValue() % 7;
+
+        if (classDay < currentDayIndex) {
+            return "PAST";
+        }
+
+        return "UPCOMING";
+    }
+
+    private int getTypeOrder(String bookingType) {
+        return switch (bookingType) {
+            case "IN_PROGRESS" -> 0;
+            case "UPCOMING" -> 1;
+            case "PAST" -> 2;
+            default -> 3;
+        };
+    }
+
+    private int getDayIndex(String dayName) {
+        return switch (dayName) {
+            case "MONDAY" -> 1;
+            case "TUESDAY" -> 2;
+            case "WEDNESDAY" -> 3;
+            case "THURSDAY" -> 4;
+            case "FRIDAY" -> 5;
+            case "SATURDAY" -> 6;
+            case "SUNDAY" -> 0;
+            default -> -1;
+        };
+    }
+
+    private int getClassEnrollmentCount(UUID classId) {
+        return (int) classEnrollmentRepository.countByUserIdAndStatus(classId, ClassEnrollment.Status.ENROLLED);
+    }
+}
