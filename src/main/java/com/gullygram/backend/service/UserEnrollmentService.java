@@ -81,35 +81,48 @@ public class UserEnrollmentService {
 
     @Transactional(readOnly = true)
     public List<UserBookingDto> getUserBookings(UUID userId) {
-        List<ClassEnrollment> enrollments = classEnrollmentRepository.findByUserId(userId);
-
         List<UserBookingDto> bookings = new ArrayList<>();
-        for (ClassEnrollment enrollment : enrollments) {
-            if (enrollment.getStatus() == ClassEnrollment.Status.CANCELLED) {
-                continue;
+
+        // Get all active sports for the user
+        List<com.gullygram.backend.entity.SocietySport> userSports = memberRepository.findActiveSportsByUserId(userId);
+
+        // Collect all class IDs for these sports
+        java.util.Set<UUID> processedClassIds = new java.util.HashSet<>();
+
+        // Add all classes from sports user is member of
+        for (com.gullygram.backend.entity.SocietySport sport : userSports) {
+            List<SocietyClass> classes = classRepository.findBySocietySportIdAndDeletedFalse(sport.getId());
+            for (SocietyClass societyClass : classes) {
+                if (processedClassIds.contains(societyClass.getId())) {
+                    continue;
+                }
+                processedClassIds.add(societyClass.getId());
+
+                String bookingType = getBookingType(societyClass);
+
+                // Check if user has enrollment for this class
+                Optional<ClassEnrollment> enrollment = classEnrollmentRepository
+                    .findByUserIdAndSocietyClassId(userId, societyClass.getId());
+
+                UserBookingDto booking = UserBookingDto.builder()
+                    .enrollmentId(enrollment.map(ClassEnrollment::getId).orElse(null))
+                    .classId(societyClass.getId())
+                    .className(societyClass.getName())
+                    .sportName(societyClass.getSocietySport().getName())
+                    .dayOfWeek(societyClass.getDayOfWeek())
+                    .startTime(societyClass.getStartTime())
+                    .endTime(societyClass.getEndTime())
+                    .coachName(societyClass.getCoach() != null && societyClass.getCoach().getProfile() != null
+                        ? societyClass.getCoach().getProfile().getRealName() : "Unassigned")
+                    .status(enrollment.isPresent() ? enrollment.get().getStatus().toString() : "AUTO_AVAILABLE")
+                    .bookingType(bookingType)
+                    .enrollmentCount(getClassEnrollmentCount(societyClass.getId()))
+                    .maxStudents(societyClass.getMaxStudents())
+                    .enrolledAt(enrollment.map(e -> e.getEnrolledAt().toString()).orElse(null))
+                    .build();
+
+                bookings.add(booking);
             }
-
-            SocietyClass societyClass = enrollment.getSocietyClass();
-            String bookingType = getBookingType(societyClass);
-
-            UserBookingDto booking = UserBookingDto.builder()
-                .enrollmentId(enrollment.getId())
-                .classId(societyClass.getId())
-                .className(societyClass.getName())
-                .sportName(societyClass.getSocietySport().getName())
-                .dayOfWeek(societyClass.getDayOfWeek())
-                .startTime(societyClass.getStartTime())
-                .endTime(societyClass.getEndTime())
-                .coachName(societyClass.getCoach() != null && societyClass.getCoach().getProfile() != null
-                    ? societyClass.getCoach().getProfile().getRealName() : "Unassigned")
-                .status(enrollment.getStatus().toString())
-                .bookingType(bookingType)
-                .enrollmentCount(getClassEnrollmentCount(societyClass.getId()))
-                .maxStudents(societyClass.getMaxStudents())
-                .enrolledAt(enrollment.getEnrolledAt().toString())
-                .build();
-
-            bookings.add(booking);
         }
 
         return bookings.stream()

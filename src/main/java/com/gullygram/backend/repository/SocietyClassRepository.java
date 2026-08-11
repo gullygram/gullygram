@@ -12,4 +12,5 @@ import java.util.UUID;
 public interface SocietyClassRepository extends JpaRepository<SocietyClass, UUID> {
     Optional<SocietyClass> findByIdAndDeletedFalse(UUID id);
     List<SocietyClass> findByCoachIdAndDeletedFalse(UUID coachId);
+    List<SocietyClass> findBySocietySportIdAndDeletedFalse(UUID sportId);
 }
