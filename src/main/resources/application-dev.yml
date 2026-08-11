@@ -1,0 +1,47 @@
+# Local development configuration with H2 in-memory database
+spring:
+  datasource:
+    url: jdbc:h2:mem:gullygram;MODE=PostgreSQL;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  h2:
+    console:
+      enabled: true
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.H2Dialect
+        format_sql: true
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    out-of-order: true
+    # Skip certain PostgreSQL-specific migrations for H2 testing
+    sql-migration-prefix: V
+    repeatable-sql-migration-prefix: R
+
+server:
+  port: 8080
+
+cors:
+  allowed-origins: http://localhost:5173,http://localhost:3000,http://127.0.0.1:5173
+
+app:
+  jwt:
+    secret: dev-secret-key-change-in-production-minimum-256-bits
+    expiration-ms: 2592000000  # 30 days
+    refresh-expiration-ms: 604800000
+  otp:
+    expiration-minutes: 5
+    length: 6
+
+logging:
+  level:
+    root: INFO
+    com.gullygram: DEBUG
+    org.hibernate.SQL: DEBUG
+    org.flyway: DEBUG
