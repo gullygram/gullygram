@@ -16,9 +16,9 @@ public interface SocietyClassSessionRepository extends JpaRepository<SocietyClas
 
     Optional<SocietyClassSession> findBySocietyClassIdAndSessionDate(UUID societyClassId, LocalDate sessionDate);
 
-    List<SocietyClassSession> findByClassId(UUID classId);
+    List<SocietyClassSession> findBySocietyClassId(UUID societyClassId);
 
-    List<SocietyClassSession> findByClassIdAndStatus(UUID classId, String status);
+    List<SocietyClassSession> findBySocietyClassIdAndStatus(UUID societyClassId, String status);
 
     @Query("""
         SELECT s FROM SocietyClassSession s
