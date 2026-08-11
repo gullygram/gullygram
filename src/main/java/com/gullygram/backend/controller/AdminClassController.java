@@ -13,6 +13,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
@@ -27,6 +28,7 @@ public class AdminClassController {
     private final UserRepository userRepository;
 
     @PostMapping
+    @Transactional
     public ResponseEntity<ApiResponse<ClassResponse>> createClass(
             @PathVariable UUID societyId,
             @PathVariable UUID sportId,
