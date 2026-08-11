@@ -1,0 +1,25 @@
+Task Name,Description,Priority,Assignee Role,Phase
+Select & Set up Cloud Provider,"Choose and setup Render/Railway/AWS for backend hosting",High,Backend Dev,Phase 1: Setup
+Configure Environment Variables,"Set PROD_DB_URL, s3 keys, etc. in cloud dashboard",High,Backend Dev,Phase 1: Setup
+Install Capacitor Dependencies,"Install @capacitor/core, @capacitor/android and plugins",High,Frontend Dev,Phase 1: Setup
+Initialize Android Project,"Run npx cap init and add android platform",High,Frontend Dev,Phase 1: Setup
+Configure Build Settings,"Update capacitor.config.ts and vite.config.ts for mobile build",High,Frontend Dev,Phase 1: Setup
+Implement Native Camera,"Replace file input with @capacitor/camera for post creation",High,Frontend Dev,Phase 2: Native Features
+Implement Native Geolocation,"Use @capacitor/geolocation for accurate location services",High,Frontend Dev,Phase 2: Native Features
+Implement Push Notifications,"Setup Firebase and @capacitor/push-notifications",High,Frontend Dev,Phase 2: Native Features
+Implement Native Sharing,"Add native share sheet support using @capacitor/share",Medium,Frontend Dev,Phase 2: Native Features
+Responsive Design Check,"Verify UI on small (360px) and standard (412px) screens",Medium,UI Designer,Phase 3: UI/UX
+Touch Optimization,"Increase touch targets to 48px, add active states",Medium,UI Designer,Phase 3: UI/UX
+Safe Area Handling,"Handle notch and status bar insets via CSS env()",Medium,UI Designer,Phase 3: UI/UX
+App Icons & Splash Screen,"Generate adaptive icons and configure splash screen",Medium,UI Designer,Phase 3: UI/UX
+API Production Endpoint,"Ensure backend API is accessible via public HTTPS with correct CORS",Critical,Backend Dev,Phase 4: Production
+Production Build Config,"Create .env.production with live API URL",Critical,Frontend Dev,Phase 4: Production
+Offline Handling,"Implement connection state detection and offline UI",Critical,Frontend Dev,Phase 4: Production
+Google Play Console Setup,"Create developer account ($25) and verify identity",Normal,Project Lead,Phase 5: Play Store
+Generate Signed Bundle (.aab),"Create release keystore and build signed AAB file",Normal,Project Lead,Phase 5: Play Store
+Prepare Store Listing,"Write title, description, and prepare screenshots/assets",Normal,Marketing,Phase 5: Play Store
+Privacy Policy,"Create and host privacy policy URL",Normal,Legal/Compliance,Phase 5: Play Store
+Submit for Review,"Upload AAB to Play Console and submit for review",Normal,Project Lead,Phase 5: Play Store
+Functional Testing,"Test core flows: Login, Post, Feed, Location",High,QA,Phase 6: QA
+Edge Case Testing,"Test offline mode, permissions, backgrounding",High,QA,Phase 6: QA
+Performance Testing,"Verify launch time <3s and smooth scrolling",High,QA,Phase 6: QA

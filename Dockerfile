@@ -1,33 +1,31 @@
 # Build stage
-FROM maven:3.9-eclipse-temurin-17 as builder
-
+FROM eclipse-temurin:21-jdk-alpine AS builder
 WORKDIR /app
-
-# Copy pom.xml and download dependencies
-COPY pom.xml .
-RUN mvn dependency:resolve
-
-# Copy source code and build
+COPY .mvn .mvn
+COPY mvnw pom.xml ./
+RUN chmod +x mvnw
+RUN ./mvnw dependency:go-offline -B
 COPY src src
-RUN mvn clean package -DskipTests
+RUN ./mvnw package -DskipTests -B
 
 # Runtime stage
-FROM eclipse-temurin:17-jre-alpine
-
+FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
 
-# Copy the built JAR from builder stage
-COPY --from=builder /app/target/backend-0.0.1-SNAPSHOT.jar app.jar
+# Alpine ships no timezone database. HuddleReminderScheduler does hour-of-day
+# math (early-morning < 8 AM, evening >= 8 PM) against the JVM default zone —
+# without tzdata + TZ the JVM falls back to UTC and the reminder windows break.
+# Gullygram is India-only, so the zone is fixed at build time.
+RUN apk add --no-cache tzdata
+ENV TZ=Asia/Kolkata
 
-# Expose port
+COPY --from=builder /app/target/*.jar app.jar
+
+# Add non-root user for security
+RUN addgroup -S spring && adduser -S spring -G spring
+RUN mkdir uploads && chown spring:spring uploads
+USER spring:spring
+
 EXPOSE 8080
 
-# Set environment variables
-ENV PORT=8080
-
-# Health check
-HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
-  CMD wget --no-verbose --tries=1 --spider http://localhost:8080/actuator/health || exit 1
-
-# Run the application
-ENTRYPOINT ["java", "-jar", "app.jar"]
+ENTRYPOINT ["java", "-jar", "-Dspring.profiles.active=prod", "app.jar"]

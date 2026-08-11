@@ -1,0 +1,55 @@
+# Staging configuration — used by gullygram-api-staging on Render
+# Set SPRING_PROFILES_ACTIVE=staging in Render env vars for the staging service
+spring:
+  datasource:
+    url: ${SPRING_DATASOURCE_URL}
+    username: ${SPRING_DATASOURCE_USERNAME:}
+    password: ${SPRING_DATASOURCE_PASSWORD:}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 3
+      # Let the pool drain to zero connections when idle so Neon (or any
+      # scale-to-zero Postgres) can suspend compute. See application-prod.yml
+      # for the cost rationale.
+      minimum-idle: 0
+      idle-timeout: 120000
+      max-lifetime: 240000
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    out-of-order: true
+
+server:
+  port: ${PORT:8080}
+
+cors:
+  allowed-origins: https://dev.gullygram.pages.dev,http://localhost:3000,http://localhost:5173,capacitor://localhost
+  allowed-origin-patterns: https://*.gullygram.pages.dev
+
+app:
+  jwt:
+    secret: ${JWT_SECRET}
+    expiration-ms: 2592000000  # 30 days
+    refresh-expiration-ms: 604800000
+  otp:
+    expiration-minutes: 5
+    length: 6
+
+logging:
+  level:
+    root: INFO
+    com.gullygram: DEBUG
+    org.hibernate.SQL: DEBUG
+
+razorpay:
+  key-id: ${RAZORPAY_KEY_ID}
+  key-secret: ${RAZORPAY_KEY_SECRET}
+  currency: INR

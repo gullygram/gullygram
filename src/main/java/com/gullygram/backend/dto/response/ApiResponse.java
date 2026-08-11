@@ -1,6 +1,5 @@
 package com.gullygram.backend.dto.response;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -10,31 +9,28 @@ import lombok.NoArgsConstructor;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@JsonInclude(JsonInclude.Include.NON_NULL)
 public class ApiResponse<T> {
+    
+    private boolean success;
     private String message;
     private T data;
-    private Boolean success;
-
-    public static <T> ApiResponse<T> success(T data) {
-        return ApiResponse.<T>builder()
-                .success(true)
-                .data(data)
-                .build();
-    }
-
+    
     public static <T> ApiResponse<T> success(String message, T data) {
         return ApiResponse.<T>builder()
-                .success(true)
-                .message(message)
-                .data(data)
-                .build();
+            .success(true)
+            .message(message)
+            .data(data)
+            .build();
     }
-
-    public static <T> ApiResponse<T> success(String message) {
+    
+    public static <T> ApiResponse<T> success(T data) {
+        return success("Success", data);
+    }
+    
+    public static <T> ApiResponse<T> error(String message) {
         return ApiResponse.<T>builder()
-                .success(true)
-                .message(message)
-                .build();
+            .success(false)
+            .message(message)
+            .build();
     }
 }

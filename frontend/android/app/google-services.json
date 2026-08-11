@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "185740063569",
+    "project_id": "gullygram-f7c03",
+    "storage_bucket": "gullygram-f7c03.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:185740063569:android:e38280a6feead494ad5970",
+        "android_client_info": {
+          "package_name": "com.gullygram.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAg1f94U-jPIddtGpf1J4DKxm6VEiZVVPI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
