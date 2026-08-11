@@ -14,7 +14,7 @@ import java.util.UUID;
 @Repository
 public interface SocietyClassSessionRepository extends JpaRepository<SocietyClassSession, UUID> {
 
-    Optional<SocietyClassSession> findByClassIdAndSessionDate(UUID classId, LocalDate sessionDate);
+    Optional<SocietyClassSession> findBySocietyClassIdAndSessionDate(UUID societyClassId, LocalDate sessionDate);
 
     List<SocietyClassSession> findByClassId(UUID classId);
 
