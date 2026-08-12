@@ -30,6 +30,11 @@ public class SocietyClass {
     @Column(name = "day_of_week", nullable = false, length = 10)
     private String dayOfWeek;
 
+    /** Multi-day frequency, comma-separated (e.g. "MONDAY,WEDNESDAY,FRIDAY").
+     *  {@link #dayOfWeek} stays populated with the first day for backward compat. */
+    @Column(name = "days_of_week", length = 80)
+    private String daysOfWeek;
+
     @Column(name = "start_time", nullable = false)
     private LocalTime startTime;
 
@@ -71,6 +76,9 @@ public class SocietyClass {
 
     public String getDayOfWeek() { return dayOfWeek; }
     public void setDayOfWeek(String dayOfWeek) { this.dayOfWeek = dayOfWeek; }
+
+    public String getDaysOfWeek() { return daysOfWeek; }
+    public void setDaysOfWeek(String daysOfWeek) { this.daysOfWeek = daysOfWeek; }
 
     public LocalTime getStartTime() { return startTime; }
     public void setStartTime(LocalTime startTime) { this.startTime = startTime; }
@@ -118,6 +126,7 @@ public class SocietyClass {
         private SocietySport societySport;
         private String name;
         private String dayOfWeek;
+        private String daysOfWeek;
         private LocalTime startTime;
         private LocalTime endTime;
         private Integer maxStudents;
@@ -132,6 +141,7 @@ public class SocietyClass {
         public SocietyClassBuilder societySport(SocietySport societySport) { this.societySport = societySport; return this; }
         public SocietyClassBuilder name(String name) { this.name = name; return this; }
         public SocietyClassBuilder dayOfWeek(String dayOfWeek) { this.dayOfWeek = dayOfWeek; return this; }
+        public SocietyClassBuilder daysOfWeek(String daysOfWeek) { this.daysOfWeek = daysOfWeek; return this; }
         public SocietyClassBuilder startTime(LocalTime startTime) { this.startTime = startTime; return this; }
         public SocietyClassBuilder endTime(LocalTime endTime) { this.endTime = endTime; return this; }
         public SocietyClassBuilder maxStudents(Integer maxStudents) { this.maxStudents = maxStudents; return this; }
@@ -148,6 +158,7 @@ public class SocietyClass {
             sc.societySport = this.societySport;
             sc.name = this.name;
             sc.dayOfWeek = this.dayOfWeek;
+            sc.daysOfWeek = this.daysOfWeek;
             sc.startTime = this.startTime;
             sc.endTime = this.endTime;
             sc.maxStudents = this.maxStudents;

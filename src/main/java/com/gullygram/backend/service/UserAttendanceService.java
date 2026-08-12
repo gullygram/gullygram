@@ -74,8 +74,12 @@ public class UserAttendanceService {
         SocietySport sport = sportRepository.findById(sportId)
             .orElseThrow(() -> new ResourceNotFoundException("Sport not found"));
 
-        Optional<SocietyMember> member = memberRepository.findBySocietySportIdAndUserId(sportId, userId);
-        if (member.isEmpty()) {
+        // Show the sport's classes if the caller OR any child they manage is
+        // enrolled in it — a parent's roster rows hold the children, not them.
+        boolean enrolled = memberRepository
+            .findForUserAndManaged(sport.getSociety().getId(), userId).stream()
+            .anyMatch(m -> m.getSocietySport().getId().equals(sportId));
+        if (!enrolled) {
             return new ArrayList<>();
         }
 
