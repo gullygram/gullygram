@@ -43,6 +43,8 @@ public class SocietyAttendanceService {
     private final AgeBandProperties ageBands;
     private final SocietyClassRepository classRepository;
     private final SocietyClassSessionRepository sessionRepository;
+    private final SocietyClassCoachRepository classCoachRepository;
+    private final SocietyClassMemberRepository classMemberRepository;
 
     // ── roster for marking ────────────────────────────────────────────────
 
@@ -335,29 +337,192 @@ public class SocietyAttendanceService {
     // ── class management ──────────────────────────────────────────────────
 
     @Transactional
-    public SocietyClass createClass(UUID societyId, UUID sportId, String name, String dayOfWeek,
-            java.time.LocalTime startTime, java.time.LocalTime endTime, Integer maxStudents, UUID coachId) {
+    public SocietyClass createClass(UUID societyId, UUID sportId,
+            com.gullygram.backend.dto.request.CreateClassPayload payload) {
         SocietySport sport = requireSportInSociety(societyId, sportId);
 
+        // Resolve the batch schedule: a multi-day list wins; day_of_week keeps the first day.
+        List<String> days = normalizeDays(payload.getDaysOfWeek(), payload.getDayOfWeek());
+        if (days.isEmpty()) {
+            throw new BadRequestException("Pick at least one day of the week for the batch");
+        }
+        String primaryDay = days.get(0);
+        String daysCsv = String.join(",", days);
+
         User coach = null;
-        if (coachId != null) {
-            coach = userRepository.findById(coachId)
+        if (payload.getCoachId() != null) {
+            coach = userRepository.findById(payload.getCoachId())
                 .orElseThrow(() -> new ResourceNotFoundException("Coach not found"));
         }
 
-        SocietyClass societyClass = SocietyClass.builder()
+        SocietyClass societyClass = classRepository.save(SocietyClass.builder()
             .society(sport.getSociety())
             .societySport(sport)
-            .name(name)
-            .dayOfWeek(dayOfWeek)
-            .startTime(startTime)
-            .endTime(endTime)
-            .maxStudents(maxStudents)
+            .name(payload.getName())
+            .dayOfWeek(primaryDay)
+            .daysOfWeek(daysCsv)
+            .startTime(payload.getStartTime())
+            .endTime(payload.getEndTime())
+            .maxStudents(payload.getMaxStudents())
             .coach(coach)
             .deleted(false)
-            .build();
+            .build());
 
-        return classRepository.save(societyClass);
+        // Coach roster: the primary coach is HEAD, the rest are ASSISTANTs.
+        if (coach != null) {
+            saveClassCoach(societyClass, coach, SocietyClassCoach.Role.HEAD);
+        }
+        if (payload.getCoachUserIds() != null) {
+            for (UUID cid : new LinkedHashSet<>(payload.getCoachUserIds())) {
+                if (coach != null && cid.equals(coach.getId())) continue;
+                User c = userRepository.findById(cid)
+                    .orElseThrow(() -> new ResourceNotFoundException("Coach not found: " + cid));
+                saveClassCoach(societyClass, c, SocietyClassCoach.Role.ASSISTANT);
+            }
+        }
+
+        // Student roster: each society-member is enrolled into this batch.
+        if (payload.getStudentMemberIds() != null) {
+            for (UUID mid : new LinkedHashSet<>(payload.getStudentMemberIds())) {
+                enrolMemberInClass(societyClass, mid);
+            }
+        }
+
+        return societyClass;
+    }
+
+    private void saveClassCoach(SocietyClass societyClass, User coach, SocietyClassCoach.Role role) {
+        if (classCoachRepository.existsBySocietyClassIdAndCoachId(societyClass.getId(), coach.getId())) return;
+        classCoachRepository.save(SocietyClassCoach.builder()
+            .societyClass(societyClass).coach(coach).role(role).build());
+    }
+
+    private SocietyClassMember enrolMemberInClass(SocietyClass societyClass, UUID societyMemberId) {
+        SocietyMember member = societyMemberRepository.findById(societyMemberId)
+            .orElseThrow(() -> new ResourceNotFoundException("Member not found: " + societyMemberId));
+        if (!member.getSocietySport().getId().equals(societyClass.getSocietySport().getId())) {
+            throw new BadRequestException("Member is not enrolled in this batch's sport");
+        }
+        return classMemberRepository.findBySocietyClassIdAndSocietyMemberId(societyClass.getId(), societyMemberId)
+            .orElseGet(() -> classMemberRepository.save(SocietyClassMember.builder()
+                .societyClass(societyClass).societyMember(member).build()));
+    }
+
+    /** Comma/space tolerant day list, upper-cased; falls back to the single day. */
+    private List<String> normalizeDays(List<String> multi, String single) {
+        List<String> out = new ArrayList<>();
+        if (multi != null) {
+            for (String d : multi) {
+                if (d != null && !d.isBlank()) out.add(d.trim().toUpperCase());
+            }
+        }
+        if (out.isEmpty() && single != null && !single.isBlank()) {
+            out.add(single.trim().toUpperCase());
+        }
+        return out.stream().distinct().collect(java.util.stream.Collectors.toList());
+    }
+
+    // ── batch coach roster ────────────────────────────────────────────────
+
+    @Transactional(readOnly = true)
+    public List<SocietyClassCoach> listClassCoaches(UUID classId) {
+        return classCoachRepository.findWithCoachBySocietyClassId(classId);
+    }
+
+    @Transactional
+    public List<SocietyClassCoach> addClassCoach(UUID classId, UUID coachUserId, String role) {
+        SocietyClass sc = classRepository.findByIdAndDeletedFalse(classId)
+            .orElseThrow(() -> new ResourceNotFoundException("Batch not found"));
+        User coach = userRepository.findById(coachUserId)
+            .orElseThrow(() -> new ResourceNotFoundException("Coach not found"));
+        SocietyClassCoach.Role r;
+        try { r = role == null ? SocietyClassCoach.Role.ASSISTANT
+            : SocietyClassCoach.Role.valueOf(role.trim().toUpperCase()); }
+        catch (Exception e) { throw new BadRequestException("Invalid coach role: " + role); }
+        classCoachRepository.findBySocietyClassIdAndCoachId(classId, coachUserId)
+            .ifPresentOrElse(existing -> { existing.setRole(r); classCoachRepository.save(existing); },
+                () -> classCoachRepository.save(SocietyClassCoach.builder()
+                    .societyClass(sc).coach(coach).role(r).build()));
+        return classCoachRepository.findWithCoachBySocietyClassId(classId);
+    }
+
+    @Transactional
+    public List<SocietyClassCoach> removeClassCoach(UUID classId, UUID coachUserId) {
+        SocietyClassCoach target = classCoachRepository.findBySocietyClassIdAndCoachId(classId, coachUserId)
+            .orElseThrow(() -> new ResourceNotFoundException("Coach not assigned to this batch"));
+        classCoachRepository.delete(target);
+        return classCoachRepository.findWithCoachBySocietyClassId(classId);
+    }
+
+    // ── batch student roster ──────────────────────────────────────────────
+
+    @Transactional(readOnly = true)
+    public List<SocietyClassMember> listClassMembers(UUID classId) {
+        return classMemberRepository.findBySocietyClassId(classId);
+    }
+
+    @Transactional
+    public SocietyClassMember addClassMember(UUID classId, UUID societyMemberId) {
+        SocietyClass sc = classRepository.findByIdAndDeletedFalse(classId)
+            .orElseThrow(() -> new ResourceNotFoundException("Batch not found"));
+        return enrolMemberInClass(sc, societyMemberId);
+    }
+
+    @Transactional
+    public void removeClassMember(UUID classId, UUID societyMemberId) {
+        SocietyClassMember target = classMemberRepository
+            .findBySocietyClassIdAndSocietyMemberId(classId, societyMemberId)
+            .orElseThrow(() -> new ResourceNotFoundException("Student not in this batch"));
+        classMemberRepository.delete(target);
+    }
+
+    /**
+     * The roster for one batch on a date: only the students enrolled in this batch,
+     * with their sport-level balance/level and whether they were marked that day.
+     */
+    @Transactional(readOnly = true)
+    public List<RosterRow> batchRoster(UUID classId, LocalDate date) {
+        SocietyClass sc = classRepository.findByIdAndDeletedFalse(classId)
+            .orElseThrow(() -> new ResourceNotFoundException("Batch not found"));
+        rejectFutureDate(date);
+        UUID sportId = sc.getSocietySport().getId();
+
+        Map<UUID, Integer> grantedByMember = grantedTotals(sportId);
+        Map<UUID, Long> consumedByUser = consumedCounts(sportId);
+        Map<UUID, Long> attendedByUser = liveCounts(sportId);
+        Set<UUID> markedToday = new HashSet<>();
+        for (SocietyAttendance a : attendanceRepository.findLiveForSportOnDate(sportId, date)) {
+            markedToday.add(a.getUser().getId());
+        }
+        Map<UUID, String> stageByMember = new HashMap<>();
+        for (SocietyMemberProgress p : progressRepository.findBySportId(sportId)) {
+            stageByMember.put(p.getSocietyMember().getId(), p.getCurrentStage());
+        }
+
+        List<RosterRow> rows = new ArrayList<>();
+        for (SocietyClassMember cm : classMemberRepository.findBySocietyClassId(classId)) {
+            SocietyMember m = cm.getSocietyMember();
+            if (m.getStatus() == SocietyMember.Status.INACTIVE) continue;
+            int granted = grantedByMember.getOrDefault(m.getId(), 0);
+            long consumed = consumedByUser.getOrDefault(m.getUser().getId(), 0L);
+            long attended = attendedByUser.getOrDefault(m.getUser().getId(), 0L);
+            rows.add(new RosterRow(
+                m.getId(),
+                m.getUser().getId(),
+                m.getUser().getProfile() != null ? m.getUser().getProfile().getRealName() : null,
+                m.getAge(),
+                ageBands.categoryFor(m.getAge()),
+                m.getStatus().name(),
+                granted,
+                (int) attended,
+                granted - (int) consumed,
+                m.getStatus() == SocietyMember.Status.TRIAL,
+                markedToday.contains(m.getUser().getId()),
+                stageByMember.get(m.getId())
+            ));
+        }
+        rows.sort(Comparator.comparing(r -> r.name() == null ? "" : r.name().toLowerCase()));
+        return rows;
     }
 
     @Transactional

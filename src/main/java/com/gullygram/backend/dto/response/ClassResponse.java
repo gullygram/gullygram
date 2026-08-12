@@ -2,6 +2,8 @@ package com.gullygram.backend.dto.response;
 
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 public class ClassResponse {
@@ -18,6 +20,11 @@ public class ClassResponse {
     private Integer enrollmentCount;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+
+    // Batch fields (set via setters after build()).
+    private List<String> daysOfWeek = new ArrayList<>();
+    private List<CoachBrief> coaches = new ArrayList<>();
+    private Integer studentCount;
 
     public ClassResponse() {}
 
@@ -77,6 +84,31 @@ public class ClassResponse {
 
     public LocalDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
+
+    public List<String> getDaysOfWeek() { return daysOfWeek; }
+    public void setDaysOfWeek(List<String> daysOfWeek) { this.daysOfWeek = daysOfWeek; }
+
+    public List<CoachBrief> getCoaches() { return coaches; }
+    public void setCoaches(List<CoachBrief> coaches) { this.coaches = coaches; }
+
+    public Integer getStudentCount() { return studentCount; }
+    public void setStudentCount(Integer studentCount) { this.studentCount = studentCount; }
+
+    public static class CoachBrief {
+        private UUID userId;
+        private String name;
+        private String role;
+        public CoachBrief() {}
+        public CoachBrief(UUID userId, String name, String role) {
+            this.userId = userId; this.name = name; this.role = role;
+        }
+        public UUID getUserId() { return userId; }
+        public void setUserId(UUID userId) { this.userId = userId; }
+        public String getName() { return name; }
+        public void setName(String name) { this.name = name; }
+        public String getRole() { return role; }
+        public void setRole(String role) { this.role = role; }
+    }
 
     public static ClassResponseBuilder builder() {
         return new ClassResponseBuilder();

@@ -5,6 +5,8 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 public class CreateClassPayload {
@@ -13,8 +15,11 @@ public class CreateClassPayload {
     @Size(max = 255, message = "Class name must be under 255 characters")
     private String name;
 
-    @NotBlank(message = "Day of week is required")
+    /** Single day (kept for backward compat). If blank, the first of {@link #daysOfWeek} is used. */
     private String dayOfWeek;
+
+    /** Multi-day frequency, e.g. ["MONDAY","WEDNESDAY","FRIDAY"]. */
+    private List<String> daysOfWeek = new ArrayList<>();
 
     @NotNull(message = "Start time is required")
     private LocalTime startTime;
@@ -24,7 +29,14 @@ public class CreateClassPayload {
 
     private Integer maxStudents;
 
+    /** Primary/HEAD coach (kept for backward compat). */
     private UUID coachId;
+
+    /** Additional coaches assigned to this batch. */
+    private List<UUID> coachUserIds = new ArrayList<>();
+
+    /** Society-member ids to enrol into this batch at creation. */
+    private List<UUID> studentMemberIds = new ArrayList<>();
 
     public CreateClassPayload() {}
 
@@ -33,6 +45,15 @@ public class CreateClassPayload {
 
     public String getDayOfWeek() { return dayOfWeek; }
     public void setDayOfWeek(String dayOfWeek) { this.dayOfWeek = dayOfWeek; }
+
+    public List<String> getDaysOfWeek() { return daysOfWeek; }
+    public void setDaysOfWeek(List<String> daysOfWeek) { this.daysOfWeek = daysOfWeek; }
+
+    public List<UUID> getCoachUserIds() { return coachUserIds; }
+    public void setCoachUserIds(List<UUID> coachUserIds) { this.coachUserIds = coachUserIds; }
+
+    public List<UUID> getStudentMemberIds() { return studentMemberIds; }
+    public void setStudentMemberIds(List<UUID> studentMemberIds) { this.studentMemberIds = studentMemberIds; }
 
     public LocalTime getStartTime() { return startTime; }
     public void setStartTime(LocalTime startTime) { this.startTime = startTime; }
